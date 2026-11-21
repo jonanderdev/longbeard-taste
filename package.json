@@ -23,6 +23,6 @@
     "name-families": "node bin/name-families.mjs"
   },
   "dependencies": {
-    "@jonandev/longbeard": "github:jonanderdev/longbeard#f1923b802bc0e16cd905e3f3d4be1fc306a84dc1"
+    "@jonandev/longbeard": "github:jonanderdev/longbeard#7a0c18ebf3a1cebb955db25afbc56a8cbcdde127"
   }
 }
