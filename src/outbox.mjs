@@ -6,9 +6,14 @@ import { readFileSync, readdirSync, rmSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { at, writeIfChanged, json } from "./util.mjs";
 
-export const RUNTIME = readFileSync(at("src/plugin-runtime.js"), "utf8");
+// Comments and indentation are stripped: every character counts against the call's limit.
+export const RUNTIME = readFileSync(at("src/plugin-runtime.js"), "utf8")
+  .split("\n")
+  .map((l) => l.trim())
+  .filter((l) => l && !l.startsWith("//"))
+  .join("\n");
 export const MAX_CODE = 45000;
-export const MAX_OPS = 150;
+export const MAX_OPS = 400;
 
 // Sections first, then new cards, then moves, then captions and records: each batch can rely on what came before it.
 const ORDER = { inbox: 0, sec: 1, new: 2, mv: 3, cap: 4, rec: 5 };

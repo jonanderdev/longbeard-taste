@@ -78,7 +78,10 @@ export function plan({ cards, board, families, config, place = false, date, imag
     }
     // A pin with no card yet: a new card in the Inbox, its picture uploaded after.
     if (c.status !== "inbox") continue;
-    needInbox = true;
+    // A family you approved (npm run regroup -- --apply): the card is made in that family's section.
+    const famTo = c.family?.approved && c.family.id ? `${c.family.id} ·` : null;
+    if (famTo && !board.sections.some((x) => x.name.startsWith(`${c.family.id} · `)) && !ops.some((o) => o.t === "sec" && o.fam === c.family.id)) ops.push({ page: libraryPage, t: "sec", fam: c.family.id, name: fams[c.family.id]?.name || "", desc: fams[c.family.id]?.description || "" });
+    if (!famTo) needInbox = true;
     const img = imageInfo(c);
     const h = img?.width && img?.height ? Math.round((300 * img.height) / img.width) : 300;
     const p = c.source?.pins?.[0] || {};
@@ -86,7 +89,7 @@ export function plan({ cards, board, families, config, place = false, date, imag
       page: libraryPage,
       t: "new",
       id: c.id,
-      to: inbox,
+      to: famTo || inbox,
       name: `ref-${c.id} · ${c.key} [new]`,
       h,
       // The lines a looked-at proposal fills when the card is made; from then on they are yours.

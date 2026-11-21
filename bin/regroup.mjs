@@ -69,7 +69,10 @@ refreshFamilies(lib.families, lib.cards, board, { prefix });
 let marked = 0;
 for (const g of p.groups) for (const id of g.members) {
   const c = lib.cards.get(id);
-  if (c && c.status === "active" && c.figma?.node_id && !String(c.figma.section || "").startsWith(`${g.id} · `)) (c.family.migrate = true), marked++;
+  if (!c || !["active", "inbox"].includes(c.status)) continue;
+  // Approved: a card on the board moves to its family's section; a pin not on the board yet is made there.
+  if (!c.figma?.node_id) (c.family.approved = true), marked++;
+  else if (!String(c.figma.section || "").startsWith(`${g.id} · `)) (c.family.migrate = true), marked++;
 }
 saveLibrary(lib);
 console.log(`applied: ${p.groups.length} families; ${marked} cards to move into their family's section. Next: npm run sync (it lists the moves and writes them to the outbox). Apply on the test page first.`);

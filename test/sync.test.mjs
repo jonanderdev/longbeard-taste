@@ -190,7 +190,7 @@ test("outbox: batches stay under the use_figma limits, one page each", () => {
   const ops = [];
   for (let i = 0; i < 700; i++) ops.push({ page: i % 2 ? "Library" : "Archive", t: "cap", n: `8:${i}`, s: "x".repeat(120) });
   const list = batches(ops, { Library: "33:20", Archive: "0:1" });
-  assert.ok(list.every((b) => b.code.length < 50000 && b.ops.length <= 150));
+  assert.ok(list.every((b) => b.code.length < 50000 && b.ops.length <= 400));
   assert.equal(list.reduce((t, b) => t + b.ops.length, 0), 700);
   assert.ok(list.every((b) => new Set(b.ops.map(() => b.page)).size === 1));
 });
