@@ -140,15 +140,19 @@ export function reconcile({ library, board, pins, now = new Date(), config }) {
     const motion = isMotion(c);
     if (motion) c.motion = true;
     else delete c.motion;
-    const text = [c.mine?.why, ...(c.source?.pins || []).flatMap((p) => [p.title, p.description, p.alt_text, p.section])].filter(Boolean).join(" · ");
-    const k = kindOf({ tags: c.mine?.tags || [], text, motion });
-    c.kind = { value: k.kind, by: k.by };
-    const proposed = c.mine?.tags?.length ? lbTags(c.mine.tags) : null;
-    c.proposed = { ...(c.proposed || {}), ...(proposed && Object.keys(proposed).length ? { tags: proposed, tags_by: "board" } : {}) };
-    if (!proposed && c.proposed.tags_by === "board") delete c.proposed.tags, delete c.proposed.tags_by;
+    const text = [c.mine?.why, c.proposed?.board?.why, ...(c.source?.pins || []).flatMap((p) => [p.title, p.description, p.alt_text, p.section])].filter(Boolean).join(" · ");
+    // Your tags line when it has words; otherwise the tags proposed by looking (npm run tag-board).
+    const yours = c.mine?.tags?.length ? c.mine.tags : null;
+    const words = yours || c.proposed?.board?.tags || [];
+    const k = kindOf({ tags: words, text, motion });
+    c.kind = { value: k.kind, by: k.by === "tags" && !yours ? "proposed" : k.by };
+    const mapped = words.length ? lbTags(words) : null;
+    c.proposed = { ...(c.proposed || {}) };
+    if (mapped && Object.keys(mapped).length) Object.assign(c.proposed, { tags: mapped, tags_by: yours ? "board" : "proposed" });
+    else if (c.proposed.tags_by === "board" || c.proposed.tags_by === "proposed") delete c.proposed.tags, delete c.proposed.tags_by;
     if (!Object.keys(c.proposed).length) delete c.proposed;
   }
   return { cards, changes, state: library.state };
 }
 
-export const isMotion = (c) => !!(c.mine?.gif !== undefined || /\.gif($|\?)/i.test(c.source?.pins?.[0]?.image_url || "") || (c.mine?.tags || []).some((t) => ["kinetic", "ui-motion"].includes(t)));
+export const isMotion = (c) => !!(c.mine?.gif !== undefined || /\.gif($|\?)/i.test(c.source?.pins?.[0]?.image_url || "") || (c.mine?.tags?.length ? c.mine.tags : c.proposed?.board?.tags || []).some((t) => ["kinetic", "ui-motion"].includes(t)));

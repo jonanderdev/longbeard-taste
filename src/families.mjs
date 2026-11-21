@@ -109,9 +109,9 @@ export function refreshFamilies(families, cards, board, { prefix = "F" } = {}) {
 export function regroup(cards, families, lb, { spread, min, prefix = "F" }) {
   const all = [...cards.values()];
   const work = cacheAt("regroup");
-  // Only the Library's cards: yours, tagged. New pins are not tagged yet and would pull families
-  // toward what the numbers alone say; they get their proposal from --assign at the next sync.
-  const profiles = profilesOf(all, { scope: new Set(["active"]) });
+  // The Library's cards and the Inbox's. Tag the Inbox first (npm run tag-board): an untagged card
+  // is sorted on its numbers alone and pulls families toward them; the run says how many are untagged.
+  const profiles = profilesOf(all, { scope: new Set(["active", "inbox"]) });
   if (Object.keys(profiles.refs).length < 2) return { error: "fewer than two measured cards in the Library: run npm run sync first" };
   writeIfChanged(join(work, "profiles.json"), json(profiles));
   const r = run(lb, "families", ["profiles.json", "--spread", String(spread), "--min", String(min), "--out", "families-lb.json"], { cwd: work });

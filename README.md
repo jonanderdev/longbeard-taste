@@ -30,7 +30,8 @@ A second run with nothing new writes nothing and asks the board for nothing.
 | `npm run sync -- --place` | also moves Inbox cards into their proposed family's section (run without `--place` first: it lists the moves) |
 | `npm run regroup` | re-sorts every Library card into families, as a proposal in `library/proposals/regroup.json` |
 | `npm run regroup -- --apply` | takes the proposal; the next sync moves cards into their family sections |
-| `npm run tag -- --sheets` / `npm run tag -- tags.tsv` | Long Beard's `tag.mjs`, for cards you have not tagged (looking is an agent's job) |
+| `npm run tag-board -- --sheets` / `npm run tag-board -- rows.tsv` | why, tags and categories in your board's dictionary, proposed by looking, for cards with none (new pins). They fill the card's lines when it is made; your tags line wins once it has words |
+| `npm run tag -- --sheets` / `npm run tag -- tags.tsv` | Long Beard's own `tag.mjs` vocabulary, if you ever want it |
 | `npm run verify` | a read-only `use_figma` script: is the board what the library says? |
 | `npm run snapshot` | read the board through the Figma MCP when there is no token |
 | `npm run fetch` | rebuild `cache/` on a new laptop |
@@ -49,7 +50,8 @@ A second run with nothing new writes nothing and asks the board for nothing.
 
 New pins land in `00 · INBOX`. Families stay stable: new cards join the nearest family,
 and a new family is proposed only when enough cards that fit none cluster together. A full
-re-sort happens only through `npm run regroup`.
+re-sort happens only through `npm run regroup`, over the Library and the Inbox: tag new
+pins first (`npm run tag-board`), so they are sorted on what they look like, not on numbers alone.
 
 ## Data
 

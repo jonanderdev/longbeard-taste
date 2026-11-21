@@ -31,6 +31,13 @@ as root, so point `CHROME_PATH` at a wrapper that adds `--no-sandbox`.
   marked by an approved `npm run regroup -- --apply`.
 - New sections copy the board's own layout (content > header + masonry > 6 columns).
 
+## Tagging new pins
+
+New pins arrive with no tags. `npm run tag-board -- --sheets` makes contact sheets of them;
+look at each picture and write `id<TAB>why<TAB>tags<TAB>categories` rows in the board's
+dictionary (it prints it), matching the owner's style in existing cards, then
+`npm run tag-board -- rows.tsv`. Do this before `npm run regroup`.
+
 ## Reading through the MCP (no token)
 
 `node bin/snapshot.mjs --page Library --offset 0 --limit 50` prints a read-only script.

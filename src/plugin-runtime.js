@@ -7,7 +7,7 @@
 //   { t: "rec", n, r }            card n's shared plugin data taste/record is r
 //   { t: "sec", fam, name, desc } a family section "<fam> · <name>" exists (made like the others)
 //   { t: "inbox", name }          the Inbox section exists
-//   { t: "new", id, key, to, name, h, why, meta, gif, s, r }   a card exists in section `to`
+//   { t: "new", id, key, to, name, h, why, tags, cats, meta, gif, s, r }   a card exists in section `to`
 //   { t: "mv", n, to, from }      card n sits in section `to` (a section name, or "<fam> ·" prefix)
 // Never: deletes a node, edits a text node that is not "taste", or moves a card whose current
 // section is not in `from` (the Inbox and family sections, unless a regroup was approved).
@@ -149,8 +149,8 @@ for (const op of OPS) {
         g.hyperlink = { type: "URL", value: op.gif };
       }
       fillWidth(text("why", op.why || "", "Regular", 13, INK, { lineHeight: { unit: "PERCENT", value: 135 } }), card);
-      fillWidth(text("tags", "", "Medium", 11, { r: 0.18, g: 0.38, b: 0.6 }), card);
-      fillWidth(text("cats", "", "Semi Bold", 10, { r: 0.72, g: 0.33, b: 0.13 }, { letterSpacing: { unit: "PERCENT", value: 6 } }), card);
+      fillWidth(text("tags", op.tags || "", "Medium", 11, { r: 0.18, g: 0.38, b: 0.6 }), card);
+      fillWidth(text("cats", op.cats || "", "Semi Bold", 10, { r: 0.72, g: 0.33, b: 0.13 }, { letterSpacing: { unit: "PERCENT", value: 6 } }), card);
       fillWidth(text("meta", op.meta || "", "Medium", 10, { r: 0.54, g: 0.54, b: 0.52 }, { letterSpacing: { unit: "PERCENT", value: 2 } }), card);
       caption(card, op.s);
       record(card, op.r);

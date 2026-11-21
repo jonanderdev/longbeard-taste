@@ -292,3 +292,27 @@ test("a tag you type that is not in the dictionary is kept and named", () => {
   assert.deepEqual(r2.cards.get("0001").mine.tags, ["web-hero", "serif-dispaly", "brutalist"]);
   assert.deepEqual(r2.changes.warnings, ["0001: tags not in the dictionary: serif-dispaly, brutalist"]);
 });
+
+test("tags proposed by looking fill a card with none; your own tags line wins as soon as it has words", () => {
+  const board = boardFrom([["Library", section("1:1", "01 · HERO", [])]]);
+  const r1 = step(empty(), board, pinsOf([{ id: "p1", key: "ffffffffffff", title: "Some pin", image_url: "u" }]));
+  const c = r1.library.cards.get("0001");
+  c.proposed = { board: { why: "dark split, red serif", tags: ["poster", "film", "split-screen", "serif-display", "dark-mode", "red"], categories: ["IMAGERY", "TYPE"], by: "eye" } };
+  const r2 = step(r1.library, board, r1.library === undefined ? null : pinsOf([{ id: "p1", key: "ffffffffffff", title: "Some pin", image_url: "u" }]));
+  const after = r2.cards.get("0001");
+  assert.deepEqual(after.kind, { value: "poster", by: "proposed" });
+  assert.equal(after.proposed.tags_by, "proposed");
+  assert.deepEqual(after.proposed.tags.layout, ["split"]);
+  // The card is made with those lines.
+  const { ops } = plan({ cards: r2.cards, board, families: { families: {} }, config, date: "x" });
+  const made = ops.find((o) => o.t === "new");
+  assert.equal(made.why, "dark split, red serif");
+  assert.equal(made.tags, "poster  film  split-screen  serif-display  dark-mode  red");
+  assert.equal(made.cats, "IMAGERY  ·  TYPE");
+  // On the board, your tags line wins.
+  const onBoard = boardFrom([["Library", section("1:1", "00 · INBOX", [{ ...cardNode("0001", "ffffffffffff", { tags: "web-hero  quiet-sans" }) }])]]);
+  const r3 = step(r2.library, onBoard, pinsOf([{ id: "p1", key: "ffffffffffff", image_url: "u" }]));
+  assert.deepEqual(r3.cards.get("0001").kind, { value: "site", by: "tags" });
+  assert.equal(r3.cards.get("0001").proposed.tags_by, "board");
+  assert.equal(r3.cards.get("0001").proposed.board.why, "dark split, red serif", "the proposal is kept, not shown");
+});

@@ -16,7 +16,8 @@
     "upload": "node bin/upload.mjs",
     "verify": "node bin/verify.mjs",
     "test": "node --test test/*.test.mjs",
-    "prepare": "git config core.hooksPath .githooks || true"
+    "prepare": "git config core.hooksPath .githooks || true",
+    "tag-board": "node bin/tag-board.mjs"
   },
   "dependencies": {
     "@jonandev/longbeard": "github:jonanderdev/longbeard#a556c15ea62805c81042fe25282cddd2d25e4afc"
