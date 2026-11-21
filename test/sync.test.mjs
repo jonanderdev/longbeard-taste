@@ -266,3 +266,22 @@ test("resume: an edit to the file (lastModified moves, version does not) makes t
   await read();
   assert.equal(nodeCalls, 2, "edited file: read again");
 });
+
+test("cards with no key in their name are matched to their pin by the picture's SHA-1 (Figma's imageHash)", async () => {
+  const { matchByPicture } = await import("../src/images.mjs");
+  const { writeFileSync, mkdirSync } = await import("node:fs");
+  const { createHash } = await import("node:crypto");
+  mkdirSync(join(process.env.TASTE_CACHE, "images"), { recursive: true });
+  const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+  writeFileSync(join(process.env.TASTE_CACHE, "images", "eeeeeeeeeeee.jpg"), bytes);
+  const sha = createHash("sha1").update(bytes).digest("hex");
+  const board = boardFrom([["Library", section("1:1", "01 · HERO", [{ ...cardNode("n017", "x"), name: "ref-n017 · new [L1]", children: cardNode("n017", "x", { hash: sha }).children }])]]);
+  assert.equal(board.cards[0].key, null);
+  assert.equal(board.cards[0].num, "n017");
+  assert.equal(matchByPicture(board.cards, ["eeeeeeeeeeee"]), 1);
+  assert.equal(board.cards[0].key, "eeeeeeeeeeee");
+  // And then the pin is that card's, not a new card for the Inbox.
+  const r = step(empty(), board, pinsOf([{ id: "p1", key: "eeeeeeeeeeee", image_url: "u" }]));
+  assert.deepEqual(r.changes.new_pins, []);
+  assert.equal(r.cards.get("n017").source.pins[0].id, "p1");
+});

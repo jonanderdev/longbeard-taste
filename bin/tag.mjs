@@ -5,7 +5,7 @@
 //   npm run tag -- tags.tsv   merge the rows written from them (tag.mjs checks every word)
 // The tags land in each card's proposed.eye (the JSON owns proposals); your own tags line on
 // the board always wins when both are there.
-import { at, json, readJson, writeIfChanged, cacheAt } from "../src/util.mjs";
+import { at, json, readJson, writeIfChanged, cacheAt, loadConfig } from "../src/util.mjs";
 import { loadLibrary, saveLibrary } from "../src/library.mjs";
 import { locate, run } from "../src/longbeard.mjs";
 
