@@ -146,6 +146,28 @@ export function plan({ cards, board, families, config, place = false, date, imag
   }
   // New sections get the proposed name straight away.
   for (const op of ops) if (op.t === "sec" && !op.name && fams[op.fam]?.proposed_name) Object.assign(op, { name: fams[op.fam].proposed_name, desc: fams[op.fam].proposed_description || op.desc });
+  // Layout: the Library's sections in a grid, `cols` a row with `gap` between, the Inbox first, then
+  // the families in order, then anything else; each row as tall as its tallest section. Only the
+  // sections that are off their place move. Sizes come from this read: a batch that changes a
+  // section's height is tidied by the next sync.
+  const layout = config.figma.layout;
+  if (layout) {
+    const gone = new Set(ops.filter((o) => o.t === "del" && o.kind === "section").map((o) => o.n));
+    const secs = board.sections.filter((x) => x.page === libraryPage && x.box && !gone.has(x.id));
+    const rank = (x) => (x.name === inbox ? "0" : /^[A-Z]\d{2,3} · /.test(x.name) ? `1${x.name}` : `2${x.name}`);
+    secs.sort((a, b) => rank(a).localeCompare(rank(b), undefined, { numeric: true }));
+    const cols = layout.cols || 6, gap = layout.gap ?? 240;
+    const w = Math.max(0, ...secs.map((x) => x.box.w));
+    let y = layout.y ?? 0;
+    for (let i = 0; i < secs.length; i += cols) {
+      const row = secs.slice(i, i + cols);
+      row.forEach((x, k) => {
+        const tx = (layout.x ?? 0) + k * (w + gap);
+        if (Math.abs(x.box.x - tx) > 1 || Math.abs(x.box.y - y) > 1) ops.push({ page: libraryPage, t: "pos", n: x.id, x: tx, y });
+      });
+      y += Math.max(...row.map((x) => x.box.h)) + gap;
+    }
+  }
   // Sections the dedupe of ops would otherwise repeat: one per family, once.
   const seenSec = new Set();
   const out = ops.filter((op) => (op.t !== "sec" ? true : !seenSec.has(op.fam) && seenSec.add(op.fam)));

@@ -16,6 +16,7 @@
 //   { t: "name", n, was, name, title, desc }  a family section still named `was` ("F07 · unnamed") takes
 //                                 the proposed name; its title and subtitle change only while they
 //                                 still show the placeholders. Renamed by you: left as it is.
+//   { t: "pos", n, x, y }         a section sits at x, y on its page (the grid layout)
 //   { t: "tags", n, was, s }      card n's tags line reads s: the one-off, approved migration of your
 //                                 tags lines. Written only if the line still reads exactly `was`, so an
 //                                 edit made since the run is never overwritten.
@@ -182,6 +183,13 @@ for (const op of OPS) {
       const fonts = t.getStyledTextSegments(["fontName"]).map((x) => x.fontName);
       for (const f of fonts) await figma.loadFontAsync(f);
       t.characters = op.s;
+      R.done++;
+    } else if (op.t === "pos") {
+      const sec = await figma.getNodeByIdAsync(op.n);
+      if (!sec || sec.type !== "SECTION") throw new Error("no such section");
+      if (Math.abs(sec.x - op.x) <= 1 && Math.abs(sec.y - op.y) <= 1) { R.same++; continue; }
+      sec.x = op.x;
+      sec.y = op.y;
       R.done++;
     } else if (op.t === "name") {
       const sec = await figma.getNodeByIdAsync(op.n);

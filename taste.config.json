@@ -12,7 +12,13 @@
     "keep_pages": [
       "Library",
       "Experiments"
-    ]
+    ],
+    "layout": {
+      "cols": 6,
+      "gap": 240,
+      "x": 0,
+      "y": 0
+    }
   },
   "pinterest": "sources/pinterest.json",
   "families": {

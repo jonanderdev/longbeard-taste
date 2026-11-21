@@ -385,3 +385,11 @@ test("proposed family names go only into sections still named unnamed; your name
   const p = plan({ cards: r.cards, board, families: fams, config, date: "x" });
   assert.deepEqual(p.ops.filter((o) => o.t === "name").map((o) => [o.n, o.was, o.name]), [["5:1", "F03 · unnamed", "F03 · Grain and glow"]]);
 });
+
+test("layout: Library sections in a grid, Inbox first, families in order; a section already in place is left", () => {
+  const cfg = { ...config, figma: { ...config.figma, layout: { cols: 2, gap: 100, x: 0, y: 0 } } };
+  const sec = (id, name, x, y, h) => ({ ...section(id, name, []), absoluteBoundingBox: { x, y, width: 1000, height: h } });
+  const board = boardFrom([["Library", sec("1:3", "F02 · B", 9000, 0, 500)], ["Library", sec("1:1", "00 · INBOX", 0, 0, 300)], ["Library", sec("1:2", "F01 · A", 5000, 0, 800)]]);
+  const p = plan({ cards: new Map(), board, families: { families: {} }, config: cfg, date: "x" });
+  assert.deepEqual(p.ops.filter((o) => o.t === "pos").map((o) => [o.n, o.x, o.y]), [["1:2", 1100, 0], ["1:3", 0, 900]]);
+});

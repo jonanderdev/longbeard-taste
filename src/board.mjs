@@ -80,7 +80,8 @@ export function readSection(section, page) {
   // A family section's description is its header's subtitle: yours to write.
   const header = (section.children || []).find((c) => c.name === "content")?.children?.find((c) => c.name === "header");
   const subtitle = header?.children?.find((c) => c.type === "TEXT" && c.name === "subtitle")?.characters;
-  return { id: section.id, name: section.name, page, columns, cards, ...(subtitle !== undefined ? { subtitle } : {}) };
+  const box = section.absoluteBoundingBox || (section.width !== undefined ? { x: section.x, y: section.y, width: section.width, height: section.height } : null);
+  return { id: section.id, name: section.name, page, columns, cards, ...(subtitle !== undefined ? { subtitle } : {}), ...(box ? { box: { x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width), h: Math.round(box.height) } } : {}) };
 }
 
 // The whole board from a list of read sections. Duplicate card numbers are kept apart by node id.
