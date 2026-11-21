@@ -26,7 +26,9 @@ as root, so point `CHROME_PATH` at a wrapper that adds `--no-sandbox`.
 ## Rules the batches already follow (do not write other ops by hand)
 
 - Only the text node named `taste` and the shared plugin data `taste/record` are written
-  on existing cards. Never the `why`, `tags`, `cats`, `meta` or `gif-link` lines.
+  on existing cards. Never the `why`, `tags`, `cats`, `meta` or `gif-link` lines. (The one
+  exception was the owner-approved, one-off `npm run migrate-tags` of 2026-11-21: every tags
+  line is now in Long Beard's vocabulary, read with its parseTagLine.)
 - Nothing is deleted. Cards move only out of the Inbox or a family section, except moves
   marked by an approved `npm run regroup -- --apply`.
 - New sections copy the board's own layout (content > header + masonry > 6 columns).
