@@ -1,0 +1,12 @@
+{
+  "figma": {
+    "file_key": "FIGMA_FILE_KEY",
+    "pages": { "Library": "active", "Archive": "archived" },
+    "inbox": "00 · INBOX",
+    "family_prefix": "F",
+    "test_page": "Taste test"
+  },
+  "pinterest": "sources/pinterest.json",
+  "families": { "spread": 0.52, "min": 3 },
+  "rest": { "tier1_per_minute": 12, "tier2_per_minute": 40 }
+}

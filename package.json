@@ -1,0 +1,23 @@
+{
+  "name": "longbeard-taste",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Private: keeps the Figma inspiration board and a JSON library of it in sync.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "sync": "node bin/sync.mjs",
+    "fetch": "node bin/fetch.mjs",
+    "regroup": "node bin/regroup.mjs",
+    "tag": "node bin/tag.mjs",
+    "snapshot": "node bin/snapshot.mjs",
+    "upload": "node bin/upload.mjs",
+    "test": "node --test test/*.test.mjs",
+    "prepare": "git config core.hooksPath .githooks || true"
+  },
+  "dependencies": {
+    "@jonandev/longbeard": "github:jonanderdev/longbeard#f50e5576c4878f89f8573636d6778b75109733b7"
+  }
+}
