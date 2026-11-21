@@ -136,6 +136,16 @@ export function plan({ cards, board, families, config, place = false, date, imag
       if (name === config.figma.test_page || (!cardsOn && !pending && name in config.figma.pages)) ops.push({ page: libraryPage, t: "del", kind: name === config.figma.test_page ? "testpage" : "page", n: id });
     }
   }
+  // A family's proposed name and description go into its section while it still reads "unnamed"
+  // and the placeholder subtitle: your own name, once you rename it, is never touched.
+  for (const sec of board.sections) {
+    const m = sec.name.match(/^([A-Z]\d{2,3}) · unnamed$/);
+    const f = m && fams[m[1]];
+    if (!f?.proposed_name) continue;
+    ops.push({ page: sec.page, t: "name", n: sec.id, was: sec.name, name: `${m[1]} · ${f.proposed_name}`, title: f.proposed_name, desc: f.proposed_description || "" });
+  }
+  // New sections get the proposed name straight away.
+  for (const op of ops) if (op.t === "sec" && !op.name && fams[op.fam]?.proposed_name) Object.assign(op, { name: fams[op.fam].proposed_name, desc: fams[op.fam].proposed_description || op.desc });
   // Sections the dedupe of ops would otherwise repeat: one per family, once.
   const seenSec = new Set();
   const out = ops.filter((op) => (op.t !== "sec" ? true : !seenSec.has(op.fam) && seenSec.add(op.fam)));

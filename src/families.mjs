@@ -93,6 +93,8 @@ export function refreshFamilies(families, cards, board, { prefix = "F" } = {}) {
     const f = (families.families[m[1]] ||= { name: "", description: "", created: today(), by: "section", typical: [] });
     f.name = m[2].trim() === "unnamed" ? "" : m[2].trim();
     if (s.subtitle !== undefined && !/^Describe this family/.test(s.subtitle)) f.description = s.subtitle;
+    // Your name on the board is the name; the proposal is done with once it is there.
+    if (f.name && f.proposed_name && f.name === f.proposed_name) delete f.proposed_name, delete f.proposed_description;
     f.section_id = s.id;
     delete f.proposed;
   }

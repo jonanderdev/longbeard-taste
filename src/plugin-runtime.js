@@ -13,6 +13,9 @@
 //   { t: "del", kind, n, id }     remove an empty section (kind "section") or page ("page"), or a duplicate
 //                                 card the user asked to drop ("card": its record id must be `id`). A
 //                                 section or page holding any card is never removed.
+//   { t: "name", n, was, name, title, desc }  a family section still named `was` ("F07 · unnamed") takes
+//                                 the proposed name; its title and subtitle change only while they
+//                                 still show the placeholders. Renamed by you: left as it is.
 //   { t: "tags", n, was, s }      card n's tags line reads s: the one-off, approved migration of your
 //                                 tags lines. Written only if the line still reads exactly `was`, so an
 //                                 edit made since the run is never overwritten.
@@ -179,6 +182,20 @@ for (const op of OPS) {
       const fonts = t.getStyledTextSegments(["fontName"]).map((x) => x.fontName);
       for (const f of fonts) await figma.loadFontAsync(f);
       t.characters = op.s;
+      R.done++;
+    } else if (op.t === "name") {
+      const sec = await figma.getNodeByIdAsync(op.n);
+      if (!sec || sec.type !== "SECTION") throw new Error("no such section");
+      if (sec.name !== op.was) { R.same++; continue; }
+      sec.name = op.name;
+      const content = sec.children.find((c) => c.name === "content");
+      const header = content && content.children.find((c) => c.name === "header");
+      const fam = op.was.split(" · ")[0];
+      for (const t of header ? header.children.filter((c) => c.type === "TEXT") : []) {
+        if (t.name === "title" && (t.characters === fam || t.characters === "unnamed")) t.characters = op.title;
+        if (t.name === "subtitle" && op.desc && /^Describe this family/.test(t.characters)) t.characters = op.desc;
+      }
+      fit(sec);
       R.done++;
     } else if (op.t === "del") {
       const node = await figma.getNodeByIdAsync(op.n);

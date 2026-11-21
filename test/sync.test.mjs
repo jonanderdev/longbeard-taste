@@ -377,3 +377,11 @@ test("during an approved re-sort, a card still in its old family's section keeps
   const r3 = step(r2.library, b3, pinsOf([]));
   assert.deepEqual([r3.cards.get("0001").family.id, r3.cards.get("0001").family.status, r3.cards.get("0001").move_to], ["F56", "placed", undefined]);
 });
+
+test("proposed family names go only into sections still named unnamed; your names are left", () => {
+  const board = boardFrom([["Library", section("5:1", "F03 · unnamed", [cardNode("0001", "aaaaaaaaaaaa")])], ["Library", section("5:2", "F04 · My name", [cardNode("0002", "bbbbbbbbbbbb")])]]);
+  const r = step(empty(), board, pinsOf([]));
+  const fams = { families: { F03: { proposed_name: "Grain and glow", proposed_description: "d", members: ["0001"] }, F04: { proposed_name: "Other", members: ["0002"] } } };
+  const p = plan({ cards: r.cards, board, families: fams, config, date: "x" });
+  assert.deepEqual(p.ops.filter((o) => o.t === "name").map((o) => [o.n, o.was, o.name]), [["5:1", "F03 · unnamed", "F03 · Grain and glow"]]);
+});
