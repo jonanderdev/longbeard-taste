@@ -20,7 +20,7 @@
 // --urls: a card measured from its pin's original gets that original's i.pinimg.com address as its
 // shot, and no file is copied; this needs no cache/, so it works from a fresh clone and the folder
 // is three text files that can be committed and linked to. Long Beard reads URL shots in its
-// moodboard and board from jonanderdev/longbeard#91 on. Cards whose picture is only on the board are
+// moodboard and board from jonanderdev/longbeard#91 (merged) on. Cards whose picture is only on the board are
 // still copied from cache/ into refs/, or skipped if not cached.
 // Filters combine with AND; a list inside one filter is OR. With no filter, the whole Library.
 import { copyFileSync, mkdirSync } from "node:fs";

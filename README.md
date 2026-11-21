@@ -56,6 +56,7 @@ pins first (`npm run tag-board`), so they are sorted on what they look like, not
 - `library/cards/<id>.json`: the full record. Its `profile` has exactly the shape of one
   entry in Long Beard's `profiles.json`, so Long Beard reads it with no conversion.
 - `library/families.json`: each family's name, description, members and six typical cards.
+- `export/`: the whole Library for a Long Beard project (`npm run export -- --out export --urls`): copy the folder into the project's `.longbeard/design/moodboard/`, then `moodboard.mjs board.md --out moodboard.html`. Re-run the export after a sync to refresh it.
 - Cards deleted on the board stay, marked `removed`, and are not added back from their pin.
 
 Kinds: site, app, poster, print, packaging, object, type, illustration, brand. Motion is a
