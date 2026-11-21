@@ -14,10 +14,15 @@
       "Experiments"
     ],
     "layout": {
-      "cols": 6,
-      "gap": 240,
+      "wrap": false,
+      "gap": 400,
       "x": 0,
-      "y": 0
+      "y": 0,
+      "max_cols": 10,
+      "per_col": 10,
+      "col_gap": 48,
+      "card_gap": 56,
+      "pad": 120
     }
   },
   "pinterest": "sources/pinterest.json",

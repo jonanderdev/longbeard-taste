@@ -98,9 +98,11 @@ function makeSection(name, title, subtitle) {
   return s;
 }
 // A section does not grow with what is in it: keep it 80 px around its content.
-function fit(s) {
+function fit(s, pad) {
   const content = s.children.find((c) => c.name === "content");
-  if (content) s.resizeWithoutConstraints(content.width + 160, content.height + 160);
+  if (!content) return;
+  const p = pad ?? Math.max(0, Math.round(content.x));
+  s.resizeWithoutConstraints(content.width + 2 * p, content.height + 2 * p);
 }
 function shortestColumn(s) {
   const content = s.children.find((c) => c.name === "content");
@@ -197,8 +199,11 @@ for (const op of OPS) {
       const cards = cols.flatMap((c) => c.children.filter((k) => k.type === "FRAME" && /^ref-/.test(k.name)));
       const rank = new Map(op.order.map((id, i) => [id, i]));
       cards.sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9));
+      masonry.itemSpacing = op.col_gap ?? masonry.itemSpacing;
+      content.x = op.pad ?? content.x;
+      content.y = op.pad ?? content.y;
       while (cols.length < op.cols) {
-        const col = figma.createAutoLayout("VERTICAL", { name: `col ${cols.length + 1}`, itemSpacing: 40 });
+        const col = figma.createAutoLayout("VERTICAL", { name: `col ${cols.length + 1}`, itemSpacing: op.card_gap ?? 40 });
         col.fills = [];
         masonry.appendChild(col);
         col.resize(300, 10);
@@ -211,11 +216,11 @@ for (const op of OPS) {
       for (const card of cards) {
         const i = h.indexOf(Math.min(...h));
         keep[i].appendChild(card);
-        h[i] += card.height + 40;
+        h[i] += card.height + (op.card_gap ?? 40);
       }
       for (const col of cols.slice(op.cols)) if (!col.children.length) col.remove();
-      keep.forEach((c, i) => (c.name = `col ${i + 1}`));
-      fit(sec);
+      keep.forEach((c, i) => ((c.name = `col ${i + 1}`), op.card_gap != null && (c.itemSpacing = op.card_gap)));
+      fit(sec, op.pad);
       R.done++;
     } else if (op.t === "layout") {
       const secs = [];

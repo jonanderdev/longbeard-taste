@@ -155,8 +155,9 @@ export function plan({ cards, board, families, config, place = false, date, imag
   // families in order ("layout"). Packing runs in Figma after balancing, on the sizes it leaves.
   const layout = config.figma.layout;
   if (layout) {
-    const cols = layout.cols || 6, gap = layout.gap ?? 240, CARD = 300, COL_GAP = 24;
-    const want = (n) => Math.max(1, Math.min(cols, n <= 2 ? n : Math.max(2, Math.ceil(n / 4))));
+    const maxCols = layout.max_cols ?? 6, perCol = layout.per_col ?? 4, gap = layout.gap ?? 240;
+    const colGap = layout.col_gap ?? 24, cardGap = layout.card_gap ?? 40, pad = layout.pad ?? 80;
+    const want = (n) => Math.max(1, Math.min(maxCols, n <= 2 ? n : Math.max(2, Math.ceil(n / perCol))));
     const gone = new Set(ops.filter((o) => o.t === "del" && o.kind === "section").map((o) => o.n));
     const famRe = /^[A-Z]\d{2,3} · /;
     const secs = board.sections.filter((x) => x.page === libraryPage && !gone.has(x.id) && (famRe.test(x.name) || x.name === inbox));
@@ -166,7 +167,8 @@ export function plan({ cards, board, families, config, place = false, date, imag
       const n = x.size;
       if (!n) continue;
       const hs = x.columns.filter((c) => c.count).map((c) => c.height);
-      const off = x.columns.length !== want(n) || (hs.length && Math.max(...hs) - Math.min(...hs) > 650) || x.columns.some((c) => !c.count);
+      const spaced = (x.spacing?.col_gap == null || x.spacing.col_gap === colGap) && (x.spacing?.pad == null || Math.abs(x.spacing.pad - pad) <= 1) && x.columns.every((c) => c.gap == null || c.gap === cardGap);
+      const off = !spaced || x.columns.length !== want(n) || (hs.length && Math.max(...hs) - Math.min(...hs) > 650) || x.columns.some((c) => !c.count);
       if (!off) continue;
       const famId = x.name.split(" · ")[0];
       const typical = fams[famId]?.typical || [];
@@ -176,14 +178,13 @@ export function plan({ cards, board, families, config, place = false, date, imag
         return i === -1 ? typical.length : i;
       };
       nodes.sort((a, b) => rankOf(a) - rankOf(b) || String(byNode.get(a)?.id).localeCompare(String(byNode.get(b)?.id), undefined, { numeric: true }));
-      ops.push({ page: libraryPage, t: "bal", n: x.id, cols: want(n), order: nodes });
+      ops.push({ page: libraryPage, t: "bal", n: x.id, cols: want(n), order: nodes, col_gap: colGap, card_gap: cardGap, pad });
       balanced++;
     }
-    // Where packing would put each section now (sizes from this read); off by more than a pixel, or any
-    // section rebalanced, and the whole page is packed again.
+    // Where packing would put each section now (sizes from this read): one row unless wrap is set.
     const rank = (x) => (x.name === inbox ? "0" : `1${x.name}`);
     const order = [...secs].sort((a, b) => rank(a).localeCompare(rank(b), undefined, { numeric: true }));
-    const maxW = cols * (CARD * 6 + COL_GAP * 5 + 160) + (cols - 1) * gap;
+    const maxW = layout.wrap ? layout.wrap_width ?? 13680 : 1e9;
     let px = layout.x ?? 0, py = layout.y ?? 0, rowH = 0, misplaced = false;
     for (const x of order) {
       if (!x.box) continue;

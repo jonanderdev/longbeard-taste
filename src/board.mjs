@@ -72,7 +72,7 @@ export function readSection(section, page) {
         continue;
       }
       const isColumn = child.type === "FRAME" && /^col \d+$/.test(child.name);
-      if (isColumn) columns.push({ id: child.id, name: child.name, height: child.height ?? child.absoluteBoundingBox?.height ?? 0, count: (child.children || []).length });
+      if (isColumn) columns.push({ id: child.id, name: child.name, height: child.height ?? child.absoluteBoundingBox?.height ?? 0, count: (child.children || []).length, gap: child.itemSpacing ?? null });
       walk(child, isColumn ? child : column);
     }
   };
@@ -80,8 +80,12 @@ export function readSection(section, page) {
   // A family section's description is its header's subtitle: yours to write.
   const header = (section.children || []).find((c) => c.name === "content")?.children?.find((c) => c.name === "header");
   const subtitle = header?.children?.find((c) => c.type === "TEXT" && c.name === "subtitle")?.characters;
+  // The spacing the section is laid out with, so a change of spacing in the config is seen.
+  const content = (section.children || []).find((c) => c.name === "content");
+  const masonry = content?.children?.find((c) => c.name === "masonry");
+  const spacing = { col_gap: masonry?.itemSpacing ?? null, pad: content && section.absoluteBoundingBox && content.absoluteBoundingBox ? Math.round(content.absoluteBoundingBox.x - section.absoluteBoundingBox.x) : content?.x ?? null };
   const box = section.absoluteBoundingBox || (section.width !== undefined ? { x: section.x, y: section.y, width: section.width, height: section.height } : null);
-  return { id: section.id, name: section.name, page, columns, cards, ...(subtitle !== undefined ? { subtitle } : {}), ...(box ? { box: { x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width), h: Math.round(box.height) } } : {}) };
+  return { id: section.id, name: section.name, page, columns, cards, ...(subtitle !== undefined ? { subtitle } : {}), spacing, ...(box ? { box: { x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width), h: Math.round(box.height) } } : {}) };
 }
 
 // The whole board from a list of read sections. Duplicate card numbers are kept apart by node id.
