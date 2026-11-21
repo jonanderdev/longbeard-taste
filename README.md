@@ -68,10 +68,11 @@ npm install          # also sets git hooks: pushes go only to this private repo
 cp .env.example .env # FIGMA_TOKEN (file_content:read), optional LONGBEARD_DIR, CHROME_PATH
 ```
 
-Long Beard's scripts come from the GitHub dependency, pinned to a commit on `main` (PR #40's
-merge): `families.mjs --assign`, and `tag.mjs`'s two-layer vocabulary with `parseTagLine` and
-`formatTagLine`, which read and write every tags line. To take a newer Long Beard, change the
-commit in package.json and run `npm install` and `npm test`. `LONGBEARD_DIR` overrides it with a
+Long Beard's scripts come from the GitHub dependency, which follows Long Beard's `main`:
+`families.mjs --assign`, and `tag.mjs`'s two-layer vocabulary with `parseTagLine` and
+`formatTagLine`, which read and write every tags line. `package-lock.json` records the exact
+commit, so `npm ci` installs the same one every time. To take a newer Long Beard, run
+`npm update @jonandev/longbeard` and `npm test`, and commit the lockfile. `LONGBEARD_DIR` overrides it with a
 local checkout.
 
 Figma REST limits, checked 2026-11-21 for a Full seat on Professional: 15/min for file

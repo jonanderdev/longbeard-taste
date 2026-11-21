@@ -1,6 +1,6 @@
 // Long Beard's scripts, called where they live, never copied. Found at LONGBEARD_DIR (a
 // checkout, for one with unmerged changes) or else the package installed from GitHub
-// (package.json pins it to a commit on main that has families.mjs --assign).
+// (package.json follows Long Beard's main; package-lock.json records the commit).
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
