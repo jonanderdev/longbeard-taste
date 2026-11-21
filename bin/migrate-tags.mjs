@@ -25,7 +25,7 @@ if (!lb.dir) {
 }
 const tagMod = await import(pathToFileURL(lb.path("tag")).href);
 if (typeof tagMod.parseTagLine !== "function" || typeof tagMod.formatTagLine !== "function" || !tagMod.ABOUT) {
-  console.error("This Long Beard's tag.mjs has no two-layer vocabulary yet (ABOUT, parseTagLine, formatTagLine): waiting for that PR on #40. npm install once it is merged.");
+  console.error("This Long Beard's tag.mjs has no two-layer vocabulary yet (ABOUT, parseTagLine, formatTagLine): update the pinned commit in package.json and npm install.");
   process.exit(1);
 }
 const { VOCABULARY, ABOUT, parseTagLine, formatTagLine } = tagMod;

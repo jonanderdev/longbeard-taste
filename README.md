@@ -68,8 +68,8 @@ npm install          # also sets git hooks: pushes go only to this private repo
 cp .env.example .env # FIGMA_TOKEN (file_content:read), optional LONGBEARD_DIR, CHROME_PATH
 ```
 
-Long Beard's scripts come from the GitHub dependency, pinned to a `dealt-grid` commit (PR #40's
-branch): `families.mjs --assign`, and `tag.mjs`'s two-layer vocabulary with `parseTagLine` and
+Long Beard's scripts come from the GitHub dependency, pinned to a commit on `main` (PR #40's
+merge): `families.mjs --assign`, and `tag.mjs`'s two-layer vocabulary with `parseTagLine` and
 `formatTagLine`, which read and write every tags line. To take a newer Long Beard, change the
 commit in package.json and run `npm install` and `npm test`. `LONGBEARD_DIR` overrides it with a
 local checkout.
