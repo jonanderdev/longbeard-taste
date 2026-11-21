@@ -16,7 +16,10 @@
 //   { t: "name", n, was, name, title, desc }  a family section still named `was` ("F07 · unnamed") takes
 //                                 the proposed name; its title and subtitle change only while they
 //                                 still show the placeholders. Renamed by you: left as it is.
-//   { t: "pos", n, x, y }         a section sits at x, y on its page (the grid layout)
+//   { t: "bal", n, cols, order }  section n's masonry has `cols` columns, its cards dealt in `order`
+//                                 (card node ids) to the shortest column; the section fits its content
+//   { t: "layout", ids, maxW, gap, x, y }  the sections in `ids` packed in rows, `gap` apart, wrapping
+//                                 at maxW, on the sizes they have now
 //   { t: "tags", n, was, s }      card n's tags line reads s: the one-off, approved migration of your
 //                                 tags lines. Written only if the line still reads exactly `was`, so an
 //                                 edit made since the run is never overwritten.
@@ -97,7 +100,7 @@ function makeSection(name, title, subtitle) {
 // A section does not grow with what is in it: keep it 80 px around its content.
 function fit(s) {
   const content = s.children.find((c) => c.name === "content");
-  if (content) s.resizeWithoutConstraints(Math.max(s.width, content.width + 160), content.height + 160);
+  if (content) s.resizeWithoutConstraints(content.width + 160, content.height + 160);
 }
 function shortestColumn(s) {
   const content = s.children.find((c) => c.name === "content");
@@ -184,13 +187,47 @@ for (const op of OPS) {
       for (const f of fonts) await figma.loadFontAsync(f);
       t.characters = op.s;
       R.done++;
-    } else if (op.t === "pos") {
+    } else if (op.t === "bal") {
       const sec = await figma.getNodeByIdAsync(op.n);
       if (!sec || sec.type !== "SECTION") throw new Error("no such section");
-      if (Math.abs(sec.x - op.x) <= 1 && Math.abs(sec.y - op.y) <= 1) { R.same++; continue; }
-      sec.x = op.x;
-      sec.y = op.y;
+      const content = sec.children.find((c) => c.name === "content");
+      const masonry = content && content.children.find((c) => c.name === "masonry");
+      if (!masonry) throw new Error("no masonry");
+      let cols = masonry.children.filter((c) => c.type === "FRAME" && /^col \d+$/.test(c.name));
+      const cards = cols.flatMap((c) => c.children.filter((k) => k.type === "FRAME" && /^ref-/.test(k.name)));
+      const rank = new Map(op.order.map((id, i) => [id, i]));
+      cards.sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9));
+      while (cols.length < op.cols) {
+        const col = figma.createAutoLayout("VERTICAL", { name: `col ${cols.length + 1}`, itemSpacing: 40 });
+        col.fills = [];
+        masonry.appendChild(col);
+        col.resize(300, 10);
+        col.layoutSizingHorizontal = "FIXED";
+        col.layoutSizingVertical = "HUG";
+        cols.push(col);
+      }
+      const keep = cols.slice(0, op.cols);
+      const h = keep.map(() => 0);
+      for (const card of cards) {
+        const i = h.indexOf(Math.min(...h));
+        keep[i].appendChild(card);
+        h[i] += card.height + 40;
+      }
+      for (const col of cols.slice(op.cols)) if (!col.children.length) col.remove();
+      keep.forEach((c, i) => (c.name = `col ${i + 1}`));
+      fit(sec);
       R.done++;
+    } else if (op.t === "layout") {
+      let px = op.x, py = op.y, rowH = 0, moved = 0;
+      for (const id of op.ids) {
+        const sec = await figma.getNodeByIdAsync(id);
+        if (!sec || sec.type !== "SECTION") continue;
+        if (px > op.x && px + sec.width > op.x + op.maxW) (px = op.x), (py += rowH + op.gap), (rowH = 0);
+        if (Math.abs(sec.x - px) > 1 || Math.abs(sec.y - py) > 1) (sec.x = px), (sec.y = py), moved++;
+        px += sec.width + op.gap;
+        rowH = Math.max(rowH, sec.height);
+      }
+      moved ? R.done++ : R.same++;
     } else if (op.t === "name") {
       const sec = await figma.getNodeByIdAsync(op.n);
       if (!sec || sec.type !== "SECTION") throw new Error("no such section");

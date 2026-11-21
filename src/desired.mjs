@@ -146,27 +146,51 @@ export function plan({ cards, board, families, config, place = false, date, imag
   }
   // New sections get the proposed name straight away.
   for (const op of ops) if (op.t === "sec" && !op.name && fams[op.fam]?.proposed_name) Object.assign(op, { name: fams[op.fam].proposed_name, desc: fams[op.fam].proposed_description || op.desc });
-  // Layout: the Library's sections in a grid, `cols` a row with `gap` between, the Inbox first, then
-  // the families in order, then anything else; each row as tall as its tallest section. Only the
-  // sections that are off their place move. Sizes come from this read: a batch that changes a
-  // section's height is tidied by the next sync.
+  // Layout. Each section's masonry gets a column count that fits its cards (2 for a few, up to
+  // cols for many), its cards dealt to the shortest column (the family's most typical first), and
+  // the section shrinks to fit ("bal"). Then the Library's sections are packed in rows by their
+  // real size, `gap` apart, wrapping at the width of `cols` full sections, the Inbox first, then the
+  // families in order ("layout"). Packing runs in Figma after balancing, on the sizes it leaves.
   const layout = config.figma.layout;
   if (layout) {
+    const cols = layout.cols || 6, gap = layout.gap ?? 240, CARD = 300, COL_GAP = 24;
+    const want = (n) => Math.max(1, Math.min(cols, n <= 2 ? n : Math.max(2, Math.ceil(n / 4))));
     const gone = new Set(ops.filter((o) => o.t === "del" && o.kind === "section").map((o) => o.n));
-    const secs = board.sections.filter((x) => x.page === libraryPage && x.box && !gone.has(x.id));
-    const rank = (x) => (x.name === inbox ? "0" : /^[A-Z]\d{2,3} · /.test(x.name) ? `1${x.name}` : `2${x.name}`);
-    secs.sort((a, b) => rank(a).localeCompare(rank(b), undefined, { numeric: true }));
-    const cols = layout.cols || 6, gap = layout.gap ?? 240;
-    const w = Math.max(0, ...secs.map((x) => x.box.w));
-    let y = layout.y ?? 0;
-    for (let i = 0; i < secs.length; i += cols) {
-      const row = secs.slice(i, i + cols);
-      row.forEach((x, k) => {
-        const tx = (layout.x ?? 0) + k * (w + gap);
-        if (Math.abs(x.box.x - tx) > 1 || Math.abs(x.box.y - y) > 1) ops.push({ page: libraryPage, t: "pos", n: x.id, x: tx, y });
-      });
-      y += Math.max(...row.map((x) => x.box.h)) + gap;
+    const famRe = /^[A-Z]\d{2,3} · /;
+    const secs = board.sections.filter((x) => x.page === libraryPage && !gone.has(x.id) && (famRe.test(x.name) || x.name === inbox));
+    const byNode = new Map([...cards.values()].filter((c) => c.figma?.node_id).map((c) => [c.figma.node_id, c]));
+    let balanced = 0;
+    for (const x of secs) {
+      const n = x.size;
+      if (!n) continue;
+      const hs = x.columns.filter((c) => c.count).map((c) => c.height);
+      const off = x.columns.length !== want(n) || (hs.length && Math.max(...hs) - Math.min(...hs) > 650) || x.columns.some((c) => !c.count);
+      if (!off) continue;
+      const famId = x.name.split(" · ")[0];
+      const typical = fams[famId]?.typical || [];
+      const nodes = board.cards.filter((o) => o.section_id === x.id).map((o) => o.node_id);
+      const rankOf = (nid) => {
+        const i = typical.indexOf(byNode.get(nid)?.id);
+        return i === -1 ? typical.length : i;
+      };
+      nodes.sort((a, b) => rankOf(a) - rankOf(b) || String(byNode.get(a)?.id).localeCompare(String(byNode.get(b)?.id), undefined, { numeric: true }));
+      ops.push({ page: libraryPage, t: "bal", n: x.id, cols: want(n), order: nodes });
+      balanced++;
     }
+    // Where packing would put each section now (sizes from this read); off by more than a pixel, or any
+    // section rebalanced, and the whole page is packed again.
+    const rank = (x) => (x.name === inbox ? "0" : `1${x.name}`);
+    const order = [...secs].sort((a, b) => rank(a).localeCompare(rank(b), undefined, { numeric: true }));
+    const maxW = cols * (CARD * 6 + COL_GAP * 5 + 160) + (cols - 1) * gap;
+    let px = layout.x ?? 0, py = layout.y ?? 0, rowH = 0, misplaced = false;
+    for (const x of order) {
+      if (!x.box) continue;
+      if (px > (layout.x ?? 0) && px + x.box.w > (layout.x ?? 0) + maxW) (px = layout.x ?? 0), (py += rowH + gap), (rowH = 0);
+      if (Math.abs(x.box.x - px) > 1 || Math.abs(x.box.y - py) > 1) misplaced = true;
+      px += x.box.w + gap;
+      rowH = Math.max(rowH, x.box.h);
+    }
+    if (balanced || misplaced) ops.push({ page: libraryPage, t: "layout", ids: order.map((x) => x.id), maxW, gap, x: layout.x ?? 0, y: layout.y ?? 0 });
   }
   // Sections the dedupe of ops would otherwise repeat: one per family, once.
   const seenSec = new Set();

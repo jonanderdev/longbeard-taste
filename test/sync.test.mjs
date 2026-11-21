@@ -386,10 +386,23 @@ test("proposed family names go only into sections still named unnamed; your name
   assert.deepEqual(p.ops.filter((o) => o.t === "name").map((o) => [o.n, o.was, o.name]), [["5:1", "F03 · unnamed", "F03 · Grain and glow"]]);
 });
 
-test("layout: Library sections in a grid, Inbox first, families in order; a section already in place is left", () => {
-  const cfg = { ...config, figma: { ...config.figma, layout: { cols: 2, gap: 100, x: 0, y: 0 } } };
-  const sec = (id, name, x, y, h) => ({ ...section(id, name, []), absoluteBoundingBox: { x, y, width: 1000, height: h } });
-  const board = boardFrom([["Library", sec("1:3", "F02 · B", 9000, 0, 500)], ["Library", sec("1:1", "00 · INBOX", 0, 0, 300)], ["Library", sec("1:2", "F01 · A", 5000, 0, 800)]]);
-  const p = plan({ cards: new Map(), board, families: { families: {} }, config: cfg, date: "x" });
-  assert.deepEqual(p.ops.filter((o) => o.t === "pos").map((o) => [o.n, o.x, o.y]), [["1:2", 1100, 0], ["1:3", 0, 900]]);
+test("layout: lopsided or oversized sections are rebalanced, typical cards first; a packed, balanced page asks for nothing", () => {
+  const cfg = { ...config, figma: { ...config.figma, layout: { cols: 6, gap: 240, x: 0, y: 0 } } };
+  // F01: 3 cards in 6 columns, two of them empty → 2 columns. F02: 8 cards in 2 even columns → left as it is.
+  const masonry = (id, cols) => ({ id: `${id}m`, name: "masonry", type: "FRAME", children: cols.map((cards, i) => ({ id: `${id}k${i}`, name: `col ${i + 1}`, type: "FRAME", height: cards.length * 400, children: cards })) });
+  const sec = (id, name, cols, box) => ({ id, name, type: "SECTION", absoluteBoundingBox: box, children: [{ id: `${id}c`, name: "content", type: "FRAME", children: [masonry(id, cols)] }] });
+  const a = [cardNode("0001", "aaaaaaaaaaaa"), cardNode("0002", "bbbbbbbbbbbb"), cardNode("0003", "cccccccccccc")];
+  const b = Array.from({ length: 8 }, (_, i) => cardNode(`01${i}0`, `dddddddddd${i}${i}`));
+  const board = boardFrom([["Library", sec("1:1", "F01 · A", [[a[0], a[1], a[2]], [], [], [], [], []], { x: 0, y: 0, width: 2080, height: 1400 })], ["Library", sec("1:2", "F02 · B", [b.slice(0, 4), b.slice(4)], { x: 2320, y: 0, width: 784, height: 1800 })]]);
+  const r = step(empty(), board, pinsOf([]));
+  const fams = { families: { F01: { typical: ["0003"], members: ["0001", "0002", "0003"] }, F02: { members: b.map((x) => x.name.slice(4, 8)) } } };
+  const p = plan({ cards: r.cards, board, families: fams, config: cfg, date: "x" });
+  const bal = p.ops.filter((o) => o.t === "bal");
+  assert.deepEqual(bal.map((o) => [o.n, o.cols]), [["1:1", 2]]);
+  assert.equal(bal[0].order[0], "8:0003", "the family's most typical card first");
+  assert.equal(p.ops.filter((o) => o.t === "layout").length, 1);
+  // Balanced and packed: nothing to do.
+  const tidy = boardFrom([["Library", sec("1:1", "F01 · A", [[a[0], a[1]], [a[2]]], { x: 0, y: 0, width: 784, height: 1000 })], ["Library", sec("1:2", "F02 · B", [b.slice(0, 4), b.slice(4)], { x: 1024, y: 0, width: 784, height: 1800 })]]);
+  const p2 = plan({ cards: step(empty(), tidy, pinsOf([])).cards, board: tidy, families: fams, config: cfg, date: "x" });
+  assert.deepEqual(p2.ops.filter((o) => o.t === "bal" || o.t === "layout"), []);
 });
