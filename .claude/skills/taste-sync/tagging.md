@@ -10,9 +10,13 @@ One row per card: `id<TAB>why<TAB>tags<TAB>categories`, no header, no quotes.
 
 - **why**: a short lowercase phrase, 4–12 words, the move that makes it work
   ("black serif on cream, one warm gradient"). No praise, no marketing words.
-- **tags**, space separated, in this order: 1 FORMAT (required), at most 1 DOMAIN, 1–2 LAYOUT,
-  1–2 TYPE, 1 COLOR, 0–2 HUE, 1 DENSITY, 0–1 MOTION (GIFs, or visibly kinetic or blurred),
-  1 MOOD, 1 IMAGERY. Only the words `npm run tag-board -- --sheets` prints.
+- **tags**, space separated, in Long Beard's vocabulary (the README frame on the board, and
+  `node -e "import('./node_modules/@jonandev/longbeard/skills/design-families/scripts/tag.mjs').then(m=>console.log(m.VOCABULARY,m.ABOUT))"`):
+  the look first (picture, photo, type, weight, layout, colour, surface, scale, and motion for
+  GIFs), then `·`, then the about layer (format, required; domain, mood, hue, density, subject).
+  Write a word that belongs to two fields as `field:word`: ui, collage, none, mono, duotone,
+  bold, editorial (`type:mono`, `mood:editorial`). Leave none out. Example:
+  `photo serif weight:bold split muted grain large · poster film mood:editorial red airy portrait`
 - **categories**: 1–3, primary first, separated by ` · `, from HERO LAYOUT TYPE COLOUR IMAGERY
   ILLUSTRATION EFFECTS MOTION APP DATA NAV COMPONENTS EDITORIAL BRAND: what a designer would
   come to this card for. Movie posters are usually IMAGERY · TYPE; logos BRAND.

@@ -36,15 +36,16 @@ as root, so point `CHROME_PATH` at a wrapper that adds `--no-sandbox`.
 ## Tagging new pins
 
 New pins arrive with no tags. `npm run tag-board -- --sheets` makes contact sheets of them;
-look at each picture and write `id<TAB>why<TAB>tags<TAB>categories` rows in the board's
-dictionary (it prints it), matching the owner's style in existing cards, then
+look at each picture and write `id<TAB>why<TAB>tags<TAB>categories` rows, the tags in Long
+Beard's two-layer vocabulary (`.claude/skills/taste-sync/tagging.md`, and the README frame on the
+board), matching the owner's style in existing cards, then
 `npm run tag-board -- rows.tsv`. Do this before `npm run regroup`.
 
 ## Reading through the MCP (no token)
 
 `node bin/snapshot.mjs --page Library --offset 0 --limit 50` prints a read-only script.
 Run it with `use_figma`, save the returned JSON as `cache/snapshot/Library-000.json`,
-and repeat with the next offset while `more` is true. Do the same for `Archive`.
+and repeat with the next offset while `more` is true.
 The sync refuses an incomplete snapshot, because missing cards would read as deleted.
 
 ## First time on the real board
