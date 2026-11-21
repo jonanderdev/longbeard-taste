@@ -10,8 +10,11 @@
 // contact-sheet.mjs read it as one of their own. Shots are written relative to --root (the
 // project's folder, where Long Beard runs) when given, else as absolute paths.
 // --urls: a card measured from its pin's original gets that original's i.pinimg.com address as
-// its shot (Long Beard accepts a URL there), and no file is copied; this needs no cache/, so it
-// works from a fresh clone and the profiles.json can be committed and linked to. Cards whose
+// its shot, and no file is copied; this needs no cache/, so it works from a fresh clone and the
+// profiles.json can be committed and linked to. Long Beard (main, 876728c) groups and makes
+// contact sheets from URL shots, but its moodboard.mjs drops them (it opens shots from disk)
+// and families.mjs writes them into board.md as "https:/…"; until that is fixed there, use
+// --urls for families and contact sheets, and the default copy for a moodboard. Cards whose
 // picture is only on the board are still copied from cache/ into refs/, or skipped if not cached.
 // Filters combine with AND; a list inside one filter is OR. With no filter, the whole Library.
 import { copyFileSync, mkdirSync } from "node:fs";
