@@ -36,6 +36,13 @@ export function membersOf(cards) {
   return m;
 }
 
+// Unchanged proposals keep their old record (and its date), so a run with nothing new rewrites nothing.
+const settle = (c, next) => {
+  const { since: _a, ...a } = c.family || {};
+  const { since: _b, ...b } = next;
+  c.family = JSON.stringify(a) === JSON.stringify(b) ? c.family : next;
+};
+
 export function assignNew(cards, families, lb, { spread, min, prefix = "F", date }) {
   const out = { assigned: 0, seeds: [], strays: 0, skipped: null };
   const all = [...cards.values()];
@@ -56,13 +63,13 @@ export function assignNew(cards, families, lb, { spread, min, prefix = "F", date
   const isArchived = new Set(archived.map((c) => c.id));
   for (const x of a.assigned) {
     const c = cards.get(x.name);
-    c.family = { id: x.family, status: "proposed", by: "assign", confidence: x.confidence, distance: x.distance, nearest: x.nearest.map((n) => n.name), since: date };
+    settle(c, { id: x.family, status: "proposed", by: "assign", confidence: x.confidence, distance: x.distance, nearest: x.nearest.map((n) => n.name), since: date });
     out.assigned++;
   }
   for (const seed of a.seeds) {
     const live = seed.members.filter((id) => !isArchived.has(id));
     if (live.length < min) {
-      for (const id of seed.members) cards.get(id).family = { id: null, status: "stray", by: "assign", nearest_family: null, since: date };
+      for (const id of seed.members) settle(cards.get(id), { id: null, status: "stray", by: "assign", nearest_family: null, since: date });
       continue;
     }
     const id = nextFamilyId(families, prefix);
@@ -71,7 +78,7 @@ export function assignNew(cards, families, lb, { spread, min, prefix = "F", date
     out.seeds.push({ id, size: seed.members.length, typical: live.slice(0, 6) });
   }
   for (const s of a.strays) {
-    cards.get(s.name).family = { id: null, status: "stray", by: "assign", nearest_family: s.nearest_family, distance: s.distance, since: date };
+    settle(cards.get(s.name), { id: null, status: "stray", by: "assign", nearest_family: s.nearest_family, distance: s.distance, since: date });
     out.strays++;
   }
   return out;

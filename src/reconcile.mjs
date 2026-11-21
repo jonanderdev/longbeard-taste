@@ -82,7 +82,10 @@ export function reconcile({ library, board, pins, now = new Date(), config }) {
     c.mine = mine;
     c.key ||= o.key;
     c.status = status;
-    if (fam) c.family = { ...(c.family?.id === fam.id ? c.family : {}), id: fam.id, status: "placed", by: "section", confidence: 1 };
+    if (fam) {
+      const { migrate: _, ...was } = c.family?.id === fam.id ? c.family : {};
+      c.family = { ...was, id: fam.id, status: "placed", by: "section", confidence: 1 };
+    }
     else if (c.family?.status === "placed") c.family = { ...c.family, status: "proposed", by: c.family.by === "section" ? "left-section" : c.family.by };
   }
 

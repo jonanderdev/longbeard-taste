@@ -14,6 +14,7 @@
     "tag": "node bin/tag.mjs",
     "snapshot": "node bin/snapshot.mjs",
     "upload": "node bin/upload.mjs",
+    "verify": "node bin/verify.mjs",
     "test": "node --test test/*.test.mjs",
     "prepare": "git config core.hooksPath .githooks || true"
   },

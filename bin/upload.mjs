@@ -14,7 +14,7 @@ const entries = [];
 const walk = (x) => {
   if (Array.isArray(x)) return x.forEach(walk);
   if (x && typeof x === "object") {
-    const url = x.uploadUrl || x.upload_url || x.url;
+    const url = x.submitUrl || x.uploadUrl || x.upload_url || x.url;
     const node = x.targetNodeId || x.target_node_id || x.nodeId;
     if (typeof url === "string" && /^https:/.test(url) && node) entries.push({ url, node });
     Object.values(x).forEach(walk);

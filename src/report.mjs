@@ -24,10 +24,12 @@ export function report({ readInfo, changes, fetched, sheets, measured, fam, plan
       for (const m of plan.moves.slice(0, 40)) out.push(`  ${m.id} → ${m.family}${m.name ? ` ${m.name}` : ""}${m.confidence !== null ? ` (${m.confidence.toFixed(2)})` : ""}`);
       if (plan.moves.length > 40) out.push(`  … ${plan.moves.length - 40} more`);
     }
+    if (plan.migrations?.length) out.push(`moving ${plan.migrations.length} cards into their family sections (an approved regroup)`);
     const kinds = plan.ops.reduce((m, o) => ((m[o.t] = (m[o.t] || 0) + 1), m), {});
     const names = { cap: "captions", rec: "records", new: "new cards", mv: "moves", sec: "family sections", inbox: "Inbox section" };
     out.push(plan.ops.length || plan.uploads.length ? `the board still needs: ${Object.entries(kinds).map(([k, n]) => `${n} ${names[k] || k}`).join(", ")}${plan.uploads.length ? `${plan.ops.length ? ", " : ""}${plan.uploads.length} pictures to upload` : ""} → cache/outbox/ (${batches.length} use_figma batches; see CLAUDE.md)` : "the board is up to date: nothing to write");
-    out.push(written.length ? `wrote library/: ${touched.length} cards${written.filter((w) => !/^\d/.test(w)).length ? ` + ${written.filter((w) => !/^\d/.test(w)).join(", ")}` : ""}` : "library/ unchanged");
+    const files = written.filter((w) => ["index", "families", "state"].includes(w));
+    out.push(written.length ? `wrote library/: ${touched.length} cards${files.length ? ` + ${files.join(", ")}` : ""}` : "library/ unchanged");
   }
   if (notes.could_not.length) {
     out.push(`could not do (${notes.could_not.length}):`);

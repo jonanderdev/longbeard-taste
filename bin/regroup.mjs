@@ -12,13 +12,12 @@ import { at, loadEnv, readJson, today, writeJson, cacheAt, loadConfig } from "..
 import { loadLibrary, saveLibrary } from "../src/library.mjs";
 import { locate } from "../src/longbeard.mjs";
 import { regroup, refreshFamilies } from "../src/families.mjs";
-import { batches, writeOutbox } from "../src/outbox.mjs";
 
 loadEnv();
 const config = loadConfig();
 const apply = process.argv.includes("--apply");
 const lib = loadLibrary(at(config.library || "library"));
-const path = at("library", "proposals", "regroup.json");
+const path = at(config.library || "library", "proposals", "regroup.json");
 const prefix = config.figma.family_prefix;
 
 if (!apply) {
@@ -65,18 +64,12 @@ for (const id of p.strays) {
 for (const [id, f] of Object.entries(lib.families.families)) if (!p.groups.some((g) => g.id === id) && !board.sections.some((s) => s.name.startsWith(`${id} · `))) delete lib.families.families[id];
 refreshFamilies(lib.families, lib.cards, board, { prefix });
 
-// The moves: each Library card into its family's section, from wherever it is.
-const observed = new Map(board.cards.map((o) => [o.node_id, o]));
-const ops = [];
-for (const g of p.groups) {
-  const page = Object.keys(config.figma.pages).find((k) => config.figma.pages[k] === "active");
-  if (!board.sections.some((s) => s.name.startsWith(`${g.id} · `))) ops.push({ page, t: "sec", fam: g.id, name: lib.families.families[g.id].name || "", desc: lib.families.families[g.id].description || "" });
-  for (const id of g.members) {
-    const o = observed.get(lib.cards.get(id)?.figma?.node_id);
-    if (o && !o.section?.startsWith(`${g.id} · `)) ops.push({ page: o.page, t: "mv", n: o.node_id, to: `${g.id} ·`, from: [o.section] });
-  }
+// The moves are not written here: each moved card is marked, and every npm run sync asks for
+// its move until the card is in its family's section (then it is placed, and the mark goes).
+let marked = 0;
+for (const g of p.groups) for (const id of g.members) {
+  const c = lib.cards.get(id);
+  if (c && c.status === "active" && c.figma?.node_id && !String(c.figma.section || "").startsWith(`${g.id} · `)) (c.family.migrate = true), marked++;
 }
-const list = batches(ops, pages);
-writeOutbox(cacheAt("outbox"), list, []);
 saveLibrary(lib);
-console.log(`applied: ${p.groups.length} families, ${ops.filter((o) => o.t === "mv").length} moves and ${ops.filter((o) => o.t === "sec").length} new sections in cache/outbox/ (${list.length} batches). Run them on the test page first. Then npm run sync.`);
+console.log(`applied: ${p.groups.length} families; ${marked} cards to move into their family's section. Next: npm run sync (it lists the moves and writes them to the outbox). Apply on the test page first.`);

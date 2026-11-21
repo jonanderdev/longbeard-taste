@@ -36,6 +36,7 @@ export function plan({ cards, board, families, config, place = false, date, imag
   const uploads = [];
   const moves = [];
   const blocked = [];
+  const migrations = [];
   const observed = new Map(board.cards.map((o) => [o.node_id, o]));
   const libraryPage = Object.keys(config.figma.pages).find((p) => config.figma.pages[p] === "active");
   const inbox = config.figma.inbox;
@@ -54,8 +55,15 @@ export function plan({ cards, board, families, config, place = false, date, imag
       if (JSON.stringify(o.record) !== r && !(o.record && JSON.stringify({ id: o.record.id, family: o.record.family, version: o.record.version }) === r)) ops.push({ page: o.page, t: "rec", n: o.node_id, r });
       if (!o.image?.hash) {
         const img = imageInfo(c);
-        if (img?.path && o.image?.node_id) uploads.push({ id: c.id, node_id: o.image.node_id, file: img.upload || img.path, type: img.type });
+        if (img?.path && o.image?.node_id) uploads.push({ id: c.id, node_id: o.image.node_id, file: img.upload || img.path, type: img.upload_type || img.type });
         else blocked.push(`${c.id}: no picture on its card, and none in cache/ to upload (npm run fetch)`);
+      }
+      // An approved regroup: the card goes to its family's section from wherever it is.
+      if (c.family?.migrate && c.family.id && !String(o.section || "").startsWith(`${c.family.id} · `)) {
+        const fam = fams[c.family.id];
+        if (!board.sections.some((x) => x.name.startsWith(`${c.family.id} · `))) ops.push({ page: o.page, t: "sec", fam: c.family.id, name: fam?.name || "", desc: fam?.description || "" });
+        ops.push({ page: o.page, t: "mv", n: o.node_id, to: `${c.family.id} ·`, from: [o.section] });
+        migrations.push(c.id);
       }
       // --place: a card in the Inbox goes to its proposed family's section.
       if (c.status === "inbox" && c.family?.id && o.section === inbox) {
@@ -92,5 +100,5 @@ export function plan({ cards, board, families, config, place = false, date, imag
   const seenSec = new Set();
   const out = ops.filter((op) => (op.t !== "sec" ? true : !seenSec.has(op.fam) && seenSec.add(op.fam)));
   if (needInbox && !pageOf.has(inbox)) out.unshift({ page: libraryPage, t: "inbox", name: inbox });
-  return { ops: out, uploads, moves, blocked, captionName: CAPTION };
+  return { ops: out, uploads, moves, migrations, blocked, captionName: CAPTION };
 }

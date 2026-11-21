@@ -63,7 +63,8 @@ export function imageInfo(c) {
   if (!path) return { from, path: null };
   const buf = readFileSync(path);
   const small = from === "pinterest" ? find(cacheAt("images"), `${c.key}.736`) : null;
-  return { from, path, type: TYPES[extname(path).toLowerCase()], ...(dimensions(buf) || {}), upload: statSync(path).size > UPLOAD_LIMIT ? small : null, ref: from === "pinterest" ? c.key : c.figma?.image_hash };
+  const big = statSync(path).size > UPLOAD_LIMIT;
+  return { from, path, type: TYPES[extname(path).toLowerCase()], ...(dimensions(buf) || {}), upload: big ? small : null, ...(big && small ? { upload_type: TYPES[extname(small).toLowerCase()] } : {}), ref: from === "pinterest" ? c.key : c.figma?.image_hash };
 }
 
 async function download(url, fetchImpl) {
@@ -86,8 +87,10 @@ export async function fetchPinImages(wanted, { fetchImpl = fetch, jobs = 4, log 
     try {
       const { buf, ext } = await download(p.image_url, fetchImpl);
       writeIfChanged(cacheAt("images", `${w.key}${ext}`), buf);
-      if (buf.length > UPLOAD_LIMIT && p.image_736) {
-        const small = await download(p.image_736, fetchImpl);
+      // Over Figma's upload limit: the 736 px copy, at the address Pinterest keeps it if the export has none.
+      const small736 = p.image_736 || p.image_url.replace("/originals/", "/736x/").replace(/\.gif($|\?)/i, ".jpg$1"); // a GIF's 736 copy is a still
+      if (buf.length > UPLOAD_LIMIT && small736 !== p.image_url) {
+        const small = await download(small736, fetchImpl);
         writeIfChanged(cacheAt("images", `${w.key}.736${small.ext}`), small.buf);
       }
       done++;
