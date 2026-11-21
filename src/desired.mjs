@@ -35,7 +35,7 @@ const titleOf = (c) => {
 // proposal at or above config.families.auto_place. Below it a card waits in the Inbox for you.
 export const sure = (c, config) => !!c.family?.id && (c.family.approved || c.family.by === "seed" || (c.family.confidence ?? -1) >= (config.families?.auto_place ?? 2));
 
-export function plan({ cards, board, families, config, place = false, date, imageInfo = () => null }) {
+export function plan({ cards, board, families, config, place = false, date, imageInfo = () => null, pages = {} }) {
   const ops = [];
   const uploads = [];
   const moves = [];
@@ -53,6 +53,11 @@ export function plan({ cards, board, families, config, place = false, date, imag
     if (c.figma?.node_id) {
       const o = observed.get(c.figma.node_id);
       if (!o) continue;
+      // A duplicate you chose to drop: its card goes, nothing else is written on it.
+      if (c.duplicate_of) {
+        ops.push({ page: libraryPage, t: "del", kind: "card", n: o.node_id, id: c.id, ...(o.page !== libraryPage && pages[o.page] ? { lp: pages[o.page] } : {}) });
+        continue;
+      }
       const s = captionOf(c, fams);
       if ((o.caption?.text ?? null) !== s) ops.push({ page: o.page, t: "cap", n: o.node_id, s });
       const r = recordOf(c);
@@ -62,11 +67,15 @@ export function plan({ cards, board, families, config, place = false, date, imag
         if (img?.path && o.image?.node_id) uploads.push({ id: c.id, node_id: o.image.node_id, file: img.upload || img.path, type: img.upload_type || img.type });
         else blocked.push(`${c.id}: no picture on its card, and none in cache/ to upload (npm run fetch)`);
       }
-      // An approved regroup: the card goes to its family's section from wherever it is.
-      if (c.family?.migrate && c.family.id && !String(o.section || "").startsWith(`${c.family.id} · `)) {
-        const fam = fams[c.family.id];
-        if (!board.sections.some((x) => x.name.startsWith(`${c.family.id} · `))) ops.push({ page: o.page, t: "sec", fam: c.family.id, name: fam?.name || "", desc: fam?.description || "" });
-        ops.push({ page: o.page, t: "mv", n: o.node_id, to: `${c.family.id} ·`, from: [o.section] });
+      // An approved regroup: the card goes to its family's section (or the Inbox, a stray) from
+      // wherever it is, across pages too: the batch runs on the Library page and loads the card's.
+      const target = c.move_to || (c.family?.migrate && c.family.id ? `${c.family.id} ·` : null);
+      const there = target && (target.endsWith(" ·") ? String(o.section || "").startsWith(`${target} `) : o.section === target);
+      if (target && !there) {
+        const famId = target.endsWith(" ·") ? target.slice(0, -2) : null;
+        if (famId && !board.sections.some((x) => x.name.startsWith(`${famId} · `))) ops.push({ page: libraryPage, t: "sec", fam: famId, name: fams[famId]?.name || "", desc: fams[famId]?.description || "" });
+        if (!famId && target === inbox) needInbox = true;
+        ops.push({ page: libraryPage, t: "mv", n: o.node_id, to: target, from: [o.section], ...(o.page !== libraryPage && pages[o.page] ? { lp: pages[o.page] } : {}) });
         migrations.push(c.id);
       }
       // --place: a card in the Inbox goes to its proposed family's section.
@@ -81,7 +90,7 @@ export function plan({ cards, board, families, config, place = false, date, imag
       continue;
     }
     // A pin with no card yet: a new card in the Inbox, its picture uploaded after.
-    if (c.status !== "inbox") continue;
+    if (c.status !== "inbox" || c.duplicate_of) continue;
     // A family you approved (npm run regroup -- --apply): the card is made in that family's section.
     const famTo = sure(c, config) ? `${c.family.id} ·` : null;
     if (famTo && !board.sections.some((x) => x.name.startsWith(`${c.family.id} · `)) && !ops.some((o) => o.t === "sec" && o.fam === c.family.id)) ops.push({ page: libraryPage, t: "sec", fam: c.family.id, name: fams[c.family.id]?.name || "", desc: fams[c.family.id]?.description || "" });
@@ -105,6 +114,25 @@ export function plan({ cards, board, families, config, place = false, date, imag
       s: captionOf(c, fams),
       r: recordOf(c),
     });
+  }
+  // Clean-up: on the pages kept, a section that is neither a family nor the Inbox and holds no card
+  // (an old category section, emptied by a regroup) goes; a page not kept that holds no card goes, and
+  // the test page goes whatever it holds (its cards are copies). Only when config.figma.clean is on.
+  if (config.figma.clean) {
+    const keep = new Set(config.figma.keep_pages || [libraryPage]);
+    const famRe = new RegExp(`^${config.figma.family_prefix || "F"}\\d{2,3} · `);
+    for (const sec of board.sections) {
+      const famId = famRe.test(sec.name) ? sec.name.split(" · ")[0] : null;
+      if (sec.size || (famId && fams[famId]) || sec.name === inbox || !keep.has(sec.page)) continue;
+      if (ops.some((o) => o.t === "mv" && o.from?.includes(sec.name))) continue;
+      ops.push({ page: libraryPage, t: "del", kind: "section", n: sec.id, ...(sec.page !== libraryPage && pages[sec.page] ? { lp: pages[sec.page] } : {}) });
+    }
+    for (const [name, id] of Object.entries(pages)) {
+      if (keep.has(name)) continue;
+      const cardsOn = board.sections.filter((x) => x.page === name).reduce((t, x) => t + x.size, 0);
+      const pending = ops.some((o) => o.t === "mv" && o.lp === id);
+      if (name === config.figma.test_page || (!cardsOn && !pending && name in config.figma.pages)) ops.push({ page: libraryPage, t: "del", kind: name === config.figma.test_page ? "testpage" : "page", n: id });
+    }
   }
   // Sections the dedupe of ops would otherwise repeat: one per family, once.
   const seenSec = new Set();

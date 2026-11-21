@@ -130,7 +130,7 @@ library.families.spread = config.families.spread;
 
 // ------------------------------------------------------------------ 5. what the board still needs
 const place = args.has("--place");
-const p = plan({ cards, board, families: library.families, config, place, date, imageInfo });
+const p = plan({ cards, board, families: library.families, config, place, date, imageInfo, pages });
 for (const b of p.blocked) notes.could_not.push(b);
 const list = batches(p.ops, pages);
 writeOutbox(cacheAt("outbox"), list, p.uploads);

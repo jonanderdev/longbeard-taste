@@ -22,7 +22,7 @@ export const nextFamilyId = (families, prefix = "F") => {
 export function profilesOf(cards, { scope = IN_FAMILIES } = {}) {
   const refs = {};
   for (const c of cards) {
-    if (!scope.has(c.status) || !c.profile?.image) continue;
+    if (!scope.has(c.status) || !c.profile?.image || c.duplicate_of) continue;
     const tags = c.proposed?.eye || c.proposed?.tags;
     refs[c.id] = { ...c.profile, ...(tags ? { tags } : {}) };
   }
@@ -111,7 +111,8 @@ export function regroup(cards, families, lb, { spread, min, prefix = "F" }) {
   const work = cacheAt("regroup");
   // The Library's cards and the Inbox's. Tag the Inbox first (npm run tag-board): an untagged card
   // is sorted on its numbers alone and pulls families toward them; the run says how many are untagged.
-  const profiles = profilesOf(all, { scope: new Set(["active", "inbox"]) });
+  // And the Archive's: every reference belongs in the Library's families.
+  const profiles = profilesOf(all, { scope: new Set(["active", "inbox", "archived"]) });
   if (Object.keys(profiles.refs).length < 2) return { error: "fewer than two measured cards in the Library: run npm run sync first" };
   writeIfChanged(join(work, "profiles.json"), json(profiles));
   const r = run(lb, "families", ["profiles.json", "--spread", String(spread), "--min", String(min), "--out", "families-lb.json"], { cwd: work });

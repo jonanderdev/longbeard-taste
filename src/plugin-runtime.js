@@ -9,6 +9,10 @@
 //   { t: "inbox", name }          the Inbox section exists
 //   { t: "new", id, key, to, name, h, why, tags, cats, meta, gif, s, r }   a card exists in section `to`
 //   { t: "mv", n, to, from }      card n sits in section `to` (a section name, or "<fam> ·" prefix)
+//   { t: "mv", n, to, from, lp }  …and `lp`: the page the card is on now, loaded first (a move across pages)
+//   { t: "del", kind, n, id }     remove an empty section (kind "section") or page ("page"), or a duplicate
+//                                 card the user asked to drop ("card": its record id must be `id`). A
+//                                 section or page holding any card is never removed.
 //   { t: "tags", n, was, s }      card n's tags line reads s: the one-off, approved migration of your
 //                                 tags lines. Written only if the line still reads exactly `was`, so an
 //                                 edit made since the run is never overwritten.
@@ -18,6 +22,10 @@ const R = { done: 0, same: 0, made: {}, moved: [], failed: [] };
 const page = await figma.getNodeByIdAsync(PAGE_ID);
 if (!page || page.type !== "PAGE") return { error: `no page ${PAGE_ID}` };
 await figma.setCurrentPageAsync(page);
+for (const id of [...new Set(OPS.map((o) => o.lp).filter(Boolean))]) {
+  const other = await figma.getNodeByIdAsync(id);
+  if (other && other.type === "PAGE") await other.loadAsync();
+}
 await figma.loadFontAsync({ family: "Inter", style: "Regular" });
 await figma.loadFontAsync({ family: "Inter", style: "Medium" });
 await figma.loadFontAsync({ family: "Inter", style: "Semi Bold" });
@@ -171,6 +179,27 @@ for (const op of OPS) {
       const fonts = t.getStyledTextSegments(["fontName"]).map((x) => x.fontName);
       for (const f of fonts) await figma.loadFontAsync(f);
       t.characters = op.s;
+      R.done++;
+    } else if (op.t === "del") {
+      const node = await figma.getNodeByIdAsync(op.n);
+      if (!node) { R.same++; continue; }
+      if (op.kind === "card") {
+        if (node.type !== "FRAME" || !node.name.startsWith(`ref-${op.id} `)) throw new Error("not that card");
+        const rec = node.getSharedPluginData("taste", "record");
+        if (!rec || JSON.parse(rec).id !== op.id) throw new Error("its record is not that card's: left");
+        const s = sectionOf(node);
+        node.remove();
+        if (s) fit(s);
+      } else {
+        if (op.kind === "page" || op.kind === "testpage") {
+          if (node.type !== "PAGE" || node.id === page.id) throw new Error("not a page that can go");
+          if (op.kind === "testpage" && node.name !== "Taste test") throw new Error("not the test page");
+          await node.loadAsync();
+        } else if (node.type !== "SECTION") throw new Error("not a section");
+        const cards = node.findAll((n) => n.type === "FRAME" && /^ref-/.test(n.name)).length;
+        if (cards && op.kind !== "testpage") throw new Error(`still holds ${cards} cards: left`);
+        node.remove();
+      }
       R.done++;
     } else if (op.t === "mv") {
       const card = await figma.getNodeByIdAsync(op.n);

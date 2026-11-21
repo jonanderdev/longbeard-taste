@@ -64,15 +64,23 @@ for (const id of p.strays) {
 for (const [id, f] of Object.entries(lib.families.families)) if (!p.groups.some((g) => g.id === id) && !board.sections.some((s) => s.name.startsWith(`${id} · `))) delete lib.families.families[id];
 refreshFamilies(lib.families, lib.cards, board, { prefix });
 
-// The moves are not written here: each moved card is marked, and every npm run sync asks for
-// its move until the card is in its family's section (then it is placed, and the mark goes).
+// The moves are not written here: each card is given where it goes (move_to), and every npm run
+// sync asks for that move until the card is there. Archive cards come to the Library this way,
+// keeping was_archived in the JSON. Strays go to the Inbox, for you to place.
 let marked = 0;
-for (const g of p.groups) for (const id of g.members) {
-  const c = lib.cards.get(id);
-  if (!c || !["active", "inbox"].includes(c.status)) continue;
-  // Approved: a card on the board moves to its family's section; a pin not on the board yet is made there.
-  if (!c.figma?.node_id) (c.family.approved = true), marked++;
-  else if (!String(c.figma.section || "").startsWith(`${g.id} · `)) (c.family.migrate = true), marked++;
-}
+const send = (c, to) => {
+  if (!c || c.status === "removed" || c.duplicate_of) return;
+  if (c.status === "archived") c.was_archived = true;
+  if (!c.figma?.node_id) {
+    if (c.family?.id) c.family.approved = true;
+    marked++;
+    return;
+  }
+  const here = to.endsWith(" ·") ? String(c.figma.section || "").startsWith(`${to} `) : c.figma.section === to;
+  if (!here) (c.move_to = to), marked++;
+  if (c.family) delete c.family.migrate;
+};
+for (const g of p.groups) for (const id of g.members) send(lib.cards.get(id), `${g.id} ·`);
+for (const id of p.strays) send(lib.cards.get(id), config.figma.inbox);
 saveLibrary(lib);
-console.log(`applied: ${p.groups.length} families; ${marked} cards to move into their family's section. Next: npm run sync (it lists the moves and writes them to the outbox). Apply on the test page first.`);
+console.log(`applied: ${p.groups.length} families; ${marked} cards to move or make in their family's section (strays to the Inbox). Next: npm run sync, then apply the outbox.`);

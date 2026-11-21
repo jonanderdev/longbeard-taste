@@ -7,7 +7,12 @@
     },
     "inbox": "00 · INBOX",
     "family_prefix": "F",
-    "test_page": "Taste test"
+    "test_page": "Taste test",
+    "clean": true,
+    "keep_pages": [
+      "Library",
+      "Experiments"
+    ]
   },
   "pinterest": "sources/pinterest.json",
   "families": {

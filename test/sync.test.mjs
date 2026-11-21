@@ -329,3 +329,37 @@ test("auto place: a confident proposal goes straight to its family; an unsure on
   assert.equal(p.ops.find((o) => o.t === "new").to, "F09 ·", "a new family's card is made in its section");
   assert.deepEqual(p.moves.map((m) => [m.id, m.placed]), [["0001", true], ["0002", false]]);
 });
+
+test("an approved move crosses pages; once every card has left, the old section and page are cleaned, the kept ones never", () => {
+  const cfg = { ...config, figma: { ...config.figma, clean: true, keep_pages: ["Library", "Experiments"], test_page: "Taste test" } };
+  const pages = { Library: "33:20", Archive: "0:1", Experiments: "67:5", "Taste test": "102:2" };
+  const before = boardFrom([["Library", section("1:1", "01 · HERO", [])], ["Library", section("5:5", "F03 · Grain", [])], ["Archive", section("2:1", "01 · LAYOUT", [cardNode("0010", "abcabcabcabc")])]]);
+  const r = step(empty(), before, pinsOf([]));
+  assert.equal(r.cards.get("0010").status, "archived");
+  r.cards.get("0010").move_to = "F03 ·";
+  const p1 = plan({ cards: r.cards, board: before, families: { families: { F03: { name: "Grain" } } }, config: cfg, date: "x", pages });
+  const mv = p1.ops.find((o) => o.t === "mv");
+  assert.deepEqual([mv.page, mv.lp, mv.to, mv.from], ["Library", "0:1", "F03 ·", ["01 · LAYOUT"]]);
+  // The empty Library section goes now; the Archive page waits for its card to leave; the test page goes.
+  const dels = p1.ops.filter((o) => o.t === "del").map((o) => `${o.kind}:${o.n}`);
+  assert.deepEqual(dels.sort(), ["section:1:1", "testpage:102:2"]);
+  // After the move: the card is placed, its move is done, and the emptied Archive page and section go.
+  const after = boardFrom([["Library", section("5:5", "F03 · Grain", [cardNode("0010", "abcabcabcabc")])], ["Archive", section("2:1", "01 · LAYOUT", [])]]);
+  const r2 = step(r.library, after, pinsOf([]));
+  const c = r2.cards.get("0010");
+  assert.equal(c.status, "active");
+  assert.equal(c.move_to, undefined);
+  assert.equal(c.family.status, "placed");
+  const p2 = plan({ cards: r2.cards, board: after, families: { families: { F03: { name: "Grain" } } }, config: cfg, date: "x", pages: { Library: "33:20", Archive: "0:1", Experiments: "67:5" } });
+  assert.deepEqual(p2.ops.filter((o) => o.t === "del").map((o) => `${o.kind}:${o.n}`).sort(), ["page:0:1"]);
+  assert.ok(!p2.ops.some((o) => o.t === "del" && o.n === "67:5"), "Experiments is kept");
+});
+
+test("a duplicate you drop: its card is removed on the board, a pin copy is never made", () => {
+  const board = boardFrom([["Library", section("1:1", "F01 · X", [cardNode("0001", "aaaaaaaaaaaa")])]]);
+  const r = step(empty(), board, pinsOf([{ id: "p2", key: "bbbbbbbbbbbb", image_url: "u" }]));
+  r.cards.get("0001").duplicate_of = "0173";
+  r.cards.get("0002").duplicate_of = "0173";
+  const p = plan({ cards: r.cards, board, families: { families: {} }, config, date: "x", pages: { Library: "33:20" } });
+  assert.deepEqual(p.ops.map((o) => [o.t, o.kind, o.id]), [["del", "card", "0001"]]);
+});
