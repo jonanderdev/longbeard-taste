@@ -123,7 +123,9 @@ export function plan({ cards, board, families, config, place = false, date, imag
     const famRe = new RegExp(`^${config.figma.family_prefix || "F"}\\d{2,3} · `);
     for (const sec of board.sections) {
       const famId = famRe.test(sec.name) ? sec.name.split(" · ")[0] : null;
-      if (sec.size || (famId && fams[famId]) || sec.name === inbox || !keep.has(sec.page)) continue;
+      // An empty family section stays while its family has members (they are on their way); one
+      // whose family a re-sort dropped goes.
+      if (sec.size || (famId && fams[famId]?.members?.length) || sec.name === inbox || !keep.has(sec.page)) continue;
       if (ops.some((o) => o.t === "mv" && o.from?.includes(sec.name))) continue;
       ops.push({ page: libraryPage, t: "del", kind: "section", n: sec.id, ...(sec.page !== libraryPage && pages[sec.page] ? { lp: pages[sec.page] } : {}) });
     }

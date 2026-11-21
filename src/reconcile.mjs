@@ -89,7 +89,11 @@ export function reconcile({ library, board, pins, now = new Date(), config }) {
     c.status = status;
     // A move asked by an approved regroup is done once the card is where it was sent.
     if (c.move_to && (c.move_to.endsWith(" ·") ? String(o.section || "").startsWith(`${c.move_to} `) : o.section === c.move_to)) delete c.move_to;
-    if (fam) {
+    // While an approved move is pending, the card is not in its family's section yet: the
+    // regroup's family stands, not the section it is leaving.
+    if (fam && c.move_to) {
+      // nothing: the move is still to come
+    } else if (fam) {
       const { migrate: _, ...was } = c.family?.id === fam.id ? c.family : {};
       c.family = { ...was, id: fam.id, status: "placed", by: "section", confidence: 1 };
     }

@@ -96,6 +96,8 @@ export function refreshFamilies(families, cards, board, { prefix = "F" } = {}) {
     f.section_id = s.id;
     delete f.proposed;
   }
+  // A family left with no member and no section on the board is gone (a re-sort dropped it).
+  for (const id of Object.keys(families.families)) if (!members[id]?.length && !board.sections.some((s) => s.name.startsWith(`${id} · `))) delete families.families[id];
   for (const [id, f] of Object.entries(families.families)) {
     f.members = (members[id] || []).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     f.size = f.members.length;

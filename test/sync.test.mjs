@@ -337,7 +337,7 @@ test("an approved move crosses pages; once every card has left, the old section 
   const r = step(empty(), before, pinsOf([]));
   assert.equal(r.cards.get("0010").status, "archived");
   r.cards.get("0010").move_to = "F03 ·";
-  const p1 = plan({ cards: r.cards, board: before, families: { families: { F03: { name: "Grain" } } }, config: cfg, date: "x", pages });
+  const p1 = plan({ cards: r.cards, board: before, families: { families: { F03: { name: "Grain", members: ["0010"] } } }, config: cfg, date: "x", pages });
   const mv = p1.ops.find((o) => o.t === "mv");
   assert.deepEqual([mv.page, mv.lp, mv.to, mv.from], ["Library", "0:1", "F03 ·", ["01 · LAYOUT"]]);
   // The empty Library section goes now; the Archive page waits for its card to leave; the test page goes.
@@ -350,7 +350,7 @@ test("an approved move crosses pages; once every card has left, the old section 
   assert.equal(c.status, "active");
   assert.equal(c.move_to, undefined);
   assert.equal(c.family.status, "placed");
-  const p2 = plan({ cards: r2.cards, board: after, families: { families: { F03: { name: "Grain" } } }, config: cfg, date: "x", pages: { Library: "33:20", Archive: "0:1", Experiments: "67:5" } });
+  const p2 = plan({ cards: r2.cards, board: after, families: { families: { F03: { name: "Grain", members: ["0010"] } } }, config: cfg, date: "x", pages: { Library: "33:20", Archive: "0:1", Experiments: "67:5" } });
   assert.deepEqual(p2.ops.filter((o) => o.t === "del").map((o) => `${o.kind}:${o.n}`).sort(), ["page:0:1"]);
   assert.ok(!p2.ops.some((o) => o.t === "del" && o.n === "67:5"), "Experiments is kept");
 });
@@ -362,4 +362,18 @@ test("a duplicate you drop: its card is removed on the board, a pin copy is neve
   r.cards.get("0002").duplicate_of = "0173";
   const p = plan({ cards: r.cards, board, families: { families: {} }, config, date: "x", pages: { Library: "33:20" } });
   assert.deepEqual(p.ops.map((o) => [o.t, o.kind, o.id]), [["del", "card", "0001"]]);
+});
+
+test("during an approved re-sort, a card still in its old family's section keeps its new family until it moves", () => {
+  const b1 = boardFrom([["Library", section("5:1", "F29 · Old", [cardNode("0001", "aaaaaaaaaaaa")])]]);
+  const r1 = step(empty(), b1, pinsOf([]));
+  assert.equal(r1.cards.get("0001").family.id, "F29");
+  r1.library.cards.get("0001").family = { id: "F56", status: "proposed", by: "regroup" };
+  r1.library.cards.get("0001").move_to = "F56 ·";
+  const r2 = step(r1.library, b1, pinsOf([]));
+  assert.equal(r2.cards.get("0001").family.id, "F56");
+  assert.equal(r2.cards.get("0001").move_to, "F56 ·");
+  const b3 = boardFrom([["Library", section("5:2", "F56 · New", [cardNode("0001", "aaaaaaaaaaaa")])], ["Library", section("5:1", "F29 · Old", [])]]);
+  const r3 = step(r2.library, b3, pinsOf([]));
+  assert.deepEqual([r3.cards.get("0001").family.id, r3.cards.get("0001").family.status, r3.cards.get("0001").move_to], ["F56", "placed", undefined]);
 });
