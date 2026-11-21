@@ -18,11 +18,15 @@ export function report({ readInfo, changes, fetched, sheets, measured, fam, plan
     const all = [...cards.values()];
     const by = (s) => all.filter((x) => x.status === s).length;
     out.push(`library: ${all.length} cards (${by("active")} on the Library page, ${by("inbox")} in the Inbox, ${by("archived")} archived, ${by("removed")} removed) · ${all.filter((x) => x.profile).length} measured · ${Object.keys(families.families || {}).length} families`);
+    const untagged = all.filter((x) => x.status !== "removed" && !x.mine?.tags?.length && !x.proposed?.board).length;
+    if (untagged) out.push(`untagged ${untagged}: npm run tag-board (they are sorted on numbers alone until then)`);
     out.push(`families proposed: ${fam.assigned} joined a family, ${fam.strays} strays${fam.seeds.length ? `, ${fam.seeds.length} new families proposed: ${fam.seeds.map((s) => `${s.id} (${s.size}: ${s.typical.join(", ")})`).join("; ")}` : ""}`);
-    if (plan.moves.length) {
-      out.push(place ? `placing ${plan.moves.length} cards from the Inbox (in the outbox):` : `would place ${plan.moves.length} cards from the Inbox (dry run; npm run sync -- --place to do it):`);
-      for (const m of plan.moves.slice(0, 40)) out.push(`  ${m.id} → ${m.family}${m.name ? ` ${m.name}` : ""}${m.confidence !== null ? ` (${m.confidence.toFixed(2)})` : ""}`);
-      if (plan.moves.length > 40) out.push(`  … ${plan.moves.length - 40} more`);
+    const placing = plan.moves.filter((m) => m.placed), waiting = plan.moves.filter((m) => !m.placed);
+    if (placing.length) out.push(`placing ${placing.length} cards from the Inbox into their families`);
+    if (waiting.length) {
+      out.push(`${waiting.length} wait in the Inbox, their family not sure enough (move them in Figma, or npm run sync -- --place):`);
+      for (const m of waiting.slice(0, 30)) out.push(`  ${m.id} → ${m.family}${m.name ? ` ${m.name}` : ""}${m.confidence !== null ? ` (${m.confidence.toFixed(2)})` : ""}`);
+      if (waiting.length > 30) out.push(`  … ${waiting.length - 30} more`);
     }
     if (plan.migrations?.length) out.push(`moving ${plan.migrations.length} cards into their family sections (an approved regroup)`);
     const kinds = plan.ops.reduce((m, o) => ((m[o.t] = (m[o.t] || 0) + 1), m), {});

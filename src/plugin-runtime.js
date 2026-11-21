@@ -9,6 +9,9 @@
 //   { t: "inbox", name }          the Inbox section exists
 //   { t: "new", id, key, to, name, h, why, tags, cats, meta, gif, s, r }   a card exists in section `to`
 //   { t: "mv", n, to, from }      card n sits in section `to` (a section name, or "<fam> ·" prefix)
+//   { t: "tags", n, was, s }      card n's tags line reads s: the one-off, approved migration of your
+//                                 tags lines. Written only if the line still reads exactly `was`, so an
+//                                 edit made since the run is never overwritten.
 // Never: deletes a node, edits a text node that is not "taste", or moves a card whose current
 // section is not in `from` (the Inbox and family sections, unless a regroup was approved).
 const R = { done: 0, same: 0, made: {}, moved: [], failed: [] };
@@ -157,6 +160,17 @@ for (const op of OPS) {
       fit(s);
       R.made[op.id] = card.id;
       R.made[`${op.id}:image`] = img.id;
+      R.done++;
+    } else if (op.t === "tags") {
+      const card = await figma.getNodeByIdAsync(op.n);
+      if (!card || card.type !== "FRAME") throw new Error("no such card");
+      const t = card.children.find((c) => c.type === "TEXT" && c.name === "tags");
+      if (!t) throw new Error("no tags line");
+      if (t.characters === op.s) { R.same++; continue; }
+      if (t.characters.trim() !== op.was.trim()) throw new Error("tags line changed since the run: left as it is");
+      const fonts = t.getStyledTextSegments(["fontName"]).map((x) => x.fontName);
+      for (const f of fonts) await figma.loadFontAsync(f);
+      t.characters = op.s;
       R.done++;
     } else if (op.t === "mv") {
       const card = await figma.getNodeByIdAsync(op.n);

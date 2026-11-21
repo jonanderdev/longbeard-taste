@@ -16,7 +16,7 @@ export const MAX_CODE = 45000;
 export const MAX_OPS = 400;
 
 // Sections first, then new cards, then moves, then captions and records: each batch can rely on what came before it.
-const ORDER = { inbox: 0, sec: 1, new: 2, mv: 3, cap: 4, rec: 5 };
+const ORDER = { inbox: 0, sec: 1, new: 2, mv: 3, cap: 4, rec: 5, tags: 6 };
 
 export function batches(ops, pageIds) {
   const out = [];

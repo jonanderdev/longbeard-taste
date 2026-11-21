@@ -31,6 +31,12 @@ if (arg === "--sheets") {
   const rows = untagged.map((c) => [c.id, imageInfo(c).path]).filter(([, p]) => p);
   const dir = cacheAt("tag-board");
   writeIfChanged(join(dir, "untagged.tsv"), rows.map(([id, p]) => `${id}\t${resolve(p)}`).join("\n") + "\n");
+  // Hints from the pins, and a dozen of the owner's own lines, for whoever does the looking.
+  const t = (x) => String(x || "").replace(/\s+/g, " ").slice(0, 140);
+  writeIfChanged(join(dir, "hints.tsv"), rows.map(([id]) => { const c = lib.cards.get(id); const p = c.source?.pins?.[0] || {}; return [id, t(p.title), t(p.description), t(p.alt_text), p.section || "", c.motion ? "GIF" : ""].join("\t"); }).join("\n") + "\n");
+  const mine = [...lib.cards.values()].filter((c) => c.mine?.tags?.length && c.mine.why);
+  const step = Math.max(1, Math.floor(mine.length / 12));
+  writeIfChanged(join(dir, "examples.tsv"), mine.filter((_, i) => i % step === 0).slice(0, 12).map((c) => [c.id, c.mine.why, c.mine.tags.join(" "), c.mine.categories.join(" · ")].join("\t")).join("\n") + "\n");
   const sheet = join(lb.dir, "skills/design-families/scripts/contact-sheet.mjs");
   const r = spawnSync(process.execPath, [sheet, join(dir, "untagged.tsv"), "--out", join(dir, "sheets"), "--per", "16", "--cols", "4", "--contain"], { encoding: "utf8" });
   process.stdout.write(r.stdout + r.stderr);

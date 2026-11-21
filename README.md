@@ -5,37 +5,34 @@ library of it in sync, so every reference is searchable by kind, family and tag,
 board always shows what the library knows. Never published; nothing here goes into
 Long Beard's public repo.
 
-## One run
+## How you use it
 
-```bash
-npm run sync
-```
+1. **Pinterest**: when you have new pins, run `tools/pinterest-export.js` in the browser console on
+   the board, and save the file as `sources/pinterest.json`.
+2. **Figma**: edit whatever you like: tags, why, ★, categories, move a card to another family,
+   rename a family's section, delete a card.
+3. **In Claude Code, in this repo: `/taste-sync`.** It reads Figma and Pinterest, tags new pins by
+   looking at them, measures them, proposes their families (and new families when enough new
+   cards look alike), writes it all to Figma (new cards with pictures, captions, moves),
+   checks the board, commits `library/`, and tells you what changed.
 
-1. Reads the board (REST with `FIGMA_TOKEN`, or `--snapshot`, see CLAUDE.md) and
-   `sources/pinterest.json`.
-2. Finds what is new, changed (picture, your text), moved or removed since last time.
-3. Fetches the originals it needs (`cache/`, gitignored), measures them with Long Beard's
-   `measure.mjs`, and proposes a family for each new card (`families.mjs --assign`).
-4. Writes `library/`.
-5. Writes what the board still needs into `cache/outbox/` as `use_figma` batches:
-   captions, hidden records, new cards in the Inbox, moves. An agent applies them
-   (CLAUDE.md); the next run checks they landed.
-6. Prints a short report, ending with what it did not check.
+New pins whose family is clear go straight into it; the rest wait in `00 · INBOX` with their
+proposed family in the caption, for you to move. A full re-sort of the families
+(`npm run regroup`) and the one-off migration of your tags lines (`npm run migrate-tags`) only
+run when you ask, after showing you what they would do.
 
-A second run with nothing new writes nothing and asks the board for nothing.
+### Under the hood (what /taste-sync runs; each also works alone)
 
 | Command | What it does |
 | --- | --- |
-| `npm run sync` | the run above |
-| `npm run sync -- --place` | also moves Inbox cards into their proposed family's section (run without `--place` first: it lists the moves) |
-| `npm run regroup` | re-sorts every Library card into families, as a proposal in `library/proposals/regroup.json` |
-| `npm run regroup -- --apply` | takes the proposal; the next sync moves cards into their family sections |
-| `npm run tag-board -- --sheets` / `npm run tag-board -- rows.tsv` | why, tags and categories in your board's dictionary, proposed by looking, for cards with none (new pins). They fill the card's lines when it is made; your tags line wins once it has words |
-| `npm run tag -- --sheets` / `npm run tag -- tags.tsv` | Long Beard's own `tag.mjs` vocabulary, if you ever want it |
-| `npm run verify` | a read-only `use_figma` script: is the board what the library says? |
-| `npm run snapshot` | read the board through the Figma MCP when there is no token |
-| `npm run fetch` | rebuild `cache/` on a new laptop |
-| `npm test` | diffing, ownership, idempotency, resuming, throttling |
+| `npm run sync` | read the board and the export, diff, measure, propose families, write `library/` and the outbox. Plain Node, no agent needed |
+| `npm run tag-board` | contact sheets of untagged cards (`--sheets`), and merging the rows written from them |
+| `npm run upload` | send new cards' pictures to the URLs `upload_assets` gave |
+| `npm run verify` | a read-only check that the board is what the library says |
+| `npm run regroup` | a full re-sort, as a proposal; `-- --apply` takes it |
+| `npm run migrate-tags` | the one-off rewrite of your tags lines into Long Beard's vocabulary |
+| `npm run export` | a slice of the library as a Long Beard `profiles.json` for a project |
+| `npm run fetch` / `snapshot` / `tag` / `test` | rebuild the cache; read Figma through the MCP; Long Beard's tag.mjs; tests |
 
 ## Who owns what
 

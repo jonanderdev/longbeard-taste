@@ -316,3 +316,16 @@ test("tags proposed by looking fill a card with none; your own tags line wins as
   assert.equal(r3.cards.get("0001").proposed.tags_by, "board");
   assert.equal(r3.cards.get("0001").proposed.board.why, "dark split, red serif", "the proposal is kept, not shown");
 });
+
+test("auto place: a confident proposal goes straight to its family; an unsure one waits in the Inbox", () => {
+  const cfg = { ...config, families: { ...config.families, auto_place: 0.5 } };
+  const board = boardFrom([["Library", section("1:1", "00 · INBOX", [cardNode("0001", "aaaaaaaaaaaa"), cardNode("0002", "bbbbbbbbbbbb")])]]);
+  const r = step(empty(), board, pinsOf([{ id: "p3", key: "cccccccccccc", image_url: "u" }]));
+  r.cards.get("0001").family = { id: "F03", status: "proposed", by: "assign", confidence: 0.72 };
+  r.cards.get("0002").family = { id: "F03", status: "proposed", by: "assign", confidence: 0.31 };
+  r.cards.get("0003").family = { id: "F09", status: "proposed", by: "seed", confidence: null };
+  const p = plan({ cards: r.cards, board, families: { families: {} }, config: cfg, date: "x" });
+  assert.deepEqual(p.ops.filter((o) => o.t === "mv").map((o) => o.n), ["8:0001"]);
+  assert.equal(p.ops.find((o) => o.t === "new").to, "F09 ·", "a new family's card is made in its section");
+  assert.deepEqual(p.moves.map((m) => [m.id, m.placed]), [["0001", true], ["0002", false]]);
+});

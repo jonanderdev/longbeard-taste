@@ -31,6 +31,10 @@ const titleOf = (c) => {
 };
 
 // ops for cards already on the board, cards waiting for one, and pictures still to upload.
+// Confident enough to place without asking: an approved regroup, a new family's seed, or a
+// proposal at or above config.families.auto_place. Below it a card waits in the Inbox for you.
+export const sure = (c, config) => !!c.family?.id && (c.family.approved || c.family.by === "seed" || (c.family.confidence ?? -1) >= (config.families?.auto_place ?? 2));
+
 export function plan({ cards, board, families, config, place = false, date, imageInfo = () => null }) {
   const ops = [];
   const uploads = [];
@@ -68,8 +72,8 @@ export function plan({ cards, board, families, config, place = false, date, imag
       // --place: a card in the Inbox goes to its proposed family's section.
       if (c.status === "inbox" && c.family?.id && o.section === inbox) {
         const fam = fams[c.family.id];
-        moves.push({ id: c.id, family: c.family.id, name: fam?.name || "", confidence: c.family.confidence ?? null });
-        if (place) {
+        moves.push({ id: c.id, family: c.family.id, name: fam?.name || "", confidence: c.family.confidence ?? null, placed: place || sure(c, config) });
+        if (place || sure(c, config)) {
           if (!board.sections.some((x) => x.name.startsWith(`${c.family.id} · `))) ops.push({ page: o.page, t: "sec", fam: c.family.id, name: fam?.name || "", desc: fam?.description || "" });
           ops.push({ page: o.page, t: "mv", n: o.node_id, to: `${c.family.id} ·`, from: [inbox] });
         }
@@ -79,7 +83,7 @@ export function plan({ cards, board, families, config, place = false, date, imag
     // A pin with no card yet: a new card in the Inbox, its picture uploaded after.
     if (c.status !== "inbox") continue;
     // A family you approved (npm run regroup -- --apply): the card is made in that family's section.
-    const famTo = c.family?.approved && c.family.id ? `${c.family.id} ·` : null;
+    const famTo = sure(c, config) ? `${c.family.id} ·` : null;
     if (famTo && !board.sections.some((x) => x.name.startsWith(`${c.family.id} · `)) && !ops.some((o) => o.t === "sec" && o.fam === c.family.id)) ops.push({ page: libraryPage, t: "sec", fam: c.family.id, name: fams[c.family.id]?.name || "", desc: fams[c.family.id]?.description || "" });
     if (!famTo) needInbox = true;
     const img = imageInfo(c);
