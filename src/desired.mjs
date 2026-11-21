@@ -168,7 +168,10 @@ export function plan({ cards, board, families, config, place = false, date, imag
       if (!n) continue;
       const hs = x.columns.filter((c) => c.count).map((c) => c.height);
       const spaced = (x.spacing?.col_gap == null || x.spacing.col_gap === colGap) && (x.spacing?.pad == null || Math.abs(x.spacing.pad - pad) <= 1) && x.columns.every((c) => c.gap == null || c.gap === cardGap);
-      const off = !spaced || x.columns.length !== want(n) || (hs.length && Math.max(...hs) - Math.min(...hs) > 650) || x.columns.some((c) => !c.count);
+      // Even enough: dealing each card to the shortest column leaves columns at most one card apart,
+      // so a gap up to the tallest card (and its spacing) is as even as it gets.
+      const tallest = Math.max(650, ...board.cards.filter((o) => o.section_id === x.id).map((o) => (o.height || 0) + cardGap));
+      const off = !spaced || x.columns.length !== want(n) || (hs.length && Math.max(...hs) - Math.min(...hs) > tallest) || x.columns.some((c) => !c.count);
       if (!off) continue;
       const famId = x.name.split(" · ")[0];
       const typical = fams[famId]?.typical || [];

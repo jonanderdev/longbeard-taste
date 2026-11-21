@@ -53,6 +53,7 @@ export function readCard(node, context) {
     section_id: context.section?.id || null,
     section: context.section?.name || null,
     column_id: context.column?.id || null,
+    height: Math.round(node.absoluteBoundingBox?.height ?? node.height ?? 0),
     image: pic ? { node_id: pic.id, hash: fill?.imageRef || fill?.imageHash || null, scale_mode: fill?.scaleMode || null, transform: fill?.imageTransform || null } : null,
     texts,
     caption,
