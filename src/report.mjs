@@ -10,7 +10,7 @@ export function report({ readInfo, changes, fetched, sheets, measured, fam, plan
     out.push(`added from the board ${c.added.length}${list(c.added)}`);
     out.push(`new pins for the Inbox ${c.new_pins.length}${list(c.new_pins)}`);
     out.push(`changed ${c.changed.length}${list(c.changed)} · moved ${c.moved.length}${list(c.moved)} · removed ${c.removed.length}${list(c.removed)}${c.restored.length ? ` · back on the board ${c.restored.length}${list(c.restored)}` : ""}`);
-    if (c.linked.length) out.push(`matched to a pin ${c.linked.length}`);
+    if (c.linked.length || c.by_picture) out.push(`matched to a pin ${c.linked.length}${c.by_picture ? ` (${c.by_picture} with no key in their name, by their picture)` : ""}`);
     if (c.pin_gone.length) out.push(`no longer on Pinterest (kept) ${c.pin_gone.length}${list(c.pin_gone)}`);
     for (const w of c.warnings) out.push(`warning: ${w}`);
     if (fetched) out.push(`pictures fetched ${fetched.fetched} of ${fetched.wanted}${sheets ? ` · board sheets ${sheets.downloaded} downloaded for ${sheets.cards.length} cards` : ""}`);

@@ -285,3 +285,10 @@ test("cards with no key in their name are matched to their pin by the picture's 
   assert.deepEqual(r.changes.new_pins, []);
   assert.equal(r.cards.get("n017").source.pins[0].id, "p1");
 });
+
+test("a tag you type that is not in the dictionary is kept and named", () => {
+  const r1 = step(empty(), boardFrom([["Library", section("1:1", "01 · HERO", [cardNode("0001", "aaaaaaaaaaaa")])]]), pinsOf([]));
+  const r2 = step(r1.library, boardFrom([["Library", section("1:1", "01 · HERO", [cardNode("0001", "aaaaaaaaaaaa", { tags: "web-hero  serif-dispaly  brutalist" })])]]), pinsOf([]));
+  assert.deepEqual(r2.cards.get("0001").mine.tags, ["web-hero", "serif-dispaly", "brutalist"]);
+  assert.deepEqual(r2.changes.warnings, ["0001: tags not in the dictionary: serif-dispaly, brutalist"]);
+});

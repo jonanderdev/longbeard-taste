@@ -143,5 +143,5 @@ notes.not_checked.push(
   "whether a proposed family reads as one look: that is your eye on the board",
   "that the outbox was applied: the next sync reads the board and says what is still missing",
 );
-if (byPicture) changes.linked.push(`${byPicture} cards without a key matched by picture`);
+changes.by_picture = byPicture;
 console.log(report({ readInfo, changes, fetched, sheets, measured, fam, plan: p, batches: list, written, touched, place, notes, cards, families: library.families }));

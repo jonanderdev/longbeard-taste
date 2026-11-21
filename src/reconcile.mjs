@@ -13,7 +13,7 @@
 //
 // Matching a card on the board to its record: by the hidden record's id, then by node id,
 // then by the number in its name. A pin matches a card by image key.
-import { kindOf, lbTags, readCats, splitWords } from "./vocab.mjs";
+import { kindOf, lbTags, readCats, splitWords, unknownWords } from "./vocab.mjs";
 import { familySection } from "./board.mjs";
 import { equal, today } from "./util.mjs";
 
@@ -78,6 +78,11 @@ export function reconcile({ library, board, pins, now = new Date(), config }) {
       c.picture_from = "figma";
     }
     if (!equal(c.mine, mine) || (picture && c.figma?.image_hash)) changes.changed.push(id);
+    // A tag you typed that is not in the board's dictionary: kept as typed, and named, in case it is a typo.
+    if (!equal(c.mine?.tags, mine.tags)) {
+      const odd = unknownWords(mine.tags);
+      if (odd.length) changes.warnings.push(`${id}: tags not in the dictionary: ${odd.join(", ")}`);
+    }
     c.figma = figma;
     c.mine = mine;
     c.key ||= o.key;
