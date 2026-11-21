@@ -109,7 +109,9 @@ export function refreshFamilies(families, cards, board, { prefix = "F" } = {}) {
 export function regroup(cards, families, lb, { spread, min, prefix = "F" }) {
   const all = [...cards.values()];
   const work = cacheAt("regroup");
-  const profiles = profilesOf(all);
+  // Only the Library's cards: yours, tagged. New pins are not tagged yet and would pull families
+  // toward what the numbers alone say; they get their proposal from --assign at the next sync.
+  const profiles = profilesOf(all, { scope: new Set(["active"]) });
   if (Object.keys(profiles.refs).length < 2) return { error: "fewer than two measured cards in the Library: run npm run sync first" };
   writeIfChanged(join(work, "profiles.json"), json(profiles));
   const r = run(lb, "families", ["profiles.json", "--spread", String(spread), "--min", String(min), "--out", "families-lb.json"], { cwd: work });
@@ -117,8 +119,11 @@ export function regroup(cards, families, lb, { spread, min, prefix = "F" }) {
   const lbOut = readJson(join(work, "families-lb.json"));
   const nameOf = (shot) => Object.entries(profiles.refs).find(([, p]) => p.shot === shot)?.[0] || shot;
   const shotToId = new Map(Object.entries(profiles.refs).map(([id, p]) => [p.shot, id]));
-  const groups = lbOut.families.filter((f) => !f.stray).map((f) => ({ members: f.members.map((s) => shotToId.get(s) || nameOf(s)), ranges: f.ranges, radius: f.radius, small: f.small }));
-  const strays = (lbOut.families.find((f) => f.stray)?.members || []).map((s) => shotToId.get(s) || nameOf(s));
+  // Shots of one site are folded into one reference ("also"): they go where their lead goes.
+  const withAlso = (f) => f.members.flatMap((s) => [shotToId.get(s) || nameOf(s), ...((f.also || {})[s] || [])]);
+  const groups = lbOut.families.filter((f) => !f.stray).map((f) => ({ members: withAlso(f), ranges: f.ranges, radius: f.radius, small: f.small }));
+  const strayFam = lbOut.families.find((f) => f.stray);
+  const strays = strayFam ? withAlso(strayFam) : [];
   const old = membersOf(all);
   const taken = new Set();
   const proposal = [];
