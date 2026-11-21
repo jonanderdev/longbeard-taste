@@ -199,7 +199,7 @@ test("resume: a rate limit with a long Retry-After stops the run; the sections r
   const { readRest } = await import("../src/read.mjs");
   const calls = [];
   let limited = true;
-  const file = { version: "v1", lastModified: "x", document: { children: [{ id: "33:20", name: "Library", children: [{ id: "1:1", type: "SECTION", name: "01" }, { id: "1:2", type: "SECTION", name: "02" }] }] } };
+  const file = { version: "v1", lastModified: "2026-11-21T10:00:00Z", document: { children: [{ id: "33:20", name: "Library", children: [{ id: "1:1", type: "SECTION", name: "01" }, { id: "1:2", type: "SECTION", name: "02" }] }] } };
   const fetchImpl = async (url) => {
     calls.push(url.replace("https://api.figma.com", ""));
     const body = (x) => ({ ok: true, status: 200, headers: new Map(), text: async () => JSON.stringify(x) });
@@ -245,4 +245,24 @@ test("the token is never in what the client logs or throws", async () => {
   const rest = client({ token: "figd_SECRET123", fetchImpl, wait: async () => {}, log: (s) => lines.push(s) });
   await assert.rejects(rest.file("K"), (e) => !String(e.message).includes("SECRET123"));
   assert.ok(!lines.join("").includes("SECRET123"));
+});
+
+test("resume: an edit to the file (lastModified moves, version does not) makes the next read start fresh", async () => {
+  const { readRest } = await import("../src/read.mjs");
+  let modified = "2026-11-21T11:00:00Z";
+  let nodeCalls = 0;
+  const fetchImpl = async (url) => {
+    const body = (x) => ({ ok: true, status: 200, headers: new Map(), text: async () => JSON.stringify(x) });
+    if (url.includes("depth=2")) return body({ version: "same", lastModified: modified, document: { children: [{ id: "33:20", name: "Library", children: [{ id: "7:1", type: "SECTION", name: "01" }] }] } });
+    nodeCalls++;
+    return body({ nodes: { "7:1": { document: section("7:1", "01", [cardNode("0001", "aaaaaaaaaaaa")]) } } });
+  };
+  const cfg = { figma: { file_key: "K", pages: { Library: "active" } } };
+  const read = () => readRest(client({ token: "t", fetchImpl, wait: async () => {}, perMinute: { 1: 6000, 2: 6000 } }), cfg);
+  await read();
+  await read();
+  assert.equal(nodeCalls, 1, "unchanged file: the section comes from cache");
+  modified = "2026-11-21T11:05:00Z";
+  await read();
+  assert.equal(nodeCalls, 2, "edited file: read again");
 });

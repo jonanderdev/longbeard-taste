@@ -19,6 +19,6 @@
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
-    "@jonandev/longbeard": "github:jonanderdev/longbeard#f50e5576c4878f89f8573636d6778b75109733b7"
+    "@jonandev/longbeard": "github:jonanderdev/longbeard#a556c15ea62805c81042fe25282cddd2d25e4afc"
   }
 }

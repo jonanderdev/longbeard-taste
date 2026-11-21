@@ -1,7 +1,7 @@
 // Reading the board. With FIGMA_TOKEN: the REST API, the file's pages and sections first
 // (depth 2), then each section whole, one request each, with the shared plugin data. Each
-// section read is kept in cache/read/<version>/, so a run cut short by a rate limit
-// continues where it stopped, as long as the file has not changed since (same version).
+// section read is kept in cache/read/<version>-<lastModified>/, so a run cut short by a rate
+// limit continues where it stopped, as long as nobody has edited the file since.
 // Without a token: a snapshot made through the Figma MCP (npm run snapshot, see CLAUDE.md).
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -12,7 +12,9 @@ import { RateLimited } from "./figma-rest.mjs";
 export async function readRest(rest, config, { log = () => {} } = {}) {
   const key = config.figma.file_key;
   const file = await rest.file(key);
-  const version = String(file.version);
+  // The version only moves at Figma's saved checkpoints; lastModified moves with every edit.
+  // A read is resumed only from sections read at the same moment of the file.
+  const version = `${file.version}-${String(file.lastModified || "").replace(/[^0-9]/g, "")}`;
   const dir = cacheAt("read", version);
   // Older versions are of no use once the file has moved on.
   if (existsSync(cacheAt("read"))) for (const v of readdirSync(cacheAt("read"))) if (v !== version) rmSync(cacheAt("read", v), { recursive: true, force: true });

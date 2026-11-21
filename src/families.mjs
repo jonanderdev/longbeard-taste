@@ -50,7 +50,7 @@ export function assignNew(cards, families, lb, { spread, min, prefix = "F", date
   const archived = all.filter((c) => c.status === "archived" && c.profile?.image && !c.family?.id);
   if (!pending.length && !archived.length) return out;
   if (!familyIds(families).length) return { ...out, skipped: "no families yet: run npm run regroup to propose the first ones" };
-  if (!lb.canAssign) return { ...out, skipped: "Long Beard's families.mjs has no --assign yet (longbeard-patches/0001-families-assign.patch): family proposals skipped" };
+  if (!lb.canAssign) return { ...out, skipped: "this Long Beard's families.mjs has no --assign (npm install, or update LONGBEARD_DIR): family proposals skipped" };
   // Archived cards get a proposal too, so they can be found by family, but never seed one.
   const work = cacheAt("families");
   const scope = new Set([...IN_FAMILIES, "archived"]);

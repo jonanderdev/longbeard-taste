@@ -69,9 +69,9 @@ npm install          # also sets git hooks: pushes go only to this private repo
 cp .env.example .env # FIGMA_TOKEN (file_content:read), optional LONGBEARD_DIR, CHROME_PATH
 ```
 
-Long Beard's scripts come from the GitHub dependency (PR #40's commit). Until
-`longbeard-patches/0001-families-assign.patch` is merged there, set `LONGBEARD_DIR` to a
-checkout with it, or family proposals are skipped (the report says so).
+Long Beard's scripts come from the GitHub dependency, pinned to the `dealt-grid` commit
+(PR #40's branch) that has `families.mjs --assign`. `LONGBEARD_DIR` overrides it with a
+local checkout.
 
 Figma REST limits, checked 2026-11-21 for a Full seat on Professional: 15/min for file
 reads, 50/min for image fills. The sync spaces requests to 12 and 40, waits out a short

@@ -3,6 +3,12 @@
 Private repo. Never push anywhere but `jonanderdev/longbeard-taste` (a pre-push hook
 enforces it). Never print or commit `FIGMA_TOKEN`. Board: file `FIGMA_FILE_KEY`.
 
+## In a cloud session
+
+Node's fetch ignores the proxy there: run REST commands with `NODE_USE_ENV_PROXY=1` and
+`FIGMA_TOKEN=proxy-injected` (the proxy injects the real token for api.figma.com). Chrome runs
+as root, so point `CHROME_PATH` at a wrapper that adds `--no-sandbox`.
+
 ## A sync, end to end
 
 1. `npm run sync` (add `--place` only when the user asked for it, after showing the dry run).
