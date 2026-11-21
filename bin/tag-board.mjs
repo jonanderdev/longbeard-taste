@@ -15,6 +15,7 @@ import { loadLibrary, saveLibrary } from "../src/library.mjs";
 import { locate } from "../src/longbeard.mjs";
 import { imageInfo } from "../src/images.mjs";
 import { CATEGORIES, FACETS } from "../src/vocab.mjs";
+import { readTags } from "../src/tagline.mjs";
 import { spawnSync } from "node:child_process";
 
 const config = loadConfig();
@@ -62,10 +63,12 @@ for (const [n, line] of readFileSync(arg, "utf8").split(/\r?\n/).entries()) {
   }
   const tags = tagText.split(/\s+/).map((w) => w.toLowerCase()).filter(Boolean);
   const categories = catText.split(/[·,]/).map((w) => w.trim().toUpperCase()).filter(Boolean);
-  const bad = tags.filter((w) => !known.has(w));
+  // Words from either dictionary: the board's old one, or Long Beard's (read by its own parser).
+  const read = readTags(tags);
+  const bad = read ? [...read.unknown, ...read.ambiguous] : tags.filter((w) => !known.has(w));
   const badCats = categories.filter((w) => !CATEGORIES.includes(w));
   if (!why) problems.push(`line ${n + 1}: ${id} has no why`);
-  if (!tags.some((w) => FACETS.FORMAT.includes(w))) problems.push(`line ${n + 1}: ${id} has no FORMAT word`);
+  if (!(read ? read.about.format?.length : tags.some((w) => FACETS.FORMAT.includes(w)))) problems.push(`line ${n + 1}: ${id} has no FORMAT word`);
   if (bad.length) problems.push(`line ${n + 1}: ${id} words not in the dictionary: ${bad.join(", ")}`);
   if (!categories.length || badCats.length) problems.push(`line ${n + 1}: ${id} categories ${catText || "(none)"}: use ${CATEGORIES.join(" ")}`);
   rows.push([c, { why, tags, categories, by: "eye", date: today() }]);

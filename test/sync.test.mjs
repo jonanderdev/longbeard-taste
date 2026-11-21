@@ -307,7 +307,7 @@ test("tags proposed by looking fill a card with none; your own tags line wins as
   const { ops } = plan({ cards: r2.cards, board, families: { families: {} }, config, date: "x" });
   const made = ops.find((o) => o.t === "new");
   assert.equal(made.why, "dark split, red serif");
-  assert.equal(made.tags, "poster  film  split-screen  serif-display  dark-mode  red");
+  assert.equal(made.tags, "serif split dark · poster film red", "written in Long Beard's words by its formatTagLine");
   assert.equal(made.cats, "IMAGERY  ·  TYPE");
   // On the board, your tags line wins.
   const onBoard = boardFrom([["Library", section("1:1", "00 · INBOX", [{ ...cardNode("0001", "ffffffffffff", { tags: "web-hero  quiet-sans" }) }])]]);
@@ -405,4 +405,24 @@ test("layout: lopsided or oversized sections are rebalanced, typical cards first
   const tidy = boardFrom([["Library", sec("1:1", "F01 · A", [[a[0], a[1]], [a[2]]], { x: 0, y: 0, width: 784, height: 1000 })], ["Library", sec("1:2", "F02 · B", [b.slice(0, 4), b.slice(4)], { x: 1024, y: 0, width: 784, height: 1800 })]]);
   const p2 = plan({ cards: step(empty(), tidy, pinsOf([])).cards, board: tidy, families: fams, config: cfg, date: "x" });
   assert.deepEqual(p2.ops.filter((o) => o.t === "bal" || o.t === "layout"), []);
+});
+
+test("a tags line is read by Long Beard's own parser: old words, new words and a mix read the same", async () => {
+  const { readTags, lineOf, hasParser } = await import("../src/tagline.mjs");
+  assert.ok(hasParser(), "the installed Long Beard has parseTagLine");
+  const old = readTags(["poster", "film", "split-screen", "serif-display", "dark-mode", "red", "editorial", "portrait"]);
+  const fresh = readTags(lineOf(old).split(" "));
+  assert.deepEqual(fresh.tags, old.tags);
+  assert.deepEqual(fresh.about, old.about);
+  assert.deepEqual(old.about.format, ["poster"]);
+  assert.deepEqual(old.about.mood, ["editorial"], "editorial beside another format word is the mood");
+  assert.deepEqual(old.tags.layout, ["split"]);
+  // A typo is named, never dropped.
+  assert.deepEqual(readTags(["poster", "serif-dispaly"]).unknown, ["serif-dispaly"]);
+  // A migrated line on the board gives the kind from its format word.
+  const board = boardFrom([["Library", section("1:1", "F01 · X", [cardNode("0001", "aaaaaaaaaaaa", { tags: "photo serif split dark · logo-mark film" })])]]);
+  const c = step(empty(), board, pinsOf([])).cards.get("0001");
+  assert.deepEqual(c.kind, { value: "brand", by: "tags" });
+  assert.deepEqual(c.proposed.tags.layout, ["split"]);
+  assert.deepEqual(c.about.domain, ["film"]);
 });

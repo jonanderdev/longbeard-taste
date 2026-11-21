@@ -1,6 +1,7 @@
 // What the board should show, compared with what it shows: the ops still needed.
 // A second run after the ops are applied finds the board as wanted and makes none.
 import { CAPTION } from "./board.mjs";
+import { lineOf, readTags } from "./tagline.mjs";
 
 export const RECORD_VERSION = 1;
 
@@ -107,7 +108,8 @@ export function plan({ cards, board, families, config, place = false, date, imag
       h,
       // The lines a looked-at proposal fills when the card is made; from then on they are yours.
       why: c.proposed?.board?.why || titleOf(c),
-      ...(c.proposed?.board?.tags?.length ? { tags: c.proposed.board.tags.join("  ") } : {}),
+      // In Long Beard's words, as every tags line is once migrated.
+      ...(c.proposed?.board?.tags?.length ? { tags: (() => { const r = readTags(c.proposed.board.tags); return r ? lineOf(r) : c.proposed.board.tags.join("  "); })() } : {}),
       ...(c.proposed?.board?.categories?.length ? { cats: c.proposed.board.categories.join("  ·  ") } : {}),
       meta: `#${c.id}  ·  added ${c.dates.added}${p.section ? `  ·  Pinterest: ${p.section}` : ""}`,
       ...(c.motion && p.image_url ? { gif: p.image_url } : {}),

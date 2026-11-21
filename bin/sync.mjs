@@ -91,6 +91,19 @@ let byPicture = 0;
 }
 const before = new Map([...library.cards].map(([id, c]) => [id, JSON.stringify(c)]));
 const { cards, changes, state } = reconcile({ library, board, pins, now, config });
+// A run that would remove many cards at once is more likely a misread than a clear-out: nothing is
+// marked removed, the cards are named, and --allow-removals confirms it.
+const maxRemovals = config.max_removals ?? 10;
+if (changes.removed.length > maxRemovals && !args.has("--allow-removals")) {
+  for (const id of changes.removed) {
+    const c = cards.get(id);
+    const was = library.cards.get(id);
+    if (was) cards.set(id, JSON.parse(JSON.stringify(was)));
+    else if (c) c.status = "active";
+  }
+  notes.could_not.push(`${changes.removed.length} cards are missing from the board (${changes.removed.slice(0, 12).join(", ")}${changes.removed.length > 12 ? " …" : ""}): not marked removed. Check Figma; if you did delete them, run again with --allow-removals`);
+  changes.removed = [];
+}
 library.cards = cards;
 library.state = state;
 

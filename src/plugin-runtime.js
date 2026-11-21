@@ -218,14 +218,34 @@ for (const op of OPS) {
       fit(sec);
       R.done++;
     } else if (op.t === "layout") {
-      let px = op.x, py = op.y, rowH = 0, moved = 0;
+      const secs = [];
       for (const id of op.ids) {
         const sec = await figma.getNodeByIdAsync(id);
-        if (!sec || sec.type !== "SECTION") continue;
+        if (sec && sec.type === "SECTION") secs.push(sec);
+      }
+      // Where each goes, on the sizes they have now.
+      let px = op.x, py = op.y, rowH = 0, moved = 0;
+      const at = secs.map((sec) => {
         if (px > op.x && px + sec.width > op.x + op.maxW) (px = op.x), (py += rowH + op.gap), (rowH = 0);
-        if (Math.abs(sec.x - px) > 1 || Math.abs(sec.y - py) > 1) (sec.x = px), (sec.y = py), moved++;
+        const spot = [px, py];
         px += sec.width + op.gap;
         rowH = Math.max(rowH, sec.height);
+        return spot;
+      });
+      // Sections never pass over each other: Figma can take a frame into a section it is dropped on.
+      // So every section that moves is parked apart, far below, then put in its place.
+      const moving = secs.map((sec, i) => Math.abs(sec.x - at[i][0]) > 1 || Math.abs(sec.y - at[i][1]) > 1);
+      const bottom = Math.max(py + rowH, ...page.children.map((n) => n.y + n.height)) + 20000;
+      secs.forEach((sec, i) => moving[i] && ((sec.x = i * 3000), (sec.y = bottom)));
+      secs.forEach((sec, i) => moving[i] && ((sec.x = at[i][0]), (sec.y = at[i][1]), moved++));
+      // A section's content frame that has come loose on the page goes back into its empty section.
+      for (const c of page.children.filter((n) => n.type === "FRAME" && n.name === "content")) {
+        const home = secs.find((sec) => !sec.children.some((k) => k.name === "content") && c.id.split(":")[0] === sec.id.split(":")[0] && Number(c.id.split(":")[1]) === Number(sec.id.split(":")[1]) + 1);
+        if (!home) { R.failed.push(["layout", c.id, "a loose content frame with no section to go back to"]); continue; }
+        home.appendChild(c);
+        c.x = 80;
+        c.y = 80;
+        fit(home);
       }
       moved ? R.done++ : R.same++;
     } else if (op.t === "name") {

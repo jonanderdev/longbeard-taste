@@ -14,6 +14,7 @@
 // Matching a card on the board to its record: by the hidden record's id, then by node id,
 // then by the number in its name. A pin matches a card by image key.
 import { kindOf, lbTags, readCats, splitWords, unknownWords } from "./vocab.mjs";
+import { readTags } from "./tagline.mjs";
 import { familySection } from "./board.mjs";
 import { equal, today } from "./util.mjs";
 
@@ -80,7 +81,8 @@ export function reconcile({ library, board, pins, now = new Date(), config }) {
     if (!equal(c.mine, mine) || (picture && c.figma?.image_hash)) changes.changed.push(id);
     // A tag you typed that is not in the board's dictionary: kept as typed, and named, in case it is a typo.
     if (!equal(c.mine?.tags, mine.tags)) {
-      const odd = unknownWords(mine.tags);
+      const r = readTags(mine.tags);
+      const odd = r ? [...r.unknown, ...r.ambiguous.map((w) => `${w} (write it field:${w})`)] : unknownWords(mine.tags);
       if (odd.length) changes.warnings.push(`${id}: tags not in the dictionary: ${odd.join(", ")}`);
     }
     c.figma = figma;
@@ -150,9 +152,14 @@ export function reconcile({ library, board, pins, now = new Date(), config }) {
     // Your tags line when it has words; otherwise the tags proposed by looking (npm run tag-board).
     const yours = c.mine?.tags?.length ? c.mine.tags : null;
     const words = yours || c.proposed?.board?.tags || [];
-    const k = kindOf({ tags: words, text, motion });
+    // Long Beard's parser when it is there: the look sorts families, the about layer is kept, and the
+    // format word (web-hero, poster, logo-mark…) gives the kind, as Long Beard's moodboard reads it.
+    const read = words.length ? readTags(words) : null;
+    if (read) c.about = read.about;
+    else delete c.about;
+    const k = kindOf({ tags: read ? read.about.format || [] : words, text, motion });
     c.kind = { value: k.kind, by: k.by === "tags" && !yours ? "proposed" : k.by };
-    const mapped = words.length ? lbTags(words) : null;
+    const mapped = read ? Object.fromEntries(Object.entries(read.tags).filter(([, ws]) => ws.length)) : words.length ? lbTags(words) : null;
     c.proposed = { ...(c.proposed || {}) };
     if (mapped && Object.keys(mapped).length) Object.assign(c.proposed, { tags: mapped, tags_by: yours ? "board" : "proposed" });
     else if (c.proposed.tags_by === "board" || c.proposed.tags_by === "proposed") delete c.proposed.tags, delete c.proposed.tags_by;

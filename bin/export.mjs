@@ -52,6 +52,7 @@ for (const c of lib.cards.values()) {
     shot: root ? relative(root, to) : to,
     link: c.source?.link || c.profile.link || null,
     ...(c.proposed?.tags ? { tags: c.proposed.tags } : {}),
+    ...(c.about ? { about: c.about } : {}),
     ...(c.mine?.why || c.proposed?.board?.why ? { note: c.mine?.why || c.proposed.board.why } : {}),
     taste: { id: c.id, family: c.family?.id || null, family_name: lib.families.families?.[c.family?.id]?.name || "", kind: c.kind?.value || null, star: !!c.mine?.star, tags: words, categories: c.mine?.categories?.length ? c.mine.categories : c.proposed?.board?.categories || [] },
   };
