@@ -1,21 +1,27 @@
 #!/usr/bin/env node
-// npm run export: a slice of the library as a Long Beard profiles.json, with its pictures, so a
-// project that uses Long Beard starts from your references with no conversion and no re-measuring.
+// npm run export: a slice of the library as a folder a Long Beard project can use as it is, with no
+// conversion and no re-measuring. Drop the folder in the project (e.g. .longbeard/design/moodboard).
 //   npm run export -- --out ~/work/acme/.longbeard/design/moodboard [--family F02,F05] [--kind site,app]
 //                     [--tag serif-display,split-screen] [--star] [--archived] [--root ~/work/acme] [--urls]
-// Writes <out>/refs/<id>.<ext> and <out>/profiles.json: { refs: { <id>: { shot, link, image, page,
-// tags, note, taste } } }. Each entry is the card's measured profile as measure.mjs wrote it, the
-// tags in tag.mjs's vocabulary (from your board words), the why as its note, and under `taste` the
-// card's own id, family, kind, star and board tags. Long Beard's tag.mjs, families.mjs and
-// contact-sheet.mjs read it as one of their own. Shots are written relative to --root (the
-// project's folder, where Long Beard runs) when given, else as absolute paths.
-// --urls: a card measured from its pin's original gets that original's i.pinimg.com address as
-// its shot, and no file is copied; this needs no cache/, so it works from a fresh clone and the
-// profiles.json can be committed and linked to. Long Beard (main, 876728c) groups and makes
-// contact sheets from URL shots, but its moodboard.mjs drops them (it opens shots from disk)
-// and families.mjs writes them into board.md as "https:/…"; until that is fixed there, use
-// --urls for families and contact sheets, and the default copy for a moodboard. Cards whose
-// picture is only on the board are still copied from cache/ into refs/, or skipped if not cached.
+// Writes, into <out>:
+//   profiles.json  { refs: { <id>: { shot, link, image, page, tags, about, note, taste } } }: each card's
+//                  measured profile as measure.mjs wrote it, its tags in tag.mjs's vocabulary, the why
+//                  as its note, and under `taste` its id, family, kind, star, board tags and categories.
+//                  Long Beard's tag.mjs, families.mjs and contact-sheet.mjs read it as one of their own.
+//   families.json  your families as families.mjs writes them ({ families: [{ id, name, description,
+//                  members }] }, members by id), so `families.mjs profiles.json --assign families.json`
+//                  places a project's own new references among them.
+//   board.md       one card per reference, grouped by your family (topic `F02 · Name`, the typical
+//                  ones first, the Inbox last), your why as `like`, its tags and measures as `measured`:
+//                  `moodboard.mjs board.md --out moodboard.html` makes the moodboard of it.
+//   refs/<id>.<ext> the pictures, unless --urls.
+// Shots are written relative to --root (the project's folder, where Long Beard runs) when given,
+// else as absolute paths.
+// --urls: a card measured from its pin's original gets that original's i.pinimg.com address as its
+// shot, and no file is copied; this needs no cache/, so it works from a fresh clone and the folder
+// is three text files that can be committed and linked to. Long Beard reads URL shots in its
+// moodboard and board from jonanderdev/longbeard#91 on. Cards whose picture is only on the board are
+// still copied from cache/ into refs/, or skipped if not cached.
 // Filters combine with AND; a list inside one filter is OR. With no filter, the whole Library.
 import { copyFileSync, mkdirSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
@@ -39,6 +45,7 @@ const urls = args.includes("--urls");
 const root = flag("root") ? resolve(flag("root")) : null;
 const dir = resolve(out);
 const refs = {};
+const cards = [];
 const skipped = [];
 let copied = 0;
 for (const c of lib.cards.values()) {
@@ -67,6 +74,7 @@ for (const c of lib.cards.values()) {
     copied++;
     shot = root ? relative(root, to) : to;
   }
+  cards.push(c);
   refs[c.id] = {
     ...c.profile,
     shot,
@@ -77,5 +85,46 @@ for (const c of lib.cards.values()) {
     taste: { id: c.id, family: c.family?.id || null, family_name: lib.families.families?.[c.family?.id]?.name || "", kind: c.kind?.value || null, star: !!c.mine?.star, tags: words, categories: c.mine?.categories?.length ? c.mine.categories : c.proposed?.board?.categories || [] },
   };
 }
+const famInfo = lib.families.families || {};
+const famOf = (c) => (c.family?.id && famInfo[c.family.id] ? c.family.id : null);
+const famIds = [...new Set(cards.map(famOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+// families.json: only the members exported, the typical ones first.
+const typicalFirst = (id, ids) => {
+  const typ = (famInfo[id].typical || []).filter((x) => ids.includes(x));
+  return [...typ, ...ids.filter((x) => !typ.includes(x))];
+};
+const families = famIds.map((id) => {
+  const f = famInfo[id];
+  const members = typicalFirst(id, cards.filter((c) => famOf(c) === id).map((c) => c.id));
+  return { id, name: f.name || "", description: f.description || "", size: members.length, members };
+});
+
+// board.md, in families.mjs's card format, which moodboard.mjs reads.
+const oneLine = (t) => String(t || "").replace(/\s+/g, " ").trim();
+const measured = (r) => {
+  const t = r.image?.traits || {};
+  const words = r.tags ? Object.values(r.tags).map((w) => [].concat(w).join("+")).filter((w) => w && w !== "none") : [];
+  const n = (x) => Math.round(Number(x) || 0);
+  return [...words, t.tone, `empty ${n(t.empty)}%`, `loud ${n(t.loud)}%`, `busy ${n(t.busy)}`].filter(Boolean).join(" · ");
+};
+const byId = new Map(cards.map((c) => [c.id, c]));
+const order = [...families.flatMap((f) => f.members.map((id) => [id, `${f.id} · ${f.name}`])), ...cards.filter((c) => !famOf(c)).map((c) => [c.id, "Inbox"])];
+const boardCards = order.map(([id, topic]) => {
+  const c = byId.get(id), r = refs[id];
+  const link = r.link || c.source?.pins?.find((p) => p.url)?.url || "none";
+  const like = oneLine(r.note);
+  const tagWords = r.taste.tags.length ? r.taste.tags.join(" ") : "";
+  return `### ${id}
+- link: ${link}
+- topic: ${topic}
+- shot: ${r.shot}
+- measured: ${measured(r)}
+${tagWords ? `- pattern: ${oneLine(tagWords)}\n` : ""}${like ? `- like: ${like}\n` : ""}`;
+});
+const board = `Families: ${families.map((f) => `${f.id} (${f.name}) — ${f.size}`).join("; ")}${order.some(([, t]) => t === "Inbox") ? `; Inbox — ${order.filter(([, t]) => t === "Inbox").length}` : ""}\n\n${boardCards.join("\n")}`;
+
 writeIfChanged(join(dir, "profiles.json"), json({ refs }));
-console.log(`exported ${Object.keys(refs).length} references to ${join(dir, "profiles.json")}${urls ? ` (${Object.keys(refs).length - copied} by URL, ${copied} copied to refs/)` : ""}${skipped.length ? `; ${skipped.length} skipped with no measured picture in cache/ (npm run fetch): ${skipped.slice(0, 10).join(", ")}` : ""}`);
+writeIfChanged(join(dir, "families.json"), json({ families }));
+writeIfChanged(join(dir, "board.md"), board);
+console.log(`exported ${Object.keys(refs).length} references in ${families.length} families to ${dir} (profiles.json, families.json, board.md${copied ? `, refs/` : ""})${urls ? `: ${Object.keys(refs).length - copied} by URL, ${copied} copied to refs/` : ""}${skipped.length ? `; ${skipped.length} skipped with no measured picture in cache/ (npm run fetch): ${skipped.slice(0, 10).join(", ")}` : ""}`);

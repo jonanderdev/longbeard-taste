@@ -31,7 +31,7 @@ run when you ask, after showing you what they would do.
 | `npm run verify` | a read-only check that the board is what the library says |
 | `npm run regroup` | a full re-sort, as a proposal; `-- --apply` takes it |
 | `npm run migrate-tags` | the one-off rewrite of your tags lines into Long Beard's vocabulary |
-| `npm run export` | a slice of the library as a Long Beard `profiles.json` for a project; `-- --urls` points shots at the pins' originals on i.pinimg.com instead of copying pictures, so it needs no `cache/` |
+| `npm run export` | a slice of the library as a folder to drop in a Long Beard project: `profiles.json` (measures, tags, why), `families.json` (your families) and `board.md` (the moodboard, grouped by your families); `-- --urls` points shots at the pins' originals on i.pinimg.com instead of copying pictures, so it needs no `cache/` |
 | `npm run fetch` / `snapshot` / `tag` / `test` | rebuild the cache; read Figma through the MCP; Long Beard's tag.mjs; tests |
 
 ## Who owns what
