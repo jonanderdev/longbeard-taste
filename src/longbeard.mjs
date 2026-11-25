@@ -8,9 +8,9 @@ import { at, cacheAt } from "./util.mjs";
 
 export const SCRIPTS = {
   crops: "skills/design-moodboard/scripts/crops.mjs",
-  measure: "skills/design-families/scripts/measure.mjs",
-  tag: "skills/design-families/scripts/tag.mjs",
-  families: "skills/design-families/scripts/families.mjs",
+  measure: "skills/design-moodboard/scripts/measure.mjs",
+  tag: "skills/design-moodboard/scripts/tag.mjs",
+  families: "skills/design-moodboard/scripts/families.mjs",
 };
 
 export function locate() {

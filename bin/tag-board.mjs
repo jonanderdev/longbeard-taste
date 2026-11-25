@@ -38,7 +38,7 @@ if (arg === "--sheets") {
   const mine = [...lib.cards.values()].filter((c) => c.mine?.tags?.length && c.mine.why);
   const step = Math.max(1, Math.floor(mine.length / 12));
   writeIfChanged(join(dir, "examples.tsv"), mine.filter((_, i) => i % step === 0).slice(0, 12).map((c) => [c.id, c.mine.why, c.mine.tags.join(" "), c.mine.categories.join(" · ")].join("\t")).join("\n") + "\n");
-  const sheet = join(lb.dir, "skills/design-families/scripts/contact-sheet.mjs");
+  const sheet = join(lb.dir, "skills/design-moodboard/scripts/contact-sheet.mjs");
   const r = spawnSync(process.execPath, [sheet, join(dir, "untagged.tsv"), "--out", join(dir, "sheets"), "--per", "16", "--cols", "4", "--contain"], { encoding: "utf8" });
   process.stdout.write(r.stdout + r.stderr);
   console.log(`\n${rows.length} untagged with a picture (${untagged.length - rows.length} without one: npm run sync fetches it). One row each: id<TAB>why<TAB>tags<TAB>categories`);
