@@ -15,6 +15,7 @@
     <option value="old">Oldest</option>
     <option value="family">By family</option>
   </select>
+  <button class="btn" id="quickBtn" aria-pressed="true" title="Show or hide quick finds">Quick finds</button>
   <button class="btn" id="exportBtn">Export</button>
 </header>
 
@@ -28,6 +29,7 @@
       <div><h4>Tags</h4><div class="chips" id="fTags"></div><button class="link" id="moreTags">More tags</button></div>
     </details>
     <section aria-label="References">
+      <nav class="quick" id="quick" aria-label="Quick finds"></nav>
       <div class="resultbar"><span class="count" id="count"></span><span class="muted" id="active"></span><span class="spacer"></span><button class="btn" id="clearF" hidden>Clear filters</button></div>
       <div class="grid" id="grid"></div>
       <div id="sentinel" class="sentinel"></div>

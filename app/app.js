@@ -10,6 +10,28 @@
   const KIND_NAMES = { site: "Website", app: "App", poster: "Poster", print: "Print", packaging: "Packaging", object: "Object", type: "Type", illustration: "Illustration", brand: "Brand" };
   const STATUS = [["all", "Everything"], ["new", "New"], ["star", "Starred"], ["edited", "Changed, not saved"], ["untagged", "No tags yet"]];
   const PAGE = 90;
+  // Quick finds: the searches a project starts from, one tap each. They combine with the filters.
+  const words = (r) => `${r.why} ${r.tags.join(" ")}`.toLowerCase();
+  const QUICK = [
+    ["website", "Website", (r) => r.kind === "site"],
+    ["hero", "Hero", (r) => r.format.includes("web-hero")],
+    ["page", "Full page", (r) => r.format.includes("web-page")],
+    ["section", "Section", (r) => r.format.includes("web-section")],
+    ["nav", "Menu and navigation", (r) => r.cats.includes("NAV") || /\b(nav|navigation|menu)\b/.test(words(r))],
+    ["footer", "Footer", (r) => /\bfooter\b/.test(words(r))],
+    ["app", "App", (r) => r.kind === "app"],
+    ["data", "Dashboard and data", (r) => r.cats.includes("DATA") || r.format.includes("dashboard")],
+    ["components", "Components", (r) => r.cats.includes("COMPONENTS")],
+    ["poster", "Poster", (r) => r.kind === "poster"],
+    ["social", "Social post", (r) => r.format.includes("social-post")],
+    ["brand", "Brand and logo", (r) => r.kind === "brand" || r.cats.includes("BRAND")],
+    ["type", "Type", (r) => r.cats.includes("TYPE") || r.kind === "type"],
+    ["colour", "Colour", (r) => r.cats.includes("COLOUR")],
+    ["imagery", "Photo and imagery", (r) => r.cats.includes("IMAGERY")],
+    ["illustration", "Illustration", (r) => r.kind === "illustration" || r.cats.includes("ILLUSTRATION")],
+    ["motion", "Motion", (r) => r.motion || r.cats.includes("MOTION")],
+    ["print", "Print and packaging", (r) => r.kind === "print" || r.kind === "packaging"],
+  ];
 
   let mode = window.TASTE_MODE === "cloud" ? "cloud" : "local";
   let lib = null;            // the view: { name, cards, families, vocabulary, categories }
@@ -20,7 +42,7 @@
   let thumbs = {};           // cloud: id → data URI
   let opened = [];           // libraries opened from files: { name, view }
   let libraries = [];        // local: other libraries the server knows
-  let F = { status: "all", kind: null, format: null, family: null, tags: new Set(), q: "" };
+  let F = { status: "all", quick: null, kind: null, format: null, family: null, tags: new Set(), q: "" };
   let sort = "new";
   let list = [], shown = 0, cols = [], heights = [];
   let db = null, downloads = null;
@@ -162,6 +184,7 @@
 
   // ------------------------------------------------------------------ filtering
   function match(r, skip) {
+    if (skip !== "quick" && F.quick && !QUICK.find(([k]) => k === F.quick)[2](r)) return false;
     if (skip !== "status") {
       if (F.status === "new" && r.status !== "inbox") return false;
       if (F.status === "star" && !r.star) return false;
@@ -222,7 +245,7 @@
   }
   function renderGrid(reset) {
     list = sorted([...rows.values()].filter((r) => match(r)));
-    const active = [F.status !== "all" && STATUS.find(([k]) => k === F.status)[1], F.kind && (KIND_NAMES[F.kind] || F.kind), F.format, F.family && famName(F.family === "none" ? null : F.family), ...F.tags, F.q && `"${F.q}"`].filter(Boolean);
+    const active = [F.quick && QUICK.find(([k]) => k === F.quick)[1], F.status !== "all" && STATUS.find(([k]) => k === F.status)[1], F.kind && (KIND_NAMES[F.kind] || F.kind), F.format, F.family && famName(F.family === "none" ? null : F.family), ...F.tags, F.q && `"${F.q}"`].filter(Boolean);
     $("#count").textContent = `${list.length.toLocaleString()} of ${rows.size.toLocaleString()}`;
     $("#active").textContent = active.length ? `· ${active.join(" · ")}` : "";
     $("#clearF").hidden = !active.length;
@@ -288,8 +311,19 @@
     sel.innerHTML = opts.join("");
     if (mode === "file" && opened.length) sel.value = `file:${opened.findIndex((o) => o.view === lib)}`;
   }
-  function renderAll(reset) { renderRail(); renderGrid(reset); renderSave(); }
-  function clearFilters() { F = { status: "all", kind: null, format: null, family: null, tags: new Set(), q: "" }; $("#q").value = ""; $("#famQ").value = ""; renderAll(true); }
+  function renderQuick() {
+    const el = $("#quick");
+    el.hidden = !showQuick;
+    if (!showQuick) return;
+    const pool = [...rows.values()].filter((r) => match(r, "quick"));
+    el.innerHTML = QUICK.map(([k, label, test]) => [k, label, pool.filter(test).length]).filter(([k, , n]) => n || F.quick === k)
+      .map(([k, label, n]) => `<button aria-pressed="${F.quick === k}" data-k="${k}">${esc(label)}<span class="n">${n.toLocaleString()}</span></button>`).join("");
+    el.querySelectorAll("button").forEach((b) => (b.onclick = () => { F.quick = F.quick === b.dataset.k ? null : b.dataset.k; renderAll(true); }));
+  }
+  let showQuick = true;
+  try { showQuick = localStorage.getItem("taste.quick") !== "off"; } catch { /* the default */ }
+  function renderAll(reset) { renderQuick(); renderRail(); renderGrid(reset); renderSave(); }
+  function clearFilters() { F = { status: "all", quick: null, kind: null, format: null, family: null, tags: new Set(), q: "" }; $("#q").value = ""; $("#famQ").value = ""; renderAll(true); }
 
   // ------------------------------------------------------------------ one card
   function openCard(id) {
@@ -392,6 +426,8 @@
   $("#clearF").onclick = clearFilters;
   $("#moreTags").onclick = () => { allTags = !allTags; renderRail(); };
   $("#exportBtn").onclick = exportView;
+  $("#quickBtn").setAttribute("aria-pressed", String(showQuick));
+  $("#quickBtn").onclick = (e) => { showQuick = !showQuick; e.currentTarget.setAttribute("aria-pressed", String(showQuick)); try { localStorage.setItem("taste.quick", showQuick ? "on" : "off"); } catch { /* kept for this visit */ } if (!showQuick && F.quick) F.quick = null; renderAll(true); };
   $("#save").onclick = save;
   $("#discard").onclick = () => { pending = new Map(); rebuildRows(); renderAll(false); toast("Changes discarded."); };
   $("#scrim").onclick = closeCard;
