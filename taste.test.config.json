@@ -2,6 +2,8 @@
   "pinterest": "cache/test/pinterest.json",
   "library": "cache/test/library",
   "cache": "cache/test",
-  "families": { "prefix": "F", "spread": 0.52, "min": 3 },
-  "dashboard": { "port": 4322, "libraries": {} }
+  "dashboard": {
+    "port": 4322,
+    "libraries": {}
+  }
 }

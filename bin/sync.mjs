@@ -3,18 +3,16 @@
 // references live; you edit them in the dashboard (npm run dashboard).
 //   1. read the Pinterest export: a picture on no card becomes a new card in New (status inbox)
 //   2. fetch the originals of what needs measuring, measure them (Long Beard's measure.mjs)
-//   3. propose a family for each new card (families.mjs --assign), seeds for new families
-//   4. write library/*.json and print what happened
+//   3. write library/*.json and print what happened
 // Flags: --no-fetch  --no-measure  --quiet
 import { existsSync } from "node:fs";
-import { at, json, loadEnv, today, loadConfig } from "../src/util.mjs";
+import { at, json, loadEnv, loadConfig } from "../src/util.mjs";
 import { loadPins } from "../src/pinterest.mjs";
 import { loadLibrary, saveLibrary } from "../src/library.mjs";
-import { addPins, tagsOf } from "../src/cards.mjs";
+import { addPins, needsParts, tagsOf } from "../src/cards.mjs";
 import { locate } from "../src/longbeard.mjs";
 import { fetchPinImages, sourceOf } from "../src/images.mjs";
 import { measureCards, needsMeasure } from "../src/measure.mjs";
-import { assignNew, refreshFamilies } from "../src/families.mjs";
 
 loadEnv();
 const args = new Set(process.argv.slice(2));
@@ -22,8 +20,6 @@ const config = loadConfig();
 const log = args.has("--quiet") ? () => {} : (s) => console.error(s);
 const could_not = [];
 const now = new Date();
-const date = today(now);
-const prefix = config.families.prefix || "F";
 
 const pinsPath = at(config.pinterest);
 const pins = loadPins(pinsPath);
@@ -51,16 +47,11 @@ if (lb.dir && !args.has("--no-measure")) {
   if (measured.missing.length) could_not.push(`${measured.missing.length} cards have no picture in cache/ to measure (${measured.missing.slice(0, 8).join(", ")}${measured.missing.length > 8 ? " …" : ""})`);
 }
 
-let fam = { assigned: 0, seeds: [], strays: 0, skipped: null };
-if (lb.dir) fam = assignNew(cards, library.families, lb, { ...config.families, prefix, date });
-if (fam.skipped) could_not.push(fam.skipped);
-refreshFamilies(library.families, cards);
-library.families.spread = config.families.spread;
-
 const written = saveLibrary(library);
 const touched = [...cards.keys()].filter((id) => before.get(id) !== json(cards.get(id)));
 const live = all.filter((c) => c.status !== "removed");
 const untagged = live.filter((c) => !tagsOf(c).length).length;
+const noParts = live.filter((c) => needsParts(c)).length;
 const waiting = live.filter((c) => c.status === "inbox").length;
 
 const lines = [
@@ -69,8 +60,8 @@ const lines = [
   ...(changes.pin_gone.length ? [`pin no longer in the export ${changes.pin_gone.length} (the card stays): ${changes.pin_gone.slice(0, 12).join(", ")}`] : []),
   ...(fetched ? [`pictures fetched ${fetched.fetched} of ${fetched.wanted}`] : []),
   ...(measured ? [`measured ${measured.measured}`] : []),
-  `families: ${fam.assigned} proposed, ${fam.seeds.length} new${fam.seeds.length ? ` (${fam.seeds.map((s) => `${s.id}: ${s.size}`).join(", ")})` : ""}, ${fam.strays} with none`,
   `untagged ${untagged}${untagged ? ": npm run tag-board -- --sheets, then tag them by eye" : ""}`,
+  ...(noParts ? [`web pages and screens with no parts ${noParts}: npm run tag-board -- --parts --sheets`] : []),
   `waiting in New ${waiting}${waiting ? ": keep or drop them in the dashboard" : ""}`,
   `library: ${touched.length} cards changed, files written: ${written.length}`,
   ...(could_not.length ? ["could not:", ...could_not.map((x) => `  - ${x}`)] : []),

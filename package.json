@@ -10,14 +10,13 @@
   "scripts": {
     "sync": "node bin/sync.mjs",
     "fetch": "node bin/fetch.mjs",
-    "regroup": "node bin/regroup.mjs",
     "tag": "node bin/tag.mjs",
     "test": "node --test test/*.test.mjs",
     "prepare": "git config core.hooksPath .githooks || true",
     "tag-board": "node bin/tag-board.mjs",
     "export": "node bin/export.mjs",
-    "name-families": "node bin/name-families.mjs",
-    "dashboard": "node bin/dashboard.mjs"
+    "dashboard": "node bin/dashboard.mjs",
+    "add": "node bin/add.mjs"
   },
   "dependencies": {
     "@jonandev/longbeard": "github:jonanderdev/longbeard#main"

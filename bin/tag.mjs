@@ -40,4 +40,4 @@ for (const [id, p] of Object.entries(readJson(store).refs)) {
   n++;
 }
 saveLibrary(lib);
-console.log(`${n} cards have tags proposed by eye. They count in families from the next npm run sync.`);
+console.log(`${n} cards have tags proposed by eye. Keep or edit them in the dashboard.`);

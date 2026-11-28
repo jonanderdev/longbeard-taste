@@ -1,11 +1,6 @@
 {
   "pinterest": "sources/pinterest.json",
   "library": "library",
-  "families": {
-    "prefix": "F",
-    "spread": 0.52,
-    "min": 3
-  },
   "dashboard": {
     "port": 4321,
     "libraries": {}

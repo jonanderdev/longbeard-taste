@@ -1,0 +1,14 @@
+# The Taste dashboard as a static page, with no library inside: you open your library file in it,
+# and it stays in your browser. Nothing here needs the npm dependencies.
+[build]
+  command = "node bin/dashboard.mjs --static dist"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "no-referrer"

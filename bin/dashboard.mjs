@@ -7,7 +7,12 @@
 //   npm run dashboard -- --build <dir>     a folder to publish as a private Claude page, for the cloud and
 //                                          your phone: index.html, library.json, thumbs-*.json (the pictures)
 //   npm run dashboard -- --apply <path>    bring in the edits saved in that page: the folder its store's
-//                                          "edits" collection was listed into, a listing file, or a list of edits
+//                                          "edits" collection was listed into, a listing file, a list of edits,
+//                                          or a static page's Export edits file; websites to add are captured
+//   npm run dashboard -- --static <dir>    the page alone, no library inside, to host anywhere (Netlify):
+//                                          you open a library file in it, and it stays in your browser
+//   npm run dashboard -- --file <path>     the library as one file that page opens (pictures by address,
+//                                          live sites' captures inside)
 import { createServer } from "node:http";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -15,7 +20,9 @@ import { basename, extname, isAbsolute, join, resolve } from "node:path";
 import { at, cacheAt, loadConfig, writeIfChanged } from "../src/util.mjs";
 import { loadLibrary, saveLibrary } from "../src/library.mjs";
 import { applyEdits } from "../src/edits.mjs";
-import { refreshFamilies } from "../src/families.mjs";
+import { addSites } from "../src/sites.mjs";
+import { locate } from "../src/longbeard.mjs";
+import { measureCards } from "../src/measure.mjs";
 import { viewOf } from "../src/view.mjs";
 
 const config = loadConfig();
@@ -30,6 +37,53 @@ const libraries = { "": { name: home === (config.library || "library") ? "My lib
 for (const [name, dir] of Object.entries(config.dashboard?.libraries || {})) libraries[name] = { name, dir };
 const dirOf = (key) => { const l = libraries[key || ""]; return l ? (isAbsolute(l.dir) ? l.dir : at(l.dir)) : null; };
 const nameOf = (key) => libraries[key || ""]?.name || "Library";
+
+// One page with its CSS and JS inline, for a mode that is not served by this script.
+function pageOf(mode, { whole = false } = {}) {
+  const body = readFileSync(join(APP, "index.html"), "utf8")
+    .replace('<link rel="stylesheet" href="app.css">', () => `<style>\n${readFileSync(join(APP, "app.css"), "utf8")}</style>`)
+    .replace('<script src="app.js"></script>', () => `<script>window.TASTE_MODE = "${mode}";</script>\n<script>\n${readFileSync(join(APP, "app.js"), "utf8").replace(/<\/script/gi, "<\\/script")}</script>`);
+  return whole ? shell(body) : body;
+}
+const shell = (body) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>\n${body}\n</body></html>`;
+
+// A live site's capture is the whole page: its card shows the top, 4:5, at twice the grid's width.
+const hasFfmpeg = () => spawnSync("ffmpeg", ["-version"]).status === 0;
+function cardPicture(path, id, ffmpeg) {
+  if (!ffmpeg) return path;
+  const small = cacheAt("thumbs", `own-${id}.jpg`);
+  mkdirSync(cacheAt("thumbs"), { recursive: true });
+  if (!existsSync(small) || statSync(small).mtimeMs < statSync(path).mtimeMs) spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", path, "-vf", "scale=472:-2,crop=472:'min(ih,590)':0:0", "-q:v", "4", small]);
+  return existsSync(small) ? small : path;
+}
+const dataUri = (path) => `data:${TYPES[extname(path).toLowerCase()] || "image/jpeg"};base64,${readFileSync(path).toString("base64")}`;
+
+// ------------------------------------------------------------------------------------ --static
+if (args.includes("--static")) {
+  const out = resolve(flag("static") || "dist");
+  mkdirSync(out, { recursive: true });
+  writeFileSync(join(out, "index.html"), pageOf("static", { whole: true }));
+  console.log(`wrote ${join(out, "index.html")}: the dashboard alone, no library inside. Host the folder anywhere (netlify.toml publishes it).`);
+  process.exit(0);
+}
+
+// ------------------------------------------------------------------------------------ --file
+if (args.includes("--file")) {
+  const file = resolve(flag("file") || "taste-library.json");
+  const view = viewOf(loadLibrary(dirOf("")), { name: nameOf("") });
+  const picDir = join(dirOf(""), "pictures");
+  const own = existsSync(picDir) ? readdirSync(picDir) : [];
+  const ff = hasFfmpeg();
+  let inside = 0;
+  for (const r of view.cards) {
+    if (r.thumb) continue;
+    const f = own.find((x) => x.replace(/\.\w+$/, "") === r.id);
+    if (f) { r.pic = dataUri(cardPicture(join(picDir, f), r.id, ff)); inside++; }
+  }
+  writeFileSync(file, JSON.stringify(view));
+  console.log(`wrote ${file}: ${view.cards.length} references (${inside} pictures inside, the rest load from their pins), ${(statSync(file).size / 1e6).toFixed(1)} MB. Open it in the hosted dashboard.`);
+  process.exit(0);
+}
 
 // ------------------------------------------------------------------------------------ --apply
 if (args.includes("--apply")) {
@@ -48,17 +102,22 @@ if (args.includes("--apply")) {
     docs = files.sort().map((f) => JSON.parse(readFileSync(f, "utf8")));
   } else {
     const raw = JSON.parse(readFileSync(file, "utf8"));
-    docs = Array.isArray(raw) ? raw : raw.docs || raw.documents || raw.items || [];
+    // A file from a static page's Export edits is { format: "taste-edits", edits: [...] }.
+    docs = Array.isArray(raw) ? raw : raw.edits || raw.docs || raw.documents || raw.items || [];
   }
-  const edits = docs.map((d) => d?.data?.edit || d?.edit || d).filter((e) => e && (e.id !== undefined || e.family !== undefined));
+  const edits = docs.map((d) => d?.data?.edit || d?.edit || d).filter((e) => e && (e.id !== undefined || typeof e.add === "string"));
   const lib = loadLibrary(dirOf(""));
   const r = applyEdits(lib, edits);
-  refreshFamilies(lib.families, lib.cards);
+  const added = await addSites(lib, r.adds, { log: (x) => console.error(x) });
+  // New live sites are measured now, like any new card in a sync.
+  const lb = added.added.length ? locate() : null;
+  if (lb?.dir) measureCards(added.added.map((id) => lib.cards.get(id)), lb, { log: (x) => console.error(x) });
   const written = saveLibrary(lib);
-  console.log(`applied ${r.cards.length} card edits and ${r.families.length} family edits; ${written.length} files written`);
+  console.log(`applied ${r.cards.length} card edits${r.adds.length ? `, ${added.added.length} of ${r.adds.length} websites added` : ""}; ${written.length} files written`);
+  for (const f of added.failed) console.log(`  could not add: ${f}`);
   for (const s of r.skipped) console.log(`  skipped: ${s}`);
   for (const w of r.warnings) console.log(`  note: ${w}`);
-  console.log("Next: commit library/, delete these rows from the page's store, and rebuild the page (--build) so it shows them as saved.");
+  console.log(`Next: ${added.added.length ? "tag the new sites by eye (npm run tag-board -- --sheets, and --parts --sheets), " : ""}commit library/; for a Claude page, delete these rows from its store and rebuild it (--build); for the hosted page, make a new file (--file) and open it there.`);
   process.exit(r.skipped.length ? 1 : 0);
 }
 
@@ -84,14 +143,16 @@ if (args.includes("--build")) {
     if (process.stderr.isTTY && todo.length > 60) process.stderr.write(`\rpictures ${Math.min(i + 12, todo.length)} of ${todo.length}`);
   }
   if (process.stderr.isTTY && todo.length > 60) process.stderr.write("\n");
-  const own = existsSync(at("library", "pictures")) ? readdirSync(at("library", "pictures")) : [];
-  const uri = (path) => `data:${TYPES[extname(path).toLowerCase()] || "image/jpeg"};base64,${readFileSync(path).toString("base64")}`;
+  const ff = hasFfmpeg();
+  const picDir = join(dirOf(""), "pictures");
+  const own = existsSync(picDir) ? readdirSync(picDir) : [];
   const chunks = [{}];
   let size = 0;
   for (const r of view.cards) {
-    const path = r.thumb ? join(dir, `${r.id}.jpg`) : own.find((f) => f.replace(/\.\w+$/, "") === r.id) && join(at("library", "pictures"), own.find((f) => f.replace(/\.\w+$/, "") === r.id));
+    let path = r.thumb ? join(dir, `${r.id}.jpg`) : own.find((f) => f.replace(/\.\w+$/, "") === r.id) && join(picDir, own.find((f) => f.replace(/\.\w+$/, "") === r.id));
+    if (path && !r.thumb) path = cardPicture(path, r.id, ff);
     if (!path || !existsSync(path)) continue;
-    const u = uri(path);
+    const u = dataUri(path);
     if (size + u.length > 3_000_000) chunks.push({}), (size = 0);
     chunks.at(-1)[r.id] = u;
     size += u.length;
@@ -135,10 +196,7 @@ if (args.includes("--build")) {
   for (const r of view.cards) delete r.big;
   writeFileSync(join(out, "library.json"), JSON.stringify(view));
   // One page, its CSS and JS inline; the platform adds the document around it.
-  const page = readFileSync(join(APP, "index.html"), "utf8")
-    .replace('<link rel="stylesheet" href="app.css">', () => `<style>\n${readFileSync(join(APP, "app.css"), "utf8")}</style>`)
-    .replace('<script src="app.js"></script>', () => `<script>window.TASTE_MODE = "cloud";</script>\n<script>\n${readFileSync(join(APP, "app.js"), "utf8").replace(/<\/script/gi, "<\\/script")}</script>`);
-  writeFileSync(join(out, "index.html"), page);
+  writeFileSync(join(out, "index.html"), pageOf("cloud"));
   const files = ["library.json", ...chunks.map((_, i) => `thumbs-${i}.json`), ...gifs];
   console.log(`built ${out}: ${view.cards.length} references, ${Object.values(Object.assign({}, ...chunks)).length} pictures in ${chunks.length} files, ${gifs.length} moving${failed.length ? `, ${failed.length} pictures failed (${failed.slice(0, 5).join("; ")})` : ""}`);
   console.log(`Publish it as a private Claude page: file_path ${join(out, "index.html")}, files ${JSON.stringify(Object.fromEntries(files.map((f) => [f, join(out, f)])))}, capabilities {"db": {}, "downloads": true}.`);
@@ -147,7 +205,6 @@ if (args.includes("--build")) {
 
 // ------------------------------------------------------------------------------------ serve
 const port = Number(flag("port", config.dashboard?.port || 4321));
-const shell = (body) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>\n${body}\n</body></html>`;
 const send = (res, code, type, body) => { res.writeHead(code, { "content-type": type, "cache-control": "no-store" }); res.end(body); };
 const sendJson = (res, code, value) => send(res, code, TYPES[".json"], JSON.stringify(value));
 
@@ -171,9 +228,11 @@ const server = createServer(async (req, res) => {
       const { edits } = JSON.parse(body || "{}");
       const lib = loadLibrary(dir);
       const result = applyEdits(lib, edits);
-      refreshFamilies(lib.families, lib.cards);
+      const added = await addSites(lib, result.adds);
+      Object.assign(result, { added: added.added, failed: added.failed });
+      for (const f of added.failed) result.warnings.push(`could not add ${f}`);
       saveLibrary(lib);
-      console.log(`saved ${result.cards.length} cards, ${result.families.length} families${result.warnings.length ? `; ${result.warnings.join("; ")}` : ""}`);
+      console.log(`saved ${result.cards.length} cards${added.added.length ? `, added ${added.added.join(", ")}` : ""}${result.warnings.length ? `; ${result.warnings.join("; ")}` : ""}`);
       return sendJson(res, 200, { result, view: viewOf(lib, { name: nameOf(key) }) });
     }
     const pic = url.pathname.match(/^\/pictures\/([\w-]+)$/);

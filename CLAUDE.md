@@ -17,27 +17,35 @@ Chrome runs as root, so point `CHROME_PATH` at a wrapper that adds `--no-sandbox
 measuring). Pinterest's CDN (i.pinimg.com) needs the project's "Default" environment (open
 network).
 
+Taste collects and tags the user's own references. It does not search the web: lists of URLs
+come from the user (or a search they run elsewhere) and go in with `npm run add -- --from`.
+
 ## A sync, end to end
 
-Follow `.claude/skills/taste-sync/SKILL.md`: bring in edits saved in the published dashboard
-(`npm run dashboard -- --apply`), `npm run sync` for new pins, tag the untagged by eye
-(`npm run tag-board`), rebuild and republish the dashboard (`npm run dashboard -- --build`),
-`npm test`, commit `library/`.
+Follow `.claude/skills/taste-sync/SKILL.md`: bring in edits saved in the published dashboard or
+a hosted page's Export edits (`npm run dashboard -- --apply`), `npm run sync` for new pins,
+`npm run add` for websites, tag the untagged and the parts by eye (`npm run tag-board`),
+rebuild and republish the dashboard (`npm run dashboard -- --build`), `npm test`, commit
+`library/`.
 
 ## Rules
 
-- Only the user changes their why, tags, categories, star and family, in the dashboard. Scripts
-  propose (`proposed.*`, a proposed family) and measure (`profile`), never overwrite `mine`.
+- Only the user changes their why, tags, parts, categories and star, in the dashboard. Scripts
+  propose (`proposed.*`) and measure (`profile`), never overwrite `mine`.
 - Nothing is deleted: a dropped or removed card stays, `status: "removed"`, and its pin is not
   added again.
-- A full re-sort (`npm run regroup -- --apply`) only on the user's yes; cards they placed stay.
+- No families: they were dropped on 2026-11-28. Find references by kind, format, parts and tags.
 
 ## Tagging new pins
 
 New pins arrive with no tags. `npm run tag-board -- --sheets` makes contact sheets of them;
 look at each picture and write `id<TAB>why<TAB>tags<TAB>categories` rows, the tags in Long
 Beard's two-layer vocabulary (`.claude/skills/taste-sync/tagging.md`), matching the owner's
-style in existing cards, then `npm run tag-board -- rows.tsv`. Do this before `npm run regroup`.
+style in existing cards, then `npm run tag-board -- rows.tsv`.
+
+Parts: `npm run tag-board -- --parts --sheets` makes sheets of web pages, sections and app
+screens with no parts; write `id<TAB>parts` rows (words from `PARTS` in `src/vocab.mjs`, or
+`none`), then `npm run tag-board -- --parts rows.tsv`.
 
 ## Trying a change safely
 

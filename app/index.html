@@ -9,13 +9,15 @@
   <select class="lib" id="lib" aria-label="Library"></select>
   <label class="filepick btn">Open a file<input type="file" id="openFile" accept=".json,application/json" aria-label="Open a library file"></label>
   <div class="spacer"></div>
-  <input class="search" id="q" type="search" placeholder="Search why, tags, family, id   ( / )" aria-label="Search" autocomplete="off">
+  <input class="search" id="q" type="search" placeholder="Search why, tags, parts, id   ( / )" aria-label="Search" autocomplete="off">
   <select id="sort" aria-label="Sort">
     <option value="new">Newest</option>
     <option value="old">Oldest</option>
-    <option value="family">By family</option>
+    <option value="kind">By type</option>
   </select>
   <button class="btn" id="quickBtn" aria-pressed="true" title="Show or hide quick finds">Quick finds</button>
+  <button class="btn" id="addBtn">Add websites</button>
+  <button class="btn" id="editsBtn" hidden>Export edits</button>
   <button class="btn" id="exportBtn">Export</button>
 </header>
 
@@ -25,7 +27,7 @@
       <div><h4>Show</h4><div class="facet" id="fStatus"></div></div>
       <div><h4>Type</h4><div class="facet" id="fKind"></div></div>
       <div><h4>Format</h4><div class="facet" id="fFormat"></div></div>
-      <div><h4>Family</h4><input class="mini" id="famQ" type="search" placeholder="Find a family" aria-label="Find a family"><div class="facet scroll" id="fFamily"></div></div>
+      <div><h4>Parts</h4><div class="facet" id="fPart"></div></div>
       <div><h4>Tags</h4><div class="chips" id="fTags"></div><button class="link" id="moreTags">More tags</button></div>
     </details>
     <section aria-label="References">

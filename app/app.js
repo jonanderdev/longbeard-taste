@@ -1,8 +1,11 @@
-// The Taste dashboard. One page, three ways to run:
+// The Taste dashboard. One page, four ways to run:
 //   local  served by `npm run dashboard`: edits are saved straight into library/ on this machine
 //   cloud  published as a private Claude page (`npm run dashboard -- --build`): edits are kept in
 //          the page's own store until an agent brings them in (`npm run dashboard -- --apply`)
-//   file   a library file you opened: read and export only
+//   static hosted anywhere with no library inside (`npm run dashboard -- --static`, e.g. Netlify):
+//          you open a library file, it stays in this browser (IndexedDB) with your edits, and
+//          Export edits hands them to `npm run dashboard -- --apply`
+//   file   a library file opened on a local or cloud page: read and export only
 (function () {
   "use strict";
   const $ = (s, el = document) => el.querySelector(s);
@@ -11,14 +14,19 @@
   const STATUS = [["all", "Everything"], ["new", "New"], ["star", "Starred"], ["edited", "Changed, not saved"], ["untagged", "No tags yet"]];
   const PAGE = 90;
   // Quick finds: the searches a project starts from, one tap each. They combine with the filters.
+  // Parts (hero, nav, footer…) are what a page or a screen shows, tagged by looking; the words of
+  // your why count too, for a card whose parts nobody has looked at yet.
   const words = (r) => `${r.why} ${r.tags.join(" ")}`.toLowerCase();
+  const shows = (r, part, re) => r.parts.includes(part) || (!r.parts.length && re.test(words(r)));
   const QUICK = [
     ["website", "Website", (r) => r.kind === "site"],
-    ["hero", "Hero", (r) => r.format.includes("web-hero")],
+    ["live", "Live websites", (r) => !!r.site],
+    ["hero", "Hero", (r) => r.format.includes("web-hero") || r.parts.includes("hero")],
     ["page", "Full page", (r) => r.format.includes("web-page")],
-    ["section", "Section", (r) => r.format.includes("web-section")],
-    ["nav", "Menu and navigation", (r) => r.cats.includes("NAV") || /\b(nav|navigation|menu)\b/.test(words(r))],
-    ["footer", "Footer", (r) => /\bfooter\b/.test(words(r))],
+    ["nav", "Menu and navigation", (r) => shows(r, "nav", /\b(nav|navigation|menu)\b/) || r.cats.includes("NAV")],
+    ["footer", "Footer", (r) => shows(r, "footer", /\bfooter\b/)],
+    ["index", "Listings and grids", (r) => r.parts.includes("index")],
+    ["article", "Articles and case studies", (r) => r.parts.includes("article")],
     ["app", "App", (r) => r.kind === "app"],
     ["data", "Dashboard and data", (r) => r.cats.includes("DATA") || r.format.includes("dashboard")],
     ["components", "Components", (r) => r.cats.includes("COMPONENTS")],
@@ -33,16 +41,17 @@
     ["print", "Print and packaging", (r) => r.kind === "print" || r.kind === "packaging"],
   ];
 
-  let mode = window.TASTE_MODE === "cloud" ? "cloud" : "local";
-  let lib = null;            // the view: { name, cards, families, vocabulary, categories }
+  let mode = ["cloud", "static"].includes(window.TASTE_MODE) ? window.TASTE_MODE : "local";
+  let lib = null;            // the view: { name, cards, vocabulary, parts, categories }
   let rows = new Map();      // id → row as shown (with edits applied)
   let base = new Map();      // id → row as loaded
-  let pending = new Map();   // id → edit not saved yet (card edits; "family:F03" for family edits)
+  let pending = new Map();   // id → edit not saved yet
   let stored = new Map();    // cloud: edits saved in the page, not yet in the library
+  let storedAdds = [];       // cloud: websites to add, saved in the page, captured when brought in
   let thumbs = {};           // cloud: id → data URI
   let opened = [];           // libraries opened from files: { name, view }
   let libraries = [];        // local: other libraries the server knows
-  let F = { status: "all", quick: null, kind: null, format: null, family: null, tags: new Set(), q: "" };
+  let F = { status: "all", quick: null, kind: null, format: null, part: null, tags: new Set(), q: "" };
   let sort = "new";
   let list = [], shown = 0, cols = [], heights = [];
   let db = null, downloads = null;
@@ -51,9 +60,24 @@
   // ------------------------------------------------------------------ helpers
   let toastT;
   function toast(m, ms = 4200) { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), ms); }
-  const famName = (id) => (id ? (lib.families[id]?.name ? `${id} · ${lib.families[id].name}` : id) : "No family");
+  const partName = (p) => (p === "none" ? "No parts yet" : p);
   const editable = () => mode !== "file";
-  const picOf = (r, big) => (mode === "cloud" ? thumbs[r.id] || "" : r.thumb ? (big && r.big) || r.thumb : `pictures/${encodeURIComponent(r.id)}`);
+  const picOf = (r, big) => (r.pic ? r.pic : mode === "cloud" ? thumbs[r.id] || "" : r.thumb ? (big && r.big) || r.thumb : mode === "static" || mode === "file" ? "" : `pictures/${encodeURIComponent(r.id)}`);
+
+  // This browser's own store (static mode): the library file you opened and your edits, kept
+  // between visits. Every call can fail (private window, storage blocked): the page then works
+  // for this visit only.
+  const idb = (() => {
+    let dbp = null;
+    const open = () => (dbp ||= new Promise((ok, no) => { const q = indexedDB.open("taste", 1); q.onupgradeneeded = () => q.result.createObjectStore("kv"); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }));
+    const run = async (how, fn) => { const d = await open(); return new Promise((ok, no) => { const t = d.transaction("kv", how); const q = fn(t.objectStore("kv")); t.oncomplete = () => ok(q?.result); t.onerror = () => no(t.error); }); };
+    return {
+      get: (k) => run("readonly", (s) => s.get(k)).catch(() => undefined),
+      set: (k, v) => run("readwrite", (s) => s.put(v, k)).then(() => true, () => false),
+      del: (k) => run("readwrite", (s) => s.delete(k)).catch(() => undefined),
+    };
+  })();
+  const keepLocal = () => idb.set("edits", { edits: [...stored.values()], adds: storedAdds });
   const clone = (x) => JSON.parse(JSON.stringify(x));
 
   function applyEdit(r, e) {
@@ -62,7 +86,7 @@
     if (e.tags) { out.tags = e.tags.slice(); out.yours = true; }
     if (e.categories) out.cats = e.categories.slice();
     if (typeof e.star === "boolean") out.star = e.star;
-    if (e.family !== undefined) { out.family = e.family || null; out.placed = !!e.family; }
+    if (e.parts) { out.parts = e.parts.slice(); out.parts_yours = true; }
     if (e.status) out.status = e.status;
     if (e.tags || e.status === "active") out.yours = true;
     return out;
@@ -83,17 +107,11 @@
     rebuildRows();
     renderAll(patch.status !== undefined);
   }
-  function editFamily(fid, patch) {
-    if (!editable()) return;
-    const k = `family:${fid}`;
-    pending.set(k, { ...(pending.get(k) || { family: fid }), ...patch });
-    Object.assign(lib.families[fid], patch);
-    renderAll(false);
-  }
 
   // ------------------------------------------------------------------ loading
   async function load() {
     const sp = new URLSearchParams(location.search);
+    if (mode === "static") return loadStatic();
     try {
       if (mode === "cloud") {
         lib = await (await fetch("library.json")).json();
@@ -110,6 +128,16 @@
     }
     useView(lib);
     if (mode === "cloud") { loadThumbs(); connectCloud(); }
+  }
+  async function loadStatic() {
+    const v = await idb.get("library");
+    const e = await idb.get("edits");
+    stored = new Map((e?.edits || []).map((x) => [String(x.id), x]));
+    storedAdds = e?.adds || [];
+    if (v?.cards) return useView(v);
+    lib = { name: "", cards: [], vocabulary: [], parts: {}, categories: [] };
+    renderLibSelect();
+    $("#grid").innerHTML = `<div class="empty"><b>Open your library to start.</b><p class="muted">Choose <b>Open a file</b> above and pick a Taste library file (made with <code>npm run dashboard -- --file</code>, or with Export). It stays in this browser, with your edits, until you open another one.</p></div>`;
   }
   function useView(v) {
     lib = v;
@@ -136,18 +164,18 @@
     if (!db) { mode = "file"; renderNote("Saving is not available here (signed out, or no access): read and export only."); return; }
     db.collection("edits").onSnapshot((snap) => {
       stored = new Map();
+      storedAdds = [];
       for (const d of snap.docs) {
         const e = d.data()?.edit;
         if (!e) continue;
         if (e.id !== undefined) stored.set(String(e.id), e);
-        else if (e.family) { stored.set(`family:${e.family}`, e); if (lib.families[e.family]) Object.assign(lib.families[e.family], pick(e, ["name", "description"])); }
+        else if (typeof e.add === "string") storedAdds.push(e);
       }
       rebuildRows();
       renderNote();
       renderAll(false);
     }, () => renderNote("Could not read the edits saved in this page. Reload to try again."));
   }
-  const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 
   // ------------------------------------------------------------------ saving
   async function save() {
@@ -155,7 +183,15 @@
     if (!edits.length) return;
     $("#save").disabled = true;
     try {
-      if (mode === "local") {
+      if (mode === "static") {
+        for (const e of edits) stored.set(String(e.id), { ...(stored.get(String(e.id)) || {}), ...e });
+        pending = new Map();
+        const kept = await keepLocal();
+        rebuildRows();
+        renderNote();
+        renderAll(false);
+        toast(kept ? `Kept ${edits.length} edits in this browser. Export edits when you want them in your library.` : "Kept for this visit only: this browser does not let the page store anything.", 7000);
+      } else if (mode === "local") {
         const res = await fetch(`api/edits${location.search}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ edits }) });
         const out = await res.json();
         if (!res.ok) throw new Error(out.error || res.statusText);
@@ -164,12 +200,11 @@
         pending = new Map();
         rebuildRows();
         renderAll(false);
-        toast(`Saved ${out.result.cards.length} cards${out.result.families.length ? ` and ${out.result.families.length} families` : ""} to the library.${out.result.warnings.length ? ` ${out.result.warnings.join("; ")}` : ""}`, 7000);
+        toast(`Saved ${out.result.cards.length} cards to the library.${out.result.warnings.length ? ` ${out.result.warnings.join("; ")}` : ""}`, 7000);
       } else if (db) {
         for (const e of edits) {
-          const key = e.id !== undefined ? `card-${e.id}` : `family-${e.family}`;
-          const prev = e.id !== undefined ? stored.get(String(e.id)) : stored.get(`family:${e.family}`);
-          await db.collection("edits").doc(key).set({ edit: { ...(prev || {}), ...e }, at: new Date().toISOString() });
+          const prev = stored.get(String(e.id));
+          await db.collection("edits").doc(`card-${e.id}`).set({ edit: { ...(prev || {}), ...e }, at: new Date().toISOString() });
         }
         pending = new Map();
         toast(`Saved ${edits.length} edits in this page. To put them in your library, tell Claude: bring in my library edits.`, 7000);
@@ -193,10 +228,10 @@
     }
     if (skip !== "kind" && F.kind && r.kind !== F.kind) return false;
     if (skip !== "format" && F.format && !r.format.includes(F.format) && !r.tags.includes(F.format)) return false;
-    if (skip !== "family" && F.family && (r.family || "none") !== F.family) return false;
+    if (skip !== "part" && F.part && !(F.part === "none" ? !r.parts.length : r.parts.includes(F.part))) return false;
     if (skip !== "tags") for (const t of F.tags) if (!r.tags.includes(t)) return false;
     if (F.q) {
-      const hay = `${r.id} ${r.why} ${r.tags.join(" ")} ${r.cats.join(" ")} ${famName(r.family)} ${KIND_NAMES[r.kind] || ""}`.toLowerCase();
+      const hay = `${r.id} ${r.why} ${r.tags.join(" ")} ${r.cats.join(" ")} ${r.parts.join(" ")} ${r.site || ""} ${KIND_NAMES[r.kind] || ""}`.toLowerCase();
       if (!F.q.toLowerCase().split(/\s+/).every((w) => hay.includes(w))) return false;
     }
     return true;
@@ -209,7 +244,7 @@
   function sorted(l) {
     const byId = (a, b) => b.id.localeCompare(a.id, undefined, { numeric: true });
     if (sort === "old") return l.sort((a, b) => (a.added || "").localeCompare(b.added || "") || -byId(a, b));
-    if (sort === "family") return l.sort((a, b) => (a.family || "~").localeCompare(b.family || "~") || byId(a, b));
+    if (sort === "kind") return l.sort((a, b) => (a.kind || "~").localeCompare(b.kind || "~") || byId(a, b));
     return l.sort((a, b) => (b.added || "").localeCompare(a.added || "") || byId(a, b));
   }
 
@@ -232,10 +267,12 @@
     facet($("#fKind"), [...kinds].sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, KIND_NAMES[k] || k, n]), F.kind, (k) => { F.kind = k; renderAll(true); });
     const formats = counts("format", (r) => r.format);
     facet($("#fFormat"), [...formats].sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, k.replace(/-/g, " "), n]), F.format, (k) => { F.format = k; renderAll(true); });
-    const fams = counts("family", (r) => r.family || "none");
-    const fq = $("#famQ").value.trim().toLowerCase();
-    const famItems = [...fams].filter(([k]) => !fq || famName(k === "none" ? null : k).toLowerCase().includes(fq)).sort((a, b) => a[0].localeCompare(b[0])).map(([k, n]) => [k, famName(k === "none" ? null : k), n]);
-    facet($("#fFamily"), famItems, F.family, (k) => { F.family = k; renderAll(true); });
+    // Parts only mean something for pages and screens: the facet counts those.
+    const parts = counts("part", (r) => (r.parts.length ? r.parts : r.kind === "site" || r.kind === "app" ? ["none"] : []));
+    const order = Object.keys(lib.parts || {});
+    const partItems = [...parts].sort((a, b) => (a[0] === "none") - (b[0] === "none") || b[1] - a[1] || order.indexOf(a[0]) - order.indexOf(b[0])).map(([k, n]) => [k, partName(k), n]);
+    facet($("#fPart"), partItems, F.part, (k) => { F.part = k; renderAll(true); });
+    $("#fPart").querySelectorAll("button").forEach((b) => (b.title = lib.parts?.[b.dataset.k] || ""));
     const tags = counts("tags", (r) => r.tags);
     const top = [...tags].sort((a, b) => b[1] - a[1]);
     const showTags = [...new Set([...F.tags, ...top.slice(0, allTags ? 400 : 24).map(([t]) => t)])];
@@ -245,7 +282,7 @@
   }
   function renderGrid(reset) {
     list = sorted([...rows.values()].filter((r) => match(r)));
-    const active = [F.quick && QUICK.find(([k]) => k === F.quick)[1], F.status !== "all" && STATUS.find(([k]) => k === F.status)[1], F.kind && (KIND_NAMES[F.kind] || F.kind), F.format, F.family && famName(F.family === "none" ? null : F.family), ...F.tags, F.q && `"${F.q}"`].filter(Boolean);
+    const active = [F.quick && QUICK.find(([k]) => k === F.quick)[1], F.status !== "all" && STATUS.find(([k]) => k === F.status)[1], F.kind && (KIND_NAMES[F.kind] || F.kind), F.format, F.part && partName(F.part), ...F.tags, F.q && `"${F.q}"`].filter(Boolean);
     $("#count").textContent = `${list.length.toLocaleString()} of ${rows.size.toLocaleString()}`;
     $("#active").textContent = active.length ? `· ${active.join(" · ")}` : "";
     $("#clearF").hidden = !active.length;
@@ -269,8 +306,8 @@
     const src = picOf(r);
     return `<button class="card" data-id="${esc(r.id)}" aria-label="${esc(r.why || r.id)}">
       <span class="pic" style="--ar:${ar}"><img data-id="${esc(r.id)}" ${src ? `src="${esc(src)}"` : ""} alt="" loading="lazy">${r.anim ? `<span class="motion" data-anim="${esc(r.anim)}"></span>` : ""}</span>
-      <span class="flags">${r.status === "inbox" ? '<span class="newc">New</span>' : ""}${r.star ? "<span>★</span>" : ""}${r.motion ? "<span>GIF</span>" : ""}${pending.has(r.id) ? '<span class="edited">changed</span>' : ""}</span>
-      <span class="meta"><span class="why">${esc(r.why || "No why yet")}</span><span class="chips"><span class="chip line">${esc(r.format[0] || KIND_NAMES[r.kind] || "?")}</span>${r.family ? `<span class="chip">${esc(lib.families[r.family]?.name || r.family)}</span>` : ""}</span></span>
+      <span class="flags">${r.status === "inbox" ? '<span class="newc">New</span>' : ""}${r.star ? "<span>★</span>" : ""}${r.motion ? "<span>GIF</span>" : ""}${r.site ? "<span>Live</span>" : ""}${pending.has(r.id) ? '<span class="edited">changed</span>' : ""}</span>
+      <span class="meta"><span class="why">${esc(r.why || "No why yet")}</span><span class="chips"><span class="chip line">${esc(r.format[0] || KIND_NAMES[r.kind] || "?")}</span>${r.parts.slice(0, 3).map((p) => `<span class="chip">${esc(p)}</span>`).join("")}</span></span>
     </button>`;
   }
   function bindCards() {
@@ -306,12 +343,17 @@
     const n = pending.size;
     $("#savebar").hidden = !n;
     $("#saveMsg").textContent = `${n} ${n === 1 ? "change" : "changes"} not saved`;
-    $("#save").textContent = mode === "cloud" ? "Save in this page" : "Save to library";
+    $("#save").textContent = mode === "cloud" ? "Save in this page" : mode === "static" ? "Keep in this browser" : "Save to library";
   }
   function renderNote(msg) {
     const el = $("#note");
     let text = msg || "";
-    if (!text && mode === "cloud" && stored.size) text = `${stored.size} edits are saved in this page but not yet in your library. To bring them in, tell Claude: bring in my library edits.`;
+    const waiting = stored.size + storedAdds.length;
+    const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+    const what = [stored.size && n(stored.size, "edit", "edits"), storedAdds.length && n(storedAdds.length, "website to add", "websites to add")].filter(Boolean).join(" and ");
+    if (!text && mode === "cloud" && waiting) text = `${what} ${waiting === 1 ? "is" : "are"} saved in this page but not yet in your library. To bring them in, tell Claude: bring in my library edits.`;
+    if (!text && mode === "static" && waiting) text = `${what} ${waiting === 1 ? "is" : "are"} kept in this browser, not yet in your library. Export edits, then bring the file in with npm run dashboard -- --apply.`;
+    $("#editsBtn").hidden = !(mode === "static" && waiting);
     if (!text && mode === "file") text = `Opened from a file: ${lib?.name || ""}. Read and export only.`;
     el.textContent = text;
     el.hidden = !text;
@@ -323,6 +365,7 @@
     for (const l of libraries) if (l.key !== cur) opts.push(`<option value="${esc(l.key)}">${esc(l.name)}</option>`);
     opened.forEach((o, i) => opts.push(`<option value="file:${i}">${esc(o.name)} (file)</option>`));
     sel.innerHTML = opts.join("");
+    sel.hidden = mode === "static" && !lib?.cards.length;
     if (mode === "file" && opened.length) sel.value = `file:${opened.findIndex((o) => o.view === lib)}`;
   }
   function renderQuick() {
@@ -337,7 +380,7 @@
   let showQuick = true;
   try { showQuick = localStorage.getItem("taste.quick") !== "off"; } catch { /* the default */ }
   function renderAll(reset) { renderQuick(); renderRail(); renderGrid(reset); renderSave(); }
-  function clearFilters() { F = { status: "all", quick: null, kind: null, format: null, family: null, tags: new Set(), q: "" }; $("#q").value = ""; $("#famQ").value = ""; renderAll(true); }
+  function clearFilters() { F = { status: "all", quick: null, kind: null, format: null, part: null, tags: new Set(), q: "" }; $("#q").value = ""; renderAll(true); }
 
   // ------------------------------------------------------------------ one card
   function openCard(id) {
@@ -345,19 +388,17 @@
     if (!r) return;
     const A = $("#card");
     const ed = editable();
-    const famOpts = Object.keys(lib.families).sort().map((f) => `<option value="${esc(f)}" ${r.family === f ? "selected" : ""}>${esc(famName(f))}</option>`).join("");
     A.innerHTML = `
       <div class="row"><span class="muted small">#${esc(r.id)}${r.added ? ` · added ${esc(r.added)}` : ""}</span><span class="spacer"></span>
         <button class="btn" id="dStar" ${ed ? "" : "disabled"}>${r.star ? "★ Starred" : "☆ Star"}</button><button class="btn" id="dClose">Close</button></div>
       ${r.status === "inbox" && ed ? `<div class="row"><b>New.</b><span class="muted small">Keep it in your library, or drop it.</span><span class="spacer"></span><button class="btn primary" id="dKeep">Keep</button><button class="btn bad" id="dDrop">Drop</button></div>` : ""}
       ${r.anim && /\.mp4$/.test(r.anim) ? `<video class="big" src="${esc(r.anim)}" poster="${esc(picOf(r, true))}" autoplay loop muted playsinline></video>` : `<img class="big" src="${esc(r.anim || picOf(r, true))}" alt="">`}
-      <div class="row small">${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">Open the pin</a>` : ""}${r.motion && !r.anim ? '<span class="muted">Moves on the pin: only a still is kept here.</span>' : ""}</div>
+      <div class="row small">${r.site ? `<a href="${esc(r.site)}" target="_blank" rel="noopener">Open the site</a><span class="muted">${esc(r.site.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""))}</span>` : ""}${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">Open the pin</a>` : ""}${r.motion && !r.anim ? '<span class="muted">Moves on the pin: only a still is kept here.</span>' : ""}</div>
       <div class="field"><label for="dWhy">Why</label><textarea id="dWhy" rows="2" ${ed ? "" : "readonly"} placeholder="The move that makes it work">${esc(r.why)}</textarea></div>
       <div class="field"><span class="lab">Tags ${r.yours ? "" : '<span class="muted">(proposed by looking: edit or keep to make them yours)</span>'}</span><div class="chips" id="dTags"></div></div>
       ${ed ? `<div class="field addtag"><label for="dAdd">Add a tag</label><input type="text" id="dAdd" placeholder="Type a word, then Enter" autocomplete="off"><div class="sugg" id="dSugg" hidden></div></div>` : ""}
       <div class="field"><span class="lab">What a designer comes to it for</span><div class="chips" id="dCats"></div></div>
-      <div class="field"><label for="dFam">Family</label><select id="dFam" ${ed ? "" : "disabled"}><option value="">No family</option>${famOpts}</select></div>
-      ${r.family && ed ? `<div class="field"><label for="dFamName">Name of ${esc(r.family)}</label><input type="text" id="dFamName" value="${esc(lib.families[r.family]?.name || "")}"></div>` : ""}
+      <div class="field"><span class="lab">Parts it shows ${r.parts.length && !r.parts_yours ? '<span class="muted">(proposed by looking)</span>' : ""}</span><div class="chips" id="dParts"></div></div>
       ${r.status !== "inbox" && ed ? `<div class="row"><span class="spacer"></span><button class="link" id="dRemove">Remove from library</button></div>` : ""}`;
     const paintTags = () => {
       const cur = rows.get(id);
@@ -366,15 +407,15 @@
       $("#dTags").querySelectorAll(".x").forEach((x) => (x.onclick = () => { const t = rows.get(id).tags.slice(); t.splice(+x.dataset.i, 1); edit(id, { tags: t }); paintTags(); }));
       $("#dCats").innerHTML = lib.categories.map((c) => `<button class="chip" aria-pressed="${cur.cats.includes(c)}" data-c="${c}" ${ed ? "" : "disabled"}>${c}</button>`).join("");
       $("#dCats").querySelectorAll("button").forEach((b) => (b.onclick = () => { const cs = rows.get(id).cats.slice(); const i = cs.indexOf(b.dataset.c); i >= 0 ? cs.splice(i, 1) : cs.push(b.dataset.c); edit(id, { categories: cs }); paintTags(); }));
+      $("#dParts").innerHTML = Object.entries(lib.parts || {}).map(([p, what]) => `<button class="chip ${cur.parts.includes(p) && !cur.parts_yours ? "proposed" : ""}" aria-pressed="${cur.parts.includes(p)}" data-p="${esc(p)}" title="${esc(what)}" ${ed ? "" : "disabled"}>${esc(p)}</button>`).join("");
+      $("#dParts").querySelectorAll("button").forEach((b) => (b.onclick = () => { const ps = rows.get(id).parts.slice(); const i = ps.indexOf(b.dataset.p); i >= 0 ? ps.splice(i, 1) : ps.push(b.dataset.p); edit(id, { parts: ps }); paintTags(); }));
     };
     paintTags();
     $("#dClose").onclick = closeCard;
     if (!ed) return openDrawer();
     $("#dStar").onclick = (e) => { const s = !rows.get(id).star; edit(id, { star: s }); e.target.textContent = s ? "★ Starred" : "☆ Star"; };
     $("#dWhy").oninput = (e) => edit(id, { why: e.target.value });
-    $("#dFam").onchange = (e) => { edit(id, { family: e.target.value || null }); openCard(id); };
-    if ($("#dFamName")) $("#dFamName").onchange = (e) => editFamily(rows.get(id).family, { name: e.target.value.trim() });
-    if ($("#dKeep")) $("#dKeep").onclick = () => { edit(id, { status: "active", tags: rows.get(id).tags }); closeCard(); toast("Kept. Save to put it in your library."); };
+    if ($("#dKeep")) $("#dKeep").onclick = () => { const k = rows.get(id); edit(id, { status: "active", tags: k.tags, ...(k.parts.length && !k.parts_yours ? { parts: k.parts } : {}) }); closeCard(); toast("Kept. Save to put it in your library."); };
     if ($("#dDrop")) $("#dDrop").onclick = () => { edit(id, { status: "removed" }); closeCard(); toast("Dropped. Save to take it out (nothing is deleted)."); };
     if ($("#dRemove")) $("#dRemove").onclick = (e) => { if (e.target.dataset.sure) { edit(id, { status: "removed" }); closeCard(); toast("Removed. Save to take it out (the card is kept, marked removed)."); } else { e.target.dataset.sure = "1"; e.target.textContent = "Click again to remove"; } };
     const inp = $("#dAdd"), sg = $("#dSugg");
@@ -396,14 +437,82 @@
     inp.onblur = () => setTimeout(() => (sg.hidden = true), 100);
     openDrawer();
   }
+  // ------------------------------------------------------------------ a live website
+  function openAdd() {
+    if (!editable()) return toast("This library was opened from a file: it can be read and exported, not edited.");
+    if (mode === "static" && !lib.cards.length) return toast("Open your library file first.");
+    const A = $("#card");
+    const how = { local: "They are captured now, on this machine (a few seconds each).", cloud: "They are kept in this page and captured when you tell Claude: bring in my library edits.", static: "They are kept in this browser and captured when you export edits and bring them in." }[mode];
+    A.innerHTML = `
+      <div class="row"><b>Add websites</b><span class="spacer"></span><button class="btn" id="dClose">Close</button></div>
+      <p class="muted small">Live sites you want to keep. Each is captured full page and becomes a card that opens the site. ${how}</p>
+      <div class="field"><label for="aUrls">Addresses, one per line</label><textarea id="aUrls" rows="6" placeholder="https://…&#10;https://…   (a why after a tab, if you like)" autocomplete="off" spellcheck="false"></textarea></div>
+      <div class="field"><label for="aWhy">Why <span class="muted">(optional, for lines without one)</span></label><textarea id="aWhy" rows="2" placeholder="The move that makes it work"></textarea></div>
+      <div class="row"><span class="muted small" id="aCount"></span><span class="spacer"></span><button class="btn primary" id="aGo">Add</button></div>
+      ${storedAdds.length ? `<div class="field"><span class="lab">Waiting to be captured</span>${storedAdds.map((a) => `<div class="small">${esc(a.add)}</div>`).join("")}</div>` : ""}`;
+    $("#dClose").onclick = closeCard;
+    const norm = (u) => u.toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/[#?].*$/, "").replace(/\/+$/, "");
+    const parse = () => {
+      const known = new Set([...rows.values()].filter((r) => r.site).map((r) => norm(r.site)).concat(storedAdds.map((a) => norm(a.add))));
+      const why = $("#aWhy").value.trim();
+      const ok = [], bad = [], dup = [];
+      for (const line of $("#aUrls").value.split(/\r?\n/)) {
+        const t = line.trim();
+        if (!t || t.startsWith("#")) continue;
+        const m = t.match(/^(\S+)(?:\t+|\s+[-–—]\s+)(.*)$/);
+        const url = m ? m[1] : t.split(/\s+/)[0];
+        if (!/^https?:\/\/[^\s.]+\.[^\s]+$/i.test(url)) bad.push(url);
+        else if (known.has(norm(url))) dup.push(url);
+        else { known.add(norm(url)); ok.push({ add: url, why: (m && m[2].trim()) || why }); }
+      }
+      return { ok, bad, dup };
+    };
+    $("#aUrls").oninput = () => { const p = parse(); $("#aCount").textContent = [p.ok.length && `${p.ok.length} to add`, p.dup.length && `${p.dup.length} already in`, p.bad.length && `${p.bad.length} not an address`].filter(Boolean).join(" · "); };
+    $("#aGo").onclick = async (e) => {
+      const { ok, bad, dup } = parse();
+      if (!ok.length) return toast(bad.length ? `Not an address: ${bad[0]}. Write it in full, starting with https://` : dup.length ? "Those sites are already in your library." : "Write at least one address.");
+      e.target.disabled = true;
+      e.target.textContent = mode === "local" ? `Capturing ${ok.length}…` : "Saving…";
+      try {
+        if (mode === "local") {
+          const res = await fetch(`api/edits${location.search}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ edits: ok }) });
+          const out = await res.json();
+          if (!res.ok) throw new Error(out.error || res.statusText);
+          if (!out.result.added?.length) throw new Error(out.result.warnings.join("; ") || "nothing was added");
+          lib = out.view;
+          base = new Map(lib.cards.map((r) => [r.id, r]));
+          rebuildRows();
+          F = { ...F, quick: "live" };
+          renderAll(true);
+          if (out.result.added.length === 1) openCard(out.result.added[0]); else closeCard();
+          toast(`Added ${out.result.added.length}.${out.result.failed?.length ? ` Could not capture ${out.result.failed.length}: ${out.result.failed.join("; ")}` : ""} Tag them here, or ask Claude to tag them by looking.`, 8000);
+        } else if (mode === "cloud" && db) {
+          for (const a of ok) await db.collection("edits").doc(`add-${norm(a.add).replace(/[^a-z0-9]+/g, "-").slice(0, 80)}`).set({ edit: a, at: new Date().toISOString() });
+          closeCard();
+          toast(`Kept ${ok.length} in this page. Tell Claude: bring in my library edits, and they are captured and added.`, 7000);
+        } else if (mode === "static") {
+          storedAdds = [...storedAdds, ...ok];
+          await keepLocal();
+          renderNote();
+          closeCard();
+          toast(`Kept ${ok.length} in this browser. Export edits to have them captured and added.`, 7000);
+        }
+      } catch (err) {
+        toast(`Not added: ${err.message || err}`, 8000);
+        e.target.disabled = false;
+        e.target.textContent = "Add";
+      }
+    };
+    openDrawer();
+    setTimeout(() => $("#aUrls").focus(), 50);
+  }
   function openDrawer() { $("#drawer").hidden = false; $("#card").scrollTop = 0; }
   function closeCard() { $("#drawer").hidden = true; }
 
   // ------------------------------------------------------------------ export and files
   async function exportView() {
     const ids = new Set(list.map((r) => r.id));
-    const fams = Object.fromEntries(Object.entries(lib.families).filter(([id]) => list.some((r) => r.family === id)));
-    const out = { format: "taste-library", version: 1, name: `${lib.name}${list.length !== rows.size ? " (filtered)" : ""}`, made: new Date().toISOString(), cards: [...rows.values()].filter((r) => ids.has(r.id)), families: fams, vocabulary: lib.vocabulary, categories: lib.categories };
+    const out = { format: "taste-library", version: 1, name: `${lib.name}${list.length !== rows.size ? " (filtered)" : ""}`, made: new Date().toISOString(), cards: [...rows.values()].filter((r) => ids.has(r.id)), vocabulary: lib.vocabulary, parts: lib.parts, categories: lib.categories };
     const text = JSON.stringify(out, null, 1);
     const filename = `${String(lib.name || "library").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-${list.length}.json`;
     if (mode === "cloud" || downloads) {
@@ -419,12 +528,42 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     toast(`Exported ${list.length} references as ${filename}.`);
   }
+  // Static mode: what you changed in this browser, as one file `npm run dashboard -- --apply` reads.
+  async function exportEdits() {
+    const edits = [...stored.values(), ...storedAdds];
+    if (!edits.length) return toast("No edits kept in this browser.");
+    const text = JSON.stringify({ format: "taste-edits", version: 1, library: lib.name, made: new Date().toISOString(), edits }, null, 1);
+    const filename = `taste-edits-${new Date().toISOString().slice(0, 10)}.json`;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    $("#card").innerHTML = `
+      <div class="row"><b>Edits exported</b><span class="spacer"></span><button class="btn" id="dClose">Close</button></div>
+      <p class="small">${edits.length} edits went into <b>${esc(filename)}</b>. Bring them into your library with <code>npm run dashboard -- --apply ${esc(filename)}</code>, or hand the file to Claude.</p>
+      <p class="muted small">Once they are in, open the new library file here and clear these, so they are not applied twice.</p>
+      <div class="row"><span class="spacer"></span><button class="btn" id="eClear">They are in my library: clear them</button></div>`;
+    $("#dClose").onclick = closeCard;
+    $("#eClear").onclick = async () => { stored = new Map(); storedAdds = []; await keepLocal(); rebuildRows(); renderNote(); renderAll(false); closeCard(); toast("Cleared."); };
+    openDrawer();
+  }
   async function openFile(file) {
     try {
       const v = JSON.parse(await file.text());
       if (v.format !== "taste-library" || !Array.isArray(v.cards)) throw new Error("this is not a Taste library file (one made with Export)");
-      v.families ||= {}; v.vocabulary ||= lib?.vocabulary || []; v.categories ||= lib?.categories || [];
+      v.vocabulary ||= lib?.vocabulary || []; v.parts ||= lib?.parts || {};
+      for (const r of v.cards) r.parts ||= []; v.categories ||= lib?.categories || [];
       v.name ||= file.name;
+      if (mode === "static") {
+        // The file becomes this browser's library, kept until another one is opened.
+        if (pending.size) toast("Your unsaved changes were set aside.");
+        const kept = await idb.set("library", v);
+        useView(v);
+        if (stored.size || storedAdds.length) toast(`Opened. ${stored.size + storedAdds.length} edits kept from before still apply: export or clear them.`, 7000);
+        else toast(kept ? `Opened ${v.name}. It stays in this browser.` : `Opened ${v.name}, for this visit only (this browser does not let the page store it).`, 6000);
+        return;
+      }
       opened.push({ name: v.name, view: v, prevMode: mode });
       if (pending.size) toast("Your unsaved changes in the other library were set aside.");
       if (!window.__home) window.__home = { lib, mode };
@@ -435,7 +574,8 @@
 
   // ------------------------------------------------------------------ wiring
   $("#q").oninput = (e) => { F.q = e.target.value.trim(); renderAll(true); };
-  $("#famQ").oninput = () => renderRail();
+  $("#addBtn").onclick = openAdd;
+  $("#editsBtn").onclick = exportEdits;
   $("#sort").onchange = (e) => { sort = e.target.value; renderAll(true); };
   $("#clearF").onclick = clearFilters;
   $("#moreTags").onclick = () => { allTags = !allTags; renderRail(); };

@@ -50,14 +50,18 @@ const find = (dir, base) => {
   return f ? join(dir, f) : null;
 };
 
-export const sourceOf = (c) => (c.source?.pins?.length && c.picture_from !== "figma" ? "pinterest" : "figma");
+// The library's own pictures folder: the configured library (TASTE_CONFIG moves it for tests).
+let PICS = null;
+const pictures = () => (PICS ||= at(readJson(at(process.env.TASTE_CONFIG || "taste.config.json"), {}).library || "library", "pictures"));
+
+export const sourceOf = (c) => (c.source?.site ? "site" : c.source?.pins?.length && c.picture_from !== "figma" ? "pinterest" : "figma");
 
 // What is cached for a card: the file it is measured from, and the one to upload.
 export function imageInfo(c) {
   const from = sourceOf(c);
-  // A card with no pin: its picture as cut from the old Figma board, kept in library/pictures/.
-  const path = from === "pinterest" ? find(cacheAt("images"), c.key) : find(cacheAt("crops"), c.id) || find(at("library", "pictures"), c.id);
-  const ref = from === "pinterest" ? c.key : c.figma?.image_hash;
+  // A card with no pin: a live site's capture, or its picture as cut from the old Figma board, in library/pictures/.
+  const path = from === "pinterest" ? find(cacheAt("images"), c.key) : find(cacheAt("crops"), c.id) || find(pictures(), c.id);
+  const ref = from === "pinterest" ? c.key : from === "site" ? c.source.captured : c.figma?.image_hash;
   if (!path) return { from, path: null, ref };
   const buf = readFileSync(path);
   const small = from === "pinterest" ? find(cacheAt("images"), `${c.key}.736`) : null;

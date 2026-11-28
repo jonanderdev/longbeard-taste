@@ -1,5 +1,5 @@
-// The library's cards, as pure functions. The JSON owns everything now: your why, tags, star,
-// categories and family (edited in the dashboard), what scripts measure, and the pins.
+// The library's cards, as pure functions. The JSON owns everything: your why, tags, parts, star
+// and categories (edited in the dashboard), what scripts measure, and the pins or the live site.
 //
 //   addPins(library, pins, now)  each picture on Pinterest that is on no card becomes a new card,
 //                                 status "inbox" (New in the dashboard); every card gets its pins.
@@ -52,6 +52,8 @@ export function addPins({ library, pins, now = new Date() }) {
 
 // The tags a card is read by: yours when it has any, else the ones proposed by looking.
 export const tagsOf = (c) => (c.mine?.tags?.length ? c.mine.tags : c.proposed?.board?.tags || []);
+// The parts it shows: yours once you set them, else the ones proposed by looking.
+export const partsOf = (c) => (c.mine?.parts ? c.mine.parts : c.proposed?.parts || []);
 
 export function derive(c) {
   if (isMotion(c)) c.motion = true;
@@ -59,20 +61,27 @@ export function derive(c) {
   const text = [c.mine?.why, c.proposed?.board?.why, ...(c.source?.pins || []).flatMap((p) => [p.title, p.description, p.alt_text, p.section])].filter(Boolean).join(" · ");
   const yours = c.mine?.tags?.length ? c.mine.tags : null;
   const words = tagsOf(c);
-  // Long Beard's parser when it is there: the look sorts families, the about layer is kept, and the
+  // Long Beard's parser when it is there: the look layer is mapped, the about layer is kept, and the
   // format word (web-hero, poster, logo-mark…) gives the kind, as Long Beard's moodboard reads it.
   const read = words.length ? readTags(words) : null;
   if (read) c.about = read.about;
   else delete c.about;
   const k = kindOf({ tags: read ? read.about.format || [] : words, text, motion: !!c.motion });
   c.kind = { value: k.kind, by: k.by === "tags" && !yours ? "proposed" : k.by };
+  // A live website is a site, whatever its words say, unless your format words say otherwise.
+  if (c.source?.site && k.by !== "tags") c.kind = { value: "site", by: "site" };
   const mapped = read ? Object.fromEntries(Object.entries(read.tags).filter(([, ws]) => ws.length)) : words.length ? lbTags(words) : null;
   c.proposed = { ...(c.proposed || {}) };
+  // A web hero shows a hero: the one part its format word already says.
+  if (!c.proposed.parts && (read?.about.format || []).includes("web-hero")) c.proposed.parts = ["hero"];
   // tags_by "board" means your own tags (the name is from when they lived on the Figma board).
   if (mapped && Object.keys(mapped).length) Object.assign(c.proposed, { tags: mapped, tags_by: yours ? "board" : "proposed" });
   else if (c.proposed.tags_by) delete c.proposed.tags, delete c.proposed.tags_by;
   if (!Object.keys(c.proposed).length) delete c.proposed;
   return c;
 }
+
+// Cards whose parts are worth tagging: web pages and app screens (a poster has no footer).
+export const needsParts = (c) => c.status !== "removed" && !c.duplicate_of && !partsOf(c).length && !c.mine?.parts && !c.proposed?.parts_by && c.kind?.value && ["site", "app"].includes(c.kind.value);
 
 export const isMotion = (c) => !!(c.mine?.gif !== undefined || /\.gif($|\?)/i.test(c.source?.pins?.[0]?.image_url || "") || tagsOf(c).some((t) => ["kinetic", "ui-motion"].includes(t)));

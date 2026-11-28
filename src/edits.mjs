@@ -2,13 +2,13 @@
 // server (straight away) or from the published page (saved there, then brought in with
 // npm run dashboard -- --apply edits.json).
 //
-// A card edit:   { id, why?, tags?, categories?, star?, family?, status? }
-//   tags, categories: the whole list as it should be; family: an id, or null for none;
+// A card edit: { id, why?, tags?, parts?, categories?, star?, status? }
+//   tags, parts, categories: the whole list as it should be;
 //   status: "active" (keep, from New) or "removed" (drop; nothing is deleted).
-// A family edit: { family: "F03", name?, description? }
-import { derive, tagsOf } from "./cards.mjs";
+// Adding a live website: { add: "https://…", why? } (npm run add does the capture).
+import { derive, partsOf, tagsOf } from "./cards.mjs";
 import { readTags } from "./tagline.mjs";
-import { CATEGORIES } from "./vocab.mjs";
+import { CATEGORIES, PARTS } from "./vocab.mjs";
 import { today } from "./util.mjs";
 
 const STATUSES = new Set(["active", "removed"]);
@@ -16,22 +16,16 @@ const words = (x) => (Array.isArray(x) ? x : String(x || "").split(/[\s,]+/)).ma
 
 export function applyEdits(library, edits, { now = new Date() } = {}) {
   const date = today(now);
-  const out = { cards: [], families: [], skipped: [], warnings: [] };
+  const out = { cards: [], adds: [], skipped: [], warnings: [] };
   for (const e of Array.isArray(edits) ? edits : []) {
     if (!e || typeof e !== "object") continue;
-    if (e.family !== undefined && e.id === undefined) {
-      const f = library.families.families[e.family];
-      if (!f) { out.skipped.push(`family ${e.family}: no such family`); continue; }
-      if (typeof e.name === "string") f.name = e.name.trim();
-      if (typeof e.description === "string") f.description = e.description.trim();
-      delete f.proposed, delete f.proposed_name, delete f.proposed_description;
-      out.families.push(e.family);
-      continue;
-    }
+    if (typeof e.add === "string") { out.adds.push({ url: e.add, why: typeof e.why === "string" ? e.why : "" }); continue; }
+    if (e.id === undefined) continue;
     const c = library.cards.get(String(e.id));
     if (!c) { out.skipped.push(`${e.id}: no such card`); continue; }
     // The first edit of a card that had only proposed lines takes them as its own.
     const base = c.mine || { why: c.proposed?.board?.why || "", tags: tagsOf(c).slice(), categories: c.proposed?.board?.categories?.slice() || [], star: false, meta: "" };
+    if (!base.parts && partsOf(c).length) base.parts = partsOf(c).slice();
     const mine = { ...base };
     if (typeof e.why === "string") mine.why = e.why.trim();
     if (e.tags !== undefined) {
@@ -47,10 +41,10 @@ export function applyEdits(library, edits, { now = new Date() } = {}) {
     }
     if (typeof e.star === "boolean") mine.star = e.star;
     c.mine = mine;
-    if (e.family !== undefined) {
-      if (e.family === null || e.family === "") delete c.family;
-      else if (!library.families.families[e.family]) out.warnings.push(`${c.id}: no family ${e.family}, family left as it was`);
-      else c.family = { id: e.family, status: "placed", by: "you", confidence: 1, since: date };
+    if (e.parts !== undefined) {
+      mine.parts = [...new Set(words(e.parts))];
+      const bad = mine.parts.filter((w) => !(w in PARTS));
+      if (bad.length) out.warnings.push(`${c.id}: parts not in the list, kept: ${bad.join(", ")}`);
     }
     if (e.status !== undefined) {
       if (!STATUSES.has(e.status)) out.warnings.push(`${c.id}: status ${e.status} is not active or removed, left as it was`);
