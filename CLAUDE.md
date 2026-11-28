@@ -1,6 +1,6 @@
 # longbeard-taste: notes for agents
 
-Private repo. Never push anywhere but `jonanderdev/longbeard-taste` (a pre-push hook
+Private repo. Never push anywhere but `jonanderdev/longbeard-taste-library` (a pre-push hook
 enforces it).
 
 The library JSON in `library/` is the only place the references live. The user edits it in
