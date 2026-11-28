@@ -1,0 +1,59 @@
+---
+name: taste
+description: Use the owner's reference library (Taste) for design work. Find references by kind, the parts a page shows (hero, nav, footer…), tags and free words; look at their pictures; add live websites; propose tags and parts by looking; export a slice for a project. Use when the user asks for references, inspiration from their library, "what do I have for…", to add sites or a list of URLs, to tag new references, or to hand references to a design step.
+---
+
+# Taste: the owner's reference library
+
+A library of design references the owner chose: sites, apps, posters, brands and more, each
+with a **why** (the move that makes it work), **tags** in Long Beard's vocabulary, the **parts**
+a page or screen shows, a star for favourites, and a picture. It is plain JSON in `library/`;
+this repo's tools read and write it. Taste never searches the web: references come from the
+owner (Pinterest, URLs, lists).
+
+## Three ways in, same calls
+
+- **MCP tools** (`taste_*`), when this repo is open: `.mcp.json` starts `bin/mcp.mjs`. Best
+  when you need to *see* pictures: results come back as images.
+- **CLI**, JSON on stdout: `npm run -s taste -- <command>` (`info`, `vocabulary`, `find`, `get`,
+  `to-tag`, `propose`, `add`, `edit`, `export`); `npm run -s find -- --part nav --q serif`.
+- **Code**, for bulk questions over the whole library (counting, grouping, comparing): a short
+  script against `src/api.mjs` (types in `src/api.d.ts`) instead of many tool calls:
+  `node --input-type=module -e 'const {open}=await import("./src/api.mjs"); const t=open(); …'`.
+
+## Finding references
+
+1. Read `taste_vocabulary` (or `npm run -s taste -- vocabulary`) once before using tag words:
+   words have fields and meanings, and some must be written `field:word`.
+2. Filter first, words second: `kind` (site, app, poster…), `part` (hero, nav, footer, index,
+   article, pricing…), `format` (web-hero, web-page, app-screens…), `tag`, `star`, `site` (live
+   websites), then `q` for free words; every word in `q` must be found.
+3. Look before choosing: a why and tags are not the picture. Ask for `pictures` on find, or get
+   the few you are weighing. Say why each pick fits the brief, in the brief's terms.
+4. Prefer the owner's own: `star`, and `yours.tags` true (their tags, not proposed ones).
+
+## Adding and tagging
+
+- Websites: `taste_add` / `npm run -s taste -- add <url> …` (or `npm run add -- --from list.txt`).
+  Each is captured full page (Chrome; in a cloud session `CHROME_PATH` needs the no-sandbox
+  wrapper, CLAUDE.md) and measured.
+- Then look and propose: `taste_to_tag` (what `tags`, then `parts`) shows the pictures;
+  write rows by [taste-sync's tagging.md](../taste-sync/tagging.md) and send them with
+  `taste_propose`. All rows are checked first; fix what it names and resend. For more than a
+  couple of dozen cards, contact sheets are cheaper: `npm run tag-board -- --sheets` (and
+  `--parts --sheets`), the taste-sync skill's step 3.
+- What you propose shows dashed in the dashboard until the owner keeps or edits it.
+
+## Handing references to a project
+
+`taste_export` / `npm run -s taste -- export --kind site --part hero --out <dir>` writes
+Long Beard's `profiles.json` and `board.md`. Pass the ids you picked (`ids`) for a hand-chosen
+set.
+
+## Rules
+
+- `taste_edit` changes the owner's own lines (why, tags, parts, star, keep/drop): only when they
+  asked for that change. Everything you see by looking goes through `propose`.
+- Nothing is deleted. Dropping is `status: "removed"`, and only the owner drops.
+- After adding, proposing or editing in a repo session: `npm test`, commit `library/`, push to
+  this repo only.

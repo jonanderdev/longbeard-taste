@@ -3,8 +3,7 @@
 // it is done by an agent (or you) reading contact sheets:
 //   npm run tag -- --sheets   contact sheets of the untagged cards → cache/tag/sheets/
 //   npm run tag -- tags.tsv   merge the rows written from them (tag.mjs checks every word)
-// The tags land in each card's proposed.eye (the JSON owns proposals); your own tags line on
-// the board always wins when both are there.
+// The tags land in each card's proposed.eye; your own tags (edited in the dashboard) always win.
 import { at, json, readJson, writeIfChanged, cacheAt, loadConfig } from "../src/util.mjs";
 import { loadLibrary, saveLibrary } from "../src/library.mjs";
 import { locate, run } from "../src/longbeard.mjs";
@@ -41,4 +40,4 @@ for (const [id, p] of Object.entries(readJson(store).refs)) {
   n++;
 }
 saveLibrary(lib);
-console.log(`${n} cards have tags proposed by eye. They count in families from the next npm run sync.`);
+console.log(`${n} cards have tags proposed by eye. Keep or edit them in the dashboard.`);

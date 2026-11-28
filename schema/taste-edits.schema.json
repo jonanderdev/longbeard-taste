@@ -1,0 +1,111 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://taste.local/schema/taste-edits.schema.json",
+ "title": "Taste edits",
+ "description": "What a dashboard's Export edits writes and npm run dashboard -- --apply reads. Also accepted: a bare list of edits.",
+ "type": "object",
+ "required": [
+  "format",
+  "edits"
+ ],
+ "properties": {
+  "format": {
+   "const": "taste-edits"
+  },
+  "version": {
+   "const": 1
+  },
+  "library": {
+   "type": "string"
+  },
+  "made": {
+   "type": "string"
+  },
+  "edits": {
+   "type": "array",
+   "items": {
+    "oneOf": [
+     {
+      "type": "object",
+      "required": [
+       "id"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "why": {
+        "type": "string"
+       },
+       "tags": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "parts": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "hero",
+          "nav",
+          "footer",
+          "index",
+          "article",
+          "product",
+          "pricing",
+          "about",
+          "contact",
+          "gallery",
+          "form",
+          "cta",
+          "features",
+          "testimonial",
+          "onboarding",
+          "settings",
+          "dashboard",
+          "mobile"
+         ]
+        },
+        "uniqueItems": true
+       },
+       "categories": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "star": {
+        "type": "boolean"
+       },
+       "status": {
+        "enum": [
+         "active",
+         "removed"
+        ]
+       }
+      },
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "required": [
+       "add"
+      ],
+      "properties": {
+       "add": {
+        "type": "string",
+        "format": "uri"
+       },
+       "why": {
+        "type": "string"
+       }
+      },
+      "additionalProperties": false
+     }
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+// npm run taste -- <command> [--flags | --json '{…}']: the agent interface on the command line.
+// Every answer is JSON on stdout, so an agent (or a script) reads it as it is. Same calls as the
+// MCP server and src/api.mjs.
+//   info                                   what is in the library
+//   vocabulary                             kinds, formats, parts, categories and tag words, with meanings
+//   find [--q "serif menu"] [--kind site] [--part nav,footer] [--tag serif] [--format web-page]
+//        [--star] [--motion] [--site] [--status inbox] [--limit 20] [--offset 0] [--sort new|old]
+//   get <id>
+//   to-tag [--what tags|parts] [--limit 12]
+//   propose --what parts --json '{"rows":[{"id":"0421","parts":"hero nav"}]}'   (or --rows rows.json)
+//   add <url> [<url> …] [--why "…"]
+//   edit --json '{"edits":[{"id":"0421","star":true}]}'                       (or --edits edits.json)
+//   export [filters as for find] [--out <dir>]                              ({ refs, board }, or files in --out)
+// --library <dir> for another library folder. npm run find -- … is find.
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { open } from "../src/api.mjs";
+import { json, loadEnv } from "../src/util.mjs";
+
+loadEnv();
+const argv = process.argv.slice(2);
+const cmd = argv[0] && !argv[0].startsWith("--") ? argv.shift() : "help";
+const opts = {};
+const rest = [];
+for (let i = 0; i < argv.length; i++) {
+  const a = argv[i];
+  if (!a.startsWith("--")) { rest.push(a); continue; }
+  const k = a.slice(2);
+  const v = argv[i + 1];
+  if (v === undefined || v.startsWith("--")) opts[k] = true;
+  else { opts[k] = v; i++; }
+}
+const extra = opts.json ? JSON.parse(opts.json) : {};
+const fileOf = (k) => (opts[k] ? JSON.parse(readFileSync(opts[k], "utf8")) : undefined);
+const out = (x) => process.stdout.write(`${JSON.stringify(x, null, 1)}\n`);
+const filterOf = () => {
+  const f = { ...extra };
+  for (const k of ["q", "kind", "part", "tag", "format", "status", "sort", "ids"]) if (opts[k] !== undefined) f[k] = opts[k];
+  for (const k of ["star", "motion", "site", "archived"]) if (opts[k]) f[k] = true;
+  for (const k of ["limit", "offset"]) if (opts[k] !== undefined) f[k] = Number(opts[k]);
+  return f;
+};
+
+try {
+  const taste = open(opts.library);
+  if (cmd === "info") out(taste.info());
+  else if (cmd === "vocabulary") out(taste.vocabulary());
+  else if (cmd === "find") out(taste.find(filterOf()));
+  else if (cmd === "get") out(taste.get(rest[0] || extra.id));
+  else if (cmd === "to-tag") out(taste.toTag({ what: opts.what || extra.what || "tags", limit: Number(opts.limit || extra.limit || 12) }));
+  else if (cmd === "propose") {
+    const r = taste.propose({ what: opts.what || extra.what || "tags", rows: fileOf("rows") || extra.rows || [] });
+    out(r);
+    process.exitCode = r.problems.length ? 1 : 0;
+  } else if (cmd === "add") {
+    const list = [...rest.map((url) => ({ url, why: opts.why || "" })), ...(extra.sites || [])];
+    const r = await taste.add(list, { log: (s) => console.error(s) });
+    out(r);
+    process.exitCode = r.failed.length ? 1 : 0;
+  } else if (cmd === "edit") out(await taste.edit(fileOf("edits")?.edits || fileOf("edits") || extra.edits || [], { log: (s) => console.error(s) }));
+  else if (cmd === "export") {
+    const { q, limit, offset, sort, ...f } = filterOf();
+    const dir = opts.out ? resolve(opts.out) : null;
+    const r = taste.export(f, { dir });
+    if (dir) {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "profiles.json"), json({ refs: r.refs }));
+      writeFileSync(join(dir, "board.md"), r.board);
+      out({ dir, references: Object.keys(r.refs).length, copied: r.copied, skipped: r.skipped });
+    } else out({ refs: r.refs, board: r.board, skipped: r.skipped });
+  } else {
+    console.error(readFileSync(new URL(import.meta.url), "utf8").split("\n").filter((l) => l.startsWith("//")).map((l) => l.slice(3)).join("\n"));
+    process.exitCode = cmd === "help" ? 0 : 2;
+  }
+} catch (e) {
+  out({ error: e.message });
+  process.exitCode = 1;
+}

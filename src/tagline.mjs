@@ -50,3 +50,15 @@ export function readTags(words) {
 }
 
 export const lineOf = ({ tags = {}, about = {} }) => (LB ? LB.formatTagLine({ tags, about }) : "");
+
+// Every word a tags line can use, for the dashboard's suggestions: { word, field, means, about }.
+// A word that belongs to two fields is offered as field:word, the way a line must write it.
+export function vocabulary() {
+  if (!LB) return [];
+  const amb = new Set(LB.AMBIGUOUS || []);
+  const out = [];
+  for (const [layer, about] of [[LB.VOCABULARY, false], [LB.ABOUT, true]])
+    for (const [field, words] of Object.entries(layer))
+      for (const [w, means] of Object.entries(words)) out.push({ word: amb.has(w) ? `${field}:${w}` : w, field, means, about });
+  return out;
+}

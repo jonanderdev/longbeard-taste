@@ -1,15 +1,11 @@
 // Pictures, cached under cache/ (gitignored) and rebuilt on any laptop by npm run fetch.
 //   cache/images/<key>.<ext>     the pin's original, from i.pinimg.com (no token needed), by image key
-//   cache/images/<key>.736.<ext> a smaller copy, for an upload over Figma's 10 MB limit
-//   cache/images/sha1.json       each original's SHA-1, which is what Figma names an image by
-//   cache/sheets/<hash>.<ext>    an image fill from the board, for cards with no pin
-//   cache/crops/<id>.png         that card's region of its sheet (Long Beard's crops.mjs)
-// A card is measured from its pin's original when it has one and you have not replaced its
-// picture on the board; otherwise from its crop of the board's own image.
-import { createHash } from "node:crypto";
+//   cache/images/<key>.736.<ext> a smaller copy, when the original is very large
+//   library/pictures/<id>.<ext>  a card with no pin: its picture, committed
+// A card is measured from its pin's original when it has one; otherwise from its own picture.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
-import { cacheAt, json, readJson, writeIfChanged } from "./util.mjs";
+import { at, cacheAt, json, readJson, writeIfChanged } from "./util.mjs";
 
 const TYPES = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp" };
 export const UPLOAD_LIMIT = 10 * 1024 * 1024;
@@ -54,17 +50,23 @@ const find = (dir, base) => {
   return f ? join(dir, f) : null;
 };
 
-export const sourceOf = (c) => (c.source?.pins?.length && c.picture_from !== "figma" ? "pinterest" : "figma");
+// The library's own pictures folder: the configured library (TASTE_CONFIG moves it for tests).
+let PICS = null;
+const pictures = () => (PICS ||= at(readJson(at(process.env.TASTE_CONFIG || "taste.config.json"), {}).library || "library", "pictures"));
+
+export const sourceOf = (c) => (c.source?.site ? "site" : c.source?.pins?.length && c.picture_from !== "figma" ? "pinterest" : "figma");
 
 // What is cached for a card: the file it is measured from, and the one to upload.
-export function imageInfo(c) {
+export function imageInfo(c, { pictures: picDir } = {}) {
   const from = sourceOf(c);
-  const path = from === "pinterest" ? find(cacheAt("images"), c.key) : find(cacheAt("crops"), c.id);
-  if (!path) return { from, path: null };
+  // A card with no pin: a live site's capture, or its picture as cut from the old Figma board, in library/pictures/.
+  const path = from === "pinterest" ? find(cacheAt("images"), c.key) : find(cacheAt("crops"), c.id) || find(picDir || pictures(), c.id);
+  const ref = from === "pinterest" ? c.key : from === "site" ? c.source.captured : c.figma?.image_hash;
+  if (!path) return { from, path: null, ref };
   const buf = readFileSync(path);
   const small = from === "pinterest" ? find(cacheAt("images"), `${c.key}.736`) : null;
   const big = statSync(path).size > UPLOAD_LIMIT;
-  return { from, path, type: TYPES[extname(path).toLowerCase()], ...(dimensions(buf) || {}), upload: big ? small : null, ...(big && small ? { upload_type: TYPES[extname(small).toLowerCase()] } : {}), ref: from === "pinterest" ? c.key : c.figma?.image_hash };
+  return { from, path, type: TYPES[extname(path).toLowerCase()], ...(dimensions(buf) || {}), upload: big ? small : null, ...(big && small ? { upload_type: TYPES[extname(small).toLowerCase()] } : {}), ref };
 }
 
 async function download(url, fetchImpl) {
@@ -87,7 +89,7 @@ export async function fetchPinImages(wanted, { fetchImpl = fetch, jobs = 4, log 
     try {
       const { buf, ext } = await download(p.image_url, fetchImpl);
       writeIfChanged(cacheAt("images", `${w.key}${ext}`), buf);
-      // Over Figma's upload limit: the 736 px copy, at the address Pinterest keeps it if the export has none.
+      // A very large original: also the 736 px copy, at the address Pinterest keeps it if the export has none.
       const small736 = p.image_736 || p.image_url.replace("/originals/", "/736x/").replace(/\.gif($|\?)/i, ".jpg$1"); // a GIF's 736 copy is a still
       if (buf.length > UPLOAD_LIMIT && small736 !== p.image_url) {
         const small = await download(small736, fetchImpl);
@@ -106,53 +108,3 @@ export async function fetchPinImages(wanted, { fetchImpl = fetch, jobs = 4, log 
 }
 
 // SHA-1 of each cached original, kept so it is computed once.
-export function pictureHashes(keys) {
-  const path = cacheAt("images", "sha1.json");
-  const known = readJson(path, {});
-  for (const k of keys) {
-    if (known[k]) continue;
-    const f = find(cacheAt("images"), k);
-    if (f) known[k] = createHash("sha1").update(readFileSync(f)).digest("hex");
-  }
-  writeIfChanged(path, json(known));
-  return known;
-}
-
-// Cards with no key in their name (the "ref-n017 · new" ones): matched to a pin by the picture
-// itself. Figma names an image by its SHA-1, so a card whose picture was uploaded from a pin's
-// original has that original's SHA-1 as its imageHash.
-export function matchByPicture(boardCards, keys) {
-  const keyless = boardCards.filter((o) => !o.key && o.image?.hash);
-  if (!keyless.length) return 0;
-  const bySha = new Map(Object.entries(pictureHashes(keys)).map(([k, h]) => [h, k]));
-  let n = 0;
-  for (const o of keyless) {
-    const k = bySha.get(o.image.hash);
-    if (k) (o.key = k), (o.key_by = "picture"), n++;
-  }
-  return n;
-}
-
-// The board's own images for cards with no pin: GET image fills (Tier 2) once, then each sheet once.
-export async function fetchSheets(cards, rest, fileKey, { fetchImpl = fetch } = {}) {
-  const needed = new Map();
-  for (const c of cards) if (c.status !== "removed" && sourceOf(c) === "figma" && c.figma?.image_hash && !find(cacheAt("crops"), c.id)) needed.set(c.figma.image_hash, [...(needed.get(c.figma.image_hash) || []), c]);
-  const missing = [...needed.keys()].filter((h) => !find(cacheAt("sheets"), h));
-  const failed = [];
-  if (missing.length) {
-    const fills = (await rest.imageFills(fileKey)).meta?.images || {};
-    for (const h of missing) {
-      if (!fills[h]) {
-        failed.push(`sheet ${h}: not in the file's image fills`);
-        continue;
-      }
-      try {
-        const { buf, ext } = await download(fills[h], fetchImpl);
-        writeIfChanged(cacheAt("sheets", `${h}${ext}`), buf);
-      } catch (e) {
-        failed.push(`sheet ${h}: ${e.message}`);
-      }
-    }
-  }
-  return { cards: [...needed.values()].flat(), sheets: needed.size, downloaded: missing.length - failed.length, failed };
-}

@@ -1,13 +1,9 @@
 {
-  "figma": {
-    "file_key": "FIGMA_FILE_KEY",
-    "pages": { "Taste test": "active" },
-    "inbox": "00 · INBOX",
-    "family_prefix": "F"
-  },
   "pinterest": "cache/test/pinterest.json",
   "library": "cache/test/library",
   "cache": "cache/test",
-  "families": { "spread": 0.52, "min": 3 },
-  "rest": { "tier1_per_minute": 12, "tier2_per_minute": 40 }
+  "dashboard": {
+    "port": 4322,
+    "libraries": {}
+  }
 }

@@ -1,6 +1,6 @@
 // The board's own tag dictionary (the README frame on the Library page) and how it reads
 // into two things the library needs: a card's kind, and tags in Long Beard's tag.mjs
-// vocabulary, so families.mjs sorts on what you tagged. Your words are never rewritten:
+// vocabulary, so Long Beard reads what you tagged. Your words are never rewritten:
 // these are derived values, kept beside them in the JSON.
 
 export const FACETS = {
@@ -14,6 +14,28 @@ export const FACETS = {
   MOTION: ["kinetic", "blur-grain", "ui-motion", "repetition"],
   MOOD: ["cinematic", "nostalgic", "calm", "playful", "luxe", "raw", "editorial", "minimal", "tech", "bold"],
   IMAGERY: ["portrait", "close-crop", "landscape", "still-life", "classical-art", "cutout", "illustration", "3d-render", "product", "type-only"],
+};
+// The parts of a product a reference shows. A card can show several (a full page shows a hero,
+// a nav and a footer). Tagged by eye (npm run tag-board -- --parts), edited in the dashboard.
+export const PARTS = {
+  hero: "the first screen: headline, opening picture",
+  nav: "navigation or menu, open or closed",
+  footer: "the end of a page",
+  index: "a listing: work, products, posts in a grid or list",
+  article: "a long read: blog post, case study, story",
+  product: "one product or item in detail",
+  pricing: "plans and prices",
+  about: "about, team, studio, values",
+  contact: "contact, location, booking details",
+  gallery: "pictures shown as a set",
+  form: "sign-up, booking, checkout, any input",
+  cta: "a call to action band",
+  features: "features or services explained",
+  testimonial: "quotes, reviews, logos of clients",
+  onboarding: "app first run, walkthrough",
+  settings: "settings, account, profile",
+  dashboard: "data, charts, an admin view",
+  mobile: "the phone version of a site",
 };
 export const CATEGORIES = ["HERO", "LAYOUT", "TYPE", "COLOUR", "IMAGERY", "ILLUSTRATION", "EFFECTS", "MOTION", "APP", "DATA", "NAV", "COMPONENTS", "EDITORIAL", "BRAND"];
 
@@ -61,7 +83,7 @@ export function kindOf({ tags = [], text = "", motion = false } = {}) {
 }
 
 // Board words → tag.mjs fields (picture, photo, type, weight, layout, colour, surface, scale).
-// Only fields the board's words say something about are filled; families.mjs compares on what is there.
+// Only fields the board's words say something about are filled; Long Beard compares on what is there.
 const MAP = {
   picture: { portrait: "photo", "close-crop": "photo", landscape: "photo", "still-life": "photo", "classical-art": "illustration", cutout: "collage", illustration: "illustration", "3d-render": "render", product: "product", "type-only": "lettering", "expressive-lettering": "lettering", "app-screens": "ui", dashboard: "ui", "pattern-icons": "pattern", "logo-mark": "icon" },
   type: { "serif-display": "serif", "serif-text": "serif", "grotesk-display": "sans", "quiet-sans": "sans", condensed: "display", "expressive-lettering": "display", "outline-type": "display", script: "script", "mono-technical": "mono" },

@@ -1,58 +1,66 @@
 ---
 name: taste-sync
-description: Bring the Figma inspiration board and the JSON library fully up to date in one go. Reads Figma and the Pinterest export, tags new pins by looking at them, measures, proposes families (making new ones when enough new cards cluster), writes everything to Figma (cards, pictures, captions, moves), verifies, commits library/. Use when the user says sync, update the board, I exported new pins, I changed things in Figma, or runs /taste-sync.
+description: Bring the reference library up to date and keep its dashboard current. Adds new Pinterest pins and live websites to the JSON library, tags them (and their parts) by looking, measures, brings in edits saved in the published or hosted dashboard, rebuilds and republishes the dashboard, commits library/. Use when the user says sync, update the library, I exported new pins, add these sites, import this list, bring in my library edits, publish the dashboard, or runs /taste-sync.
 ---
 
 # /taste-sync
 
-The user's only jobs: export from Pinterest into `sources/pinterest.json` (when they have new
-pins) and edit in Figma. You do everything else, in this order, and stop only for the
-decisions listed under "Ask first". Read CLAUDE.md for the rules the batches follow.
+The library JSON (`library/`) is the only place the references live. The user's jobs:
+export from Pinterest into `sources/pinterest.json` when they have new pins, hand you websites
+or a list of them, and edit in the dashboard (locally `npm run dashboard`; in the cloud, the
+published dashboard page; or the hosted page, whose edits come as an Export edits file). Taste
+does not search the web. You do the rest, in this order, and stop only for the decisions
+under "Ask first".
 
-In a cloud session prefix REST commands with `NODE_USE_ENV_PROXY=1 FIGMA_TOKEN=proxy-injected`
-and set `CHROME_PATH` to a wrapper that adds `--no-sandbox` (CLAUDE.md). On a laptop, `.env`
-has the token.
+In a cloud session, set `CHROME_PATH` to a wrapper that adds `--no-sandbox` (CLAUDE.md) so
+measuring works.
 
-## 1. Read and diff
-`npm run sync`. Read the report. If it stopped on a rate limit, wait the time it gives and
-run it again (it resumes). If there is no working token, read with the MCP (CLAUDE.md) and use
-`npm run sync -- --snapshot`.
+## 1. Bring in edits saved in the dashboard page (cloud)
+If the dashboard has been published (its link is in project memory, or the user gives it),
+list its store: `ArtifactData` `list` on collection `edits` with `out_dir` set to a scratch
+folder. If it holds documents: `npm run dashboard -- --apply <that folder>/edits`. A hosted
+page's Export edits file goes in the same way: `npm run dashboard -- --apply <file>`. Websites
+to add in either are captured and measured then. Report any `skipped`, `note` or
+`could not add` lines. Delete the applied documents from the store (`ArtifactData` batch
+delete, each pinned to the version you listed) only after the commit in step 5.
 
-## 2. Tag what is untagged
+## 2. New pins and websites
+`npm run sync`. New pictures become cards with status `inbox` (New in the dashboard); they
+are fetched and measured. Websites the user gave you: `npm run add -- <url> …` or, for a list,
+write it one address per line (a why after a tab) and `npm run add -- --from <file>`. Each is
+captured full page and measured.
+
+## 3. Tag what is untagged
 If the report says `untagged N`: `npm run tag-board -- --sheets`. Look at the sheets in
 `cache/tag-board/sheets/` (16 a sheet) and write one row per card into
 `cache/tag-board/rows.tsv`, following [tagging.md](tagging.md). Over 4 sheets: split them
-across parallel agents, one output file each, and give each agent tagging.md as its brief;
-then concatenate. Then `npm run tag-board -- cache/tag-board/rows.tsv` (it refuses any word
-not in the dictionary: fix and rerun) and `npm run sync` again, so the new tags count
-in the families.
+across parallel agents, one output file each, with tagging.md as the brief; then
+concatenate. Then `npm run tag-board -- cache/tag-board/rows.tsv` (it refuses any word not in
+the dictionary: fix and rerun). The proposed lines show on the card in the dashboard; the
+user keeps or edits them there.
 
-## 3. Write to Figma
-Apply `cache/outbox/batch-*.js` with `use_figma` (load the figma-use skill first): each
-file's content as `code`, unchanged, in order within a page. Different pages can run in
-parallel (one agent per page for many batches); one page's batches never in parallel.
-Report every `failed` entry; never work around one with your own script.
+Then parts, if the sync reports web pages and screens with no parts: `npm run tag-board --
+--parts --sheets`, look at `cache/tag-board/parts/sheets/`, write `id<TAB>parts` rows (the
+words in `PARTS`, `src/vocab.mjs`: what the picture shows, several if it shows several, or
+`none`), and `npm run tag-board -- --parts <rows>`. Without the originals in `cache/` (a fresh
+clone), run `npm run fetch` first.
 
-Then the pictures: `cache/outbox/manifest.json` → `uploads`. Call `upload_assets` with
-`nodeIds` (at most 60 per call, in the manifest's order), save each answer into
-`cache/upload-urls.json` (an array of the answers), and run `npm run upload`.
-
-## 4. Check
-`npm run sync` again. It must say `the board is up to date: nothing to write`. If not, apply
-the new outbox once more (step 3); if a second pass still leaves work, stop and report it.
+## 4. Rebuild the dashboard page (cloud), or the library file (hosted)
+For the hosted page: `npm run dashboard -- --file <path>` and tell the user to open it there.
+For the Claude page:
+`npm run dashboard -- --build cache/dashboard`, then publish what it prints with the Artifact
+tool: `file_path` its index.html, `files` the JSON files it lists, `capabilities`
+`{"db": {}, "downloads": true}`, to the same URL as before (`url`), so the link and its store
+stay. On a first publish, save the link in project memory.
 
 ## 5. Save
-Commit `library/` (and anything else the run changed in the repo) with a message saying what
-changed (added, moved, new families) and push to this repo's branch. Never anywhere else.
+`npm test`, then commit `library/` (and anything else the run changed) with a message saying
+what changed, and push to this repo's branch. Never anywhere else.
 
 ## 6. Report to the user
-In a few lines: what was added, changed, moved or removed; new families (they are named
-`F12 · unnamed` until the user renames the section); cards waiting in the Inbox (their
-family was not sure enough) with their proposed family; duplicates noticed while tagging;
-and, last, what you did not check.
+In a few lines: edits brought in, new cards waiting in New, websites added (and any that could
+not be captured), duplicates noticed while tagging, the dashboard link, and, last, what you
+did not check.
 
 ## Ask first (never on your own)
-- `npm run regroup -- --apply` (a full re-sort): run `npm run regroup`, show the families'
-  typical cards as contact sheets, and apply only on the user's yes.
-- `npm run migrate-tags -- --apply` (rewrites the user's tags lines): only when asked.
-- Deleting anything, or moving a card the user placed.
+- Removing anything: only the user drops or removes cards, in the dashboard.

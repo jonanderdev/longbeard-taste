@@ -1,27 +1,67 @@
 #!/usr/bin/env node
 // npm run tag-board: the lines your cards have (why, tags, categories), proposed by looking,
-// for cards that have none yet: new pins before they reach the board, or a card whose tags
-// line is empty. Words come from the board's own dictionary (README frame), so a proposed card
-// reads like one of yours. Looking is an agent's job (or yours):
+// for cards that have none yet: new pins, or a card whose tags are empty. Words come from Long
+// Beard's vocabulary (tagging.md), so a proposed card reads like one of yours. Looking is an agent's job (or yours):
 //   npm run tag-board -- --sheets          contact sheets of the untagged → cache/tag-board/
 //   npm run tag-board -- rows.tsv          check every word, then merge (all or nothing)
+//   npm run tag-board -- --parts --sheets  contact sheets of web pages and app screens with no parts
+//   npm run tag-board -- --parts rows.tsv  rows id<TAB>parts (space separated, or "none"), merged the same way
 // A row: id<TAB>why<TAB>tags, space separated<TAB>categories, separated by · or ,
-// The proposal fills the card's lines when the sync makes it; after that the lines are yours.
-// On a card already on the board, your tags line wins as soon as it has words.
+// The proposal shows on the card in the dashboard; keeping or editing the card makes it yours.
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { at, cacheAt, loadConfig, today, writeIfChanged } from "../src/util.mjs";
-import { loadLibrary, saveLibrary } from "../src/library.mjs";
+import { at, cacheAt, loadConfig, writeIfChanged } from "../src/util.mjs";
+import { loadLibrary } from "../src/library.mjs";
 import { locate } from "../src/longbeard.mjs";
 import { imageInfo } from "../src/images.mjs";
-import { CATEGORIES, FACETS } from "../src/vocab.mjs";
-import { readTags } from "../src/tagline.mjs";
+import { CATEGORIES, FACETS, PARTS } from "../src/vocab.mjs";
+import { needsParts } from "../src/cards.mjs";
+import { open } from "../src/api.mjs";
 import { spawnSync } from "node:child_process";
 
 const config = loadConfig();
 const lib = loadLibrary(at(config.library || "library"));
-const arg = process.argv[2];
+const argv = process.argv.slice(2);
+const partsMode = argv.includes("--parts");
+const arg = argv.filter((a) => a !== "--parts")[0];
 const untagged = [...lib.cards.values()].filter((c) => c.status !== "removed" && !c.mine?.tags?.length && !c.proposed?.board);
+
+// Parts: what a web page or an app screen shows (hero, nav, footer…), several per card.
+if (partsMode) {
+  const todo = [...lib.cards.values()].filter(needsParts);
+  if (arg === "--sheets") {
+    const lb = locate();
+    if (!lb.dir) {
+      console.error(lb.why);
+      process.exit(1);
+    }
+    const rows = todo.map((c) => [c.id, imageInfo(c).path]).filter(([, p]) => p);
+    const dir = cacheAt("tag-board", "parts");
+    writeIfChanged(join(dir, "todo.tsv"), rows.map(([id, p]) => `${id}\t${resolve(p)}`).join("\n") + "\n");
+    writeIfChanged(join(dir, "hints.tsv"), rows.map(([id]) => { const c = lib.cards.get(id); return [id, c.kind?.value || "", (c.about?.format || []).join(" "), (c.mine?.why || c.proposed?.board?.why || "").slice(0, 140)].join("\t"); }).join("\n") + "\n");
+    const sheet = join(lb.dir, "skills/design-moodboard/scripts/contact-sheet.mjs");
+    const r = spawnSync(process.execPath, [sheet, join(dir, "todo.tsv"), "--out", join(dir, "sheets"), "--per", "12", "--cols", "4", "--contain"], { encoding: "utf8" });
+    process.stdout.write(r.stdout + r.stderr);
+    console.log(`\n${rows.length} web pages and app screens with no parts (${todo.length - rows.length} without a picture: npm run fetch). One row each: id<TAB>parts, or id<TAB>none`);
+    for (const [p, what] of Object.entries(PARTS)) console.log(`${p}: ${what}`);
+    process.exit(r.status ?? 1);
+  }
+  if (!arg || !existsSync(arg)) {
+    console.error("usage: npm run tag-board -- --parts --sheets | npm run tag-board -- --parts rows.tsv");
+    process.exit(2);
+  }
+  const rows = readFileSync(arg, "utf8").split(/\r?\n/).filter((l) => l.trim() && !/^id\t/.test(l)).map((line) => {
+    const [id, parts = ""] = line.split("\t").map((x) => x.trim());
+    return { id, parts };
+  });
+  const r = open(lib.dir).propose({ what: "parts", rows });
+  if (r.problems.length) {
+    console.error(`nothing merged:\n${r.problems.join("\n")}`);
+    process.exit(1);
+  }
+  console.log(`proposed parts for ${r.merged} cards, ${r.left} still to look at.`);
+  process.exit(0);
+}
 
 if (arg === "--sheets") {
   const lb = locate();
@@ -47,37 +87,17 @@ if (arg === "--sheets") {
   process.exit(r.status ?? 1);
 }
 if (!arg || !existsSync(arg)) {
-  console.error("usage: npm run tag-board -- --sheets | npm run tag-board -- rows.tsv");
+  console.error("usage: npm run tag-board -- --sheets | rows.tsv | --parts --sheets | --parts rows.tsv");
   process.exit(2);
 }
-const known = new Set(Object.values(FACETS).flat());
-const problems = [];
-const rows = [];
-for (const [n, line] of readFileSync(arg, "utf8").split(/\r?\n/).entries()) {
-  if (!line.trim() || /^id\t/.test(line)) continue;
-  const [id, why = "", tagText = "", catText = ""] = line.split("\t").map((x) => x.trim());
-  const c = lib.cards.get(id);
-  if (!c) {
-    problems.push(`line ${n + 1}: no card ${id}`);
-    continue;
-  }
-  const tags = tagText.split(/\s+/).map((w) => w.toLowerCase()).filter(Boolean);
-  const categories = catText.split(/[·,]/).map((w) => w.trim().toUpperCase()).filter(Boolean);
-  // Words from either dictionary: the board's old one, or Long Beard's (read by its own parser).
-  const read = readTags(tags);
-  const bad = read ? [...read.unknown, ...read.ambiguous] : tags.filter((w) => !known.has(w));
-  const badCats = categories.filter((w) => !CATEGORIES.includes(w));
-  if (!why) problems.push(`line ${n + 1}: ${id} has no why`);
-  if (!(read ? read.about.format?.length : tags.some((w) => FACETS.FORMAT.includes(w)))) problems.push(`line ${n + 1}: ${id} has no FORMAT word`);
-  if (bad.length) problems.push(`line ${n + 1}: ${id} words not in the dictionary: ${bad.join(", ")}`);
-  if (!categories.length || badCats.length) problems.push(`line ${n + 1}: ${id} categories ${catText || "(none)"}: use ${CATEGORIES.join(" ")}`);
-  rows.push([c, { why, tags, categories, by: "eye", date: today() }]);
-}
-if (problems.length) {
-  console.error(`nothing merged:\n${problems.join("\n")}`);
+// The rows are checked and merged by the same code the agent interface uses (src/api.mjs).
+const rows = readFileSync(arg, "utf8").split(/\r?\n/).filter((l) => l.trim() && !/^id\t/.test(l)).map((line) => {
+  const [id, why = "", tags = "", categories = ""] = line.split("\t").map((x) => x.trim());
+  return { id, why, tags, categories };
+});
+const r = open(lib.dir).propose({ what: "tags", rows });
+if (r.problems.length) {
+  console.error(`nothing merged:\n${r.problems.join("\n")}`);
   process.exit(1);
 }
-for (const [c, board] of rows) c.proposed = { ...(c.proposed || {}), board };
-saveLibrary(lib);
-const left = [...lib.cards.values()].filter((c) => c.status !== "removed" && !c.mine?.tags?.length && !c.proposed?.board).length;
-console.log(`proposed lines for ${rows.length} cards, ${left} still untagged. They count from the next npm run sync.`);
+console.log(`proposed lines for ${r.merged} cards, ${r.left} still untagged. Keep or edit them in the dashboard.`);

@@ -1,0 +1,53 @@
+<title>Taste</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="app.css">
+
+<div class="note" id="note" hidden></div>
+<header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true">T</span><span>Taste</span></div>
+  <select class="lib" id="lib" aria-label="Library"></select>
+  <label class="filepick btn">Open a file<input type="file" id="openFile" accept=".json,application/json" aria-label="Open a library file"></label>
+  <div class="spacer"></div>
+  <input class="search" id="q" type="search" placeholder="Search why, tags, parts, id   ( / )" aria-label="Search" autocomplete="off">
+  <select id="sort" aria-label="Sort">
+    <option value="new">Newest</option>
+    <option value="old">Oldest</option>
+    <option value="kind">By type</option>
+  </select>
+  <button class="btn" id="quickBtn" aria-pressed="true" title="Show or hide quick finds">Quick finds</button>
+  <button class="btn" id="addBtn">Add websites</button>
+  <button class="btn" id="editsBtn" hidden>Export edits</button>
+  <button class="btn" id="exportBtn">Export</button>
+</header>
+
+<main>
+  <div class="split">
+    <details class="rail" id="filters" open aria-label="Filters"><summary class="btn">Filters</summary>
+      <div><h4>Show</h4><div class="facet" id="fStatus"></div></div>
+      <div><h4>Type</h4><div class="facet" id="fKind"></div></div>
+      <div><h4>Format</h4><div class="facet" id="fFormat"></div></div>
+      <div><h4>Parts</h4><div class="facet" id="fPart"></div></div>
+      <div><h4>Tags</h4><div class="chips" id="fTags"></div><button class="link" id="moreTags">More tags</button></div>
+    </details>
+    <section aria-label="References">
+      <nav class="quick" id="quick" aria-label="Quick finds"></nav>
+      <div class="resultbar"><span class="count" id="count"></span><span class="muted" id="active"></span><span class="spacer"></span><button class="btn" id="clearF" hidden>Clear filters</button></div>
+      <div class="grid" id="grid"></div>
+      <div id="sentinel" class="sentinel"></div>
+    </section>
+  </div>
+</main>
+
+<div class="drawer" id="drawer" hidden>
+  <div class="scrim" id="scrim"></div>
+  <aside id="card" aria-label="Reference"></aside>
+</div>
+<div class="savebar" id="savebar" hidden>
+  <span id="saveMsg"></span><span class="spacer"></span>
+  <button class="btn" id="discard">Discard</button>
+  <button class="btn primary" id="save">Save</button>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="app.js"></script>
