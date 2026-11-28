@@ -3,12 +3,10 @@
 // proposal. Never part of a normal sync. It writes library/proposals/regroup.json and prints
 // each proposed family; nothing else changes.
 // npm run regroup -- --apply: take the proposal. Families keep their ids (and your names)
-// where most of their members stay together. Every Library card gets its proposed family,
-// and the outbox gets a section per family and the moves into them, from wherever each card
-// is now: the one time the sync moves cards out of sections that are not family sections.
-// Apply the outbox on the test page first (CLAUDE.md).
+// where most of their members stay together, and every card gets its proposed family, except
+// cards you placed yourself (status placed: on the old board, or in the dashboard), which stay.
 import { existsSync } from "node:fs";
-import { at, loadEnv, readJson, today, writeJson, cacheAt, loadConfig } from "../src/util.mjs";
+import { at, loadEnv, readJson, today, writeJson, loadConfig } from "../src/util.mjs";
 import { loadLibrary, saveLibrary } from "../src/library.mjs";
 import { locate } from "../src/longbeard.mjs";
 import { regroup, refreshFamilies } from "../src/families.mjs";
@@ -18,7 +16,7 @@ const config = loadConfig();
 const apply = process.argv.includes("--apply");
 const lib = loadLibrary(at(config.library || "library"));
 const path = at(config.library || "library", "proposals", "regroup.json");
-const prefix = config.figma.family_prefix;
+const prefix = config.families.prefix || "F";
 
 if (!apply) {
   const lb = locate();
@@ -45,42 +43,24 @@ if (!existsSync(path)) {
   process.exit(1);
 }
 const p = readJson(path);
-const board = readJson(cacheAt("board.json"));
-const pages = readJson(cacheAt("pages.json"));
 const date = today();
+let moved = 0;
 for (const g of p.groups) {
   const f = (lib.families.families[g.id] ||= { name: "", description: "", created: date });
   Object.assign(f, { by: "regroup", typical: g.typical });
   delete f.proposed;
   for (const id of g.members) {
     const c = lib.cards.get(id);
-    if (c) c.family = { id: g.id, status: c.family?.id === g.id && c.family.status === "placed" ? "placed" : "proposed", by: "regroup", confidence: null, since: date };
+    if (!c || c.status === "removed" || c.family?.status === "placed") continue;
+    if (c.family?.id !== g.id) moved++;
+    c.family = { id: g.id, status: "proposed", by: "regroup", confidence: null, since: date };
   }
 }
 for (const id of p.strays) {
   const c = lib.cards.get(id);
   if (c && c.family?.status !== "placed") c.family = { id: null, status: "stray", by: "regroup", since: date };
 }
-for (const [id, f] of Object.entries(lib.families.families)) if (!p.groups.some((g) => g.id === id) && !board.sections.some((s) => s.name.startsWith(`${id} · `))) delete lib.families.families[id];
-refreshFamilies(lib.families, lib.cards, board, { prefix });
-
-// The moves are not written here: each card is given where it goes (move_to), and every npm run
-// sync asks for that move until the card is there. Archive cards come to the Library this way,
-// keeping was_archived in the JSON. Strays go to the Inbox, for you to place.
-let marked = 0;
-const send = (c, to) => {
-  if (!c || c.status === "removed" || c.duplicate_of) return;
-  if (c.status === "archived") c.was_archived = true;
-  if (!c.figma?.node_id) {
-    if (c.family?.id) c.family.approved = true;
-    marked++;
-    return;
-  }
-  const here = to.endsWith(" ·") ? String(c.figma.section || "").startsWith(`${to} `) : c.figma.section === to;
-  if (!here) (c.move_to = to), marked++;
-  if (c.family) delete c.family.migrate;
-};
-for (const g of p.groups) for (const id of g.members) send(lib.cards.get(id), `${g.id} ·`);
-for (const id of p.strays) send(lib.cards.get(id), config.figma.inbox);
+for (const id of Object.keys(lib.families.families)) if (!p.groups.some((g) => g.id === id) && !lib.families.families[id].name) delete lib.families.families[id];
+refreshFamilies(lib.families, lib.cards);
 saveLibrary(lib);
-console.log(`applied: ${p.groups.length} families; ${marked} cards to move or make in their family's section (strays to the Inbox). Next: npm run sync, then apply the outbox.`);
+console.log(`applied: ${p.groups.length} families; ${moved} cards changed family, ${p.strays.length} with none. Cards you placed yourself were left where they are.`);

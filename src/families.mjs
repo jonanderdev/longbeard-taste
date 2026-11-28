@@ -4,11 +4,9 @@
 // in npm run regroup, as a proposal you approve with --apply.
 //
 // library/families.json: { spread, families: { F01: { name, description, members, typical,
-//   proposed, section_id, created, by } } }. The name and description are yours: once a
-// family has a section on the board, they are read from it (the section's name after
-// "F01 · ", and its subtitle), and before that you may type them here.
+//   proposed, created, by } } }. The name and description are yours: edit them in the dashboard.
 import { join } from "node:path";
-import { at, json, readJson, today, writeIfChanged, cacheAt } from "./util.mjs";
+import { at, equal, json, readJson, today, writeIfChanged, cacheAt } from "./util.mjs";
 import { run } from "./longbeard.mjs";
 
 const IN_FAMILIES = new Set(["active", "inbox"]);
@@ -40,7 +38,7 @@ export function membersOf(cards) {
 const settle = (c, next) => {
   const { since: _a, ...a } = c.family || {};
   const { since: _b, ...b } = next;
-  c.family = JSON.stringify(a) === JSON.stringify(b) ? c.family : next;
+  c.family = equal(a, b) ? c.family : next;
 };
 
 export function assignNew(cards, families, lb, { spread, min, prefix = "F", date }) {
@@ -84,26 +82,17 @@ export function assignNew(cards, families, lb, { spread, min, prefix = "F", date
   return out;
 }
 
-// families.json follows the cards: members, sizes, names and descriptions from the board's sections.
-export function refreshFamilies(families, cards, board, { prefix = "F" } = {}) {
+// families.json follows the cards: members, size and six typical cards. Names and descriptions
+// are yours (edited in the dashboard, or proposed by npm run name-families). A family left with
+// no member and no name is gone (a re-sort dropped it).
+export function refreshFamilies(families, cards) {
   const members = membersOf([...cards.values()]);
-  for (const s of board.sections) {
-    const m = s.name.match(new RegExp(`^(${prefix}\\d{2,3})\\s*·\\s*(.*)$`));
-    if (!m) continue;
-    const f = (families.families[m[1]] ||= { name: "", description: "", created: today(), by: "section", typical: [] });
-    f.name = m[2].trim() === "unnamed" ? "" : m[2].trim();
-    if (s.subtitle !== undefined && !/^Describe this family/.test(s.subtitle)) f.description = s.subtitle;
-    // Your name on the board is the name; the proposal is done with once it is there.
-    if (f.name && f.proposed_name && f.name === f.proposed_name) delete f.proposed_name, delete f.proposed_description;
-    f.section_id = s.id;
-    delete f.proposed;
-  }
-  // A family left with no member and no section on the board is gone (a re-sort dropped it).
-  for (const id of Object.keys(families.families)) if (!members[id]?.length && !board.sections.some((s) => s.name.startsWith(`${id} · `))) delete families.families[id];
+  for (const id of Object.keys(families.families)) if (!members[id]?.length && !families.families[id].name) delete families.families[id];
   for (const [id, f] of Object.entries(families.families)) {
     f.members = (members[id] || []).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     f.size = f.members.length;
     f.typical = (f.typical || []).filter((x) => f.members.includes(x)).concat(f.members.filter((x) => !(f.typical || []).includes(x))).slice(0, 6);
+    delete f.section_id;
   }
   return families;
 }

@@ -1,7 +1,6 @@
-// The Pinterest export: what is on the board, with the original image of each pin.
-// A pin and a Figma card are the same reference when they show the same image:
-// the board names each card "ref-NNNN · <key>", and <key> is the first 12 characters
-// of the pin image's file name on i.pinimg.com.
+// The Pinterest export: the pins, with the original image of each. A pin and a card are the
+// same reference when they show the same image: <key> is the first 12 characters of the pin
+// image's file name on i.pinimg.com, kept on the card as its key.
 import { readJson } from "./util.mjs";
 
 export const keyOf = (imageUrl) => {

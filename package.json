@@ -2,7 +2,7 @@
   "name": "longbeard-taste",
   "private": true,
   "version": "0.1.0",
-  "description": "Private: keeps the Figma inspiration board and a JSON library of it in sync.",
+  "description": "Private: your reference library as JSON, with a dashboard to browse, tag and pick from it.",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -12,15 +12,12 @@
     "fetch": "node bin/fetch.mjs",
     "regroup": "node bin/regroup.mjs",
     "tag": "node bin/tag.mjs",
-    "snapshot": "node bin/snapshot.mjs",
-    "upload": "node bin/upload.mjs",
-    "verify": "node bin/verify.mjs",
     "test": "node --test test/*.test.mjs",
     "prepare": "git config core.hooksPath .githooks || true",
     "tag-board": "node bin/tag-board.mjs",
     "export": "node bin/export.mjs",
-    "migrate-tags": "node bin/migrate-tags.mjs",
-    "name-families": "node bin/name-families.mjs"
+    "name-families": "node bin/name-families.mjs",
+    "dashboard": "node bin/dashboard.mjs"
   },
   "dependencies": {
     "@jonandev/longbeard": "github:jonanderdev/longbeard#main"

@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 // npm run name-families -- names.tsv: proposed names for families (id<TAB>name per line), with a
-// one-line description written from each family's most common tags. They are proposals: the next
-// sync writes them into the board only where a family's section still reads "F07 · unnamed" (and its
-// subtitle is still the placeholder). Once you rename a section, your name is the name.
+// one-line description written from each family's most common tags. A family you already named
+// keeps your name: the proposal is kept beside it. Rename any family in the dashboard.
 import { readFileSync } from "node:fs";
 import { at, loadConfig } from "../src/util.mjs";
 import { loadLibrary, saveLibrary } from "../src/library.mjs";
@@ -32,9 +31,10 @@ for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
   const words = f.members.map((m) => lib.cards.get(m)).filter(Boolean).flatMap((c) => (c.mine?.tags?.length ? c.mine.tags : c.proposed?.board?.tags || []));
   const pick = (facet, k) => top(words.filter((w) => FACETS[facet].includes(w)), k);
   const desc = `${pick("FORMAT", 2).join(" and ")}: ${[...pick("LAYOUT", 1), ...pick("TYPE", 1), ...pick("COLOR", 1)].join(", ")}; ${pick("MOOD", 2).join(", ")}.  ·  ${f.members.length} references`;
-  f.proposed_name = name;
-  f.proposed_description = desc.charAt(0).toUpperCase() + desc.slice(1);
+  const description = desc.charAt(0).toUpperCase() + desc.slice(1);
+  if (!f.name) Object.assign(f, { name, description });
+  else Object.assign(f, { proposed_name: name, proposed_description: description });
   n++;
 }
 saveLibrary(lib);
-console.log(`${n} family names proposed. npm run sync writes them into sections still named "unnamed".`);
+console.log(`${n} family names proposed: given to unnamed families, kept beside your own names otherwise.`);

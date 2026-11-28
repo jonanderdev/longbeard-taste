@@ -1,55 +1,45 @@
 # longbeard-taste: notes for agents
 
 Private repo. Never push anywhere but `jonanderdev/longbeard-taste` (a pre-push hook
-enforces it). Never print or commit `FIGMA_TOKEN`. Board: file `FIGMA_FILE_KEY`.
+enforces it).
+
+The library JSON in `library/` is the only place the references live. The user edits it in
+the dashboard (`app/`, served by `npm run dashboard`). The old Figma board
+(`FIGMA_FILE_KEY`) is retired as of 2026-11-28: nothing reads or writes it; it stays
+in Figma as an archive. Never write to it.
+
+Keep the app's code (`app/`, `bin/`, `src/`) free of the user's data: no reference, author,
+source or link named in code, so the app can go public one day without the library.
 
 ## In a cloud session
 
-Node's fetch ignores the proxy there: run REST commands with `NODE_USE_ENV_PROXY=1` and
-`FIGMA_TOKEN=proxy-injected` (the proxy injects the real token for api.figma.com). Chrome runs
-as root, so point `CHROME_PATH` at a wrapper that adds `--no-sandbox`.
+Chrome runs as root, so point `CHROME_PATH` at a wrapper that adds `--no-sandbox` (for
+measuring). Pinterest's CDN (i.pinimg.com) needs the project's "Default" environment (open
+network).
 
 ## A sync, end to end
 
-1. `npm run sync` (add `--place` only when the user asked for it, after showing the dry run).
-   Without a working token: read with the MCP (below), then `npm run sync -- --snapshot`.
-2. Apply `cache/outbox/batch-*.js` in order with `use_figma` (load the figma-use skill
-   first). Pass each file's content as `code`, unchanged. Each returns
-   `{ done, same, made, moved, failed }`; any `failed` entry is reported to the user, never
-   worked around.
-3. Pictures for new cards: `cache/outbox/manifest.json` lists `uploads` (image node id →
-   file). Call `upload_assets` with `nodeIds` in that order, save its answer as
-   `cache/upload-urls.json`, then `npm run upload`.
-4. `npm run sync` again (or `npm run verify` and run the printed script): it should
-   report nothing still needed. That is the check that the batches landed.
+Follow `.claude/skills/taste-sync/SKILL.md`: bring in edits saved in the published dashboard
+(`npm run dashboard -- --apply`), `npm run sync` for new pins, tag the untagged by eye
+(`npm run tag-board`), rebuild and republish the dashboard (`npm run dashboard -- --build`),
+`npm test`, commit `library/`.
 
-## Rules the batches already follow (do not write other ops by hand)
+## Rules
 
-- Only the text node named `taste` and the shared plugin data `taste/record` are written
-  on existing cards. Never the `why`, `tags`, `cats`, `meta` or `gif-link` lines. (The one
-  exception was the owner-approved, one-off `npm run migrate-tags` of 2026-11-21: every tags
-  line is now in Long Beard's vocabulary, read with its parseTagLine.)
-- Nothing is deleted. Cards move only out of the Inbox or a family section, except moves
-  marked by an approved `npm run regroup -- --apply`.
-- New sections copy the board's own layout (content > header + masonry > 6 columns).
+- Only the user changes their why, tags, categories, star and family, in the dashboard. Scripts
+  propose (`proposed.*`, a proposed family) and measure (`profile`), never overwrite `mine`.
+- Nothing is deleted: a dropped or removed card stays, `status: "removed"`, and its pin is not
+  added again.
+- A full re-sort (`npm run regroup -- --apply`) only on the user's yes; cards they placed stay.
 
 ## Tagging new pins
 
 New pins arrive with no tags. `npm run tag-board -- --sheets` makes contact sheets of them;
 look at each picture and write `id<TAB>why<TAB>tags<TAB>categories` rows, the tags in Long
-Beard's two-layer vocabulary (`.claude/skills/taste-sync/tagging.md`, and the README frame on the
-board), matching the owner's style in existing cards, then
-`npm run tag-board -- rows.tsv`. Do this before `npm run regroup`.
+Beard's two-layer vocabulary (`.claude/skills/taste-sync/tagging.md`), matching the owner's
+style in existing cards, then `npm run tag-board -- rows.tsv`. Do this before `npm run regroup`.
 
-## Reading through the MCP (no token)
+## Trying a change safely
 
-`node bin/snapshot.mjs --page Library --offset 0 --limit 50` prints a read-only script.
-Run it with `use_figma`, save the returned JSON as `cache/snapshot/Library-000.json`,
-and repeat with the next offset while `more` is true.
-The sync refuses an incomplete snapshot, because missing cards would read as deleted.
-
-## First time on the real board
-
-Test first: `TASTE_CONFIG=taste.test.config.json` points everything at the
-`Taste test` page, `cache/test/library` and `cache/test/`. Then the real run: `npm run sync`,
-apply, `npm run regroup`, show the user the proposal, `npm run regroup -- --apply` only on their yes.
+`TASTE_CONFIG=taste.test.config.json` points everything at `cache/test/library` and
+`cache/test/`. Or `npm run dashboard -- --library <a copy of library/>`.

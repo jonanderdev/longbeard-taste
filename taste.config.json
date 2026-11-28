@@ -1,38 +1,13 @@
 {
-  "figma": {
-    "file_key": "FIGMA_FILE_KEY",
-    "pages": {
-      "Library": "active",
-      "Archive": "archived"
-    },
-    "inbox": "00 · INBOX",
-    "family_prefix": "F",
-    "test_page": "Taste test",
-    "clean": true,
-    "keep_pages": [
-      "Library",
-      "Experiments"
-    ],
-    "layout": {
-      "wrap": false,
-      "gap": 400,
-      "x": 0,
-      "y": 0,
-      "max_cols": 10,
-      "per_col": 10,
-      "col_gap": 48,
-      "card_gap": 56,
-      "pad": 120
-    }
-  },
   "pinterest": "sources/pinterest.json",
+  "library": "library",
   "families": {
+    "prefix": "F",
     "spread": 0.52,
-    "min": 3,
-    "auto_place": 0.5
+    "min": 3
   },
-  "rest": {
-    "tier1_per_minute": 12,
-    "tier2_per_minute": 40
+  "dashboard": {
+    "port": 4321,
+    "libraries": {}
   }
 }

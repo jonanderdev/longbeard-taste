@@ -46,9 +46,9 @@ export const writeJson = (path, value) => writeIfChanged(path, json(value));
 export const today = (now = new Date()) => now.toISOString().slice(0, 10);
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const equal = (a, b) => JSON.stringify(stable(a)) === JSON.stringify(stable(b));
-// cache/ (gitignored): pictures, board reads, the outbox. TASTE_CACHE moves it (the tests use a temp one).
+// cache/ (gitignored): pictures, thumbnails, work files. TASTE_CACHE moves it (the tests use a temp one).
 export const cacheAt = (...p) => join(process.env.TASTE_CACHE || at("cache"), ...p);
-// taste.config.json, or TASTE_CONFIG (a test page run uses its own config, library and cache).
+// taste.config.json, or TASTE_CONFIG (a test run uses its own config, library and cache).
 export function loadConfig() {
   const config = readJson(at(process.env.TASTE_CONFIG || "taste.config.json"));
   if (config.cache && !process.env.TASTE_CACHE) process.env.TASTE_CACHE = at(config.cache);

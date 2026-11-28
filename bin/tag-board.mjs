@@ -1,13 +1,11 @@
 #!/usr/bin/env node
 // npm run tag-board: the lines your cards have (why, tags, categories), proposed by looking,
-// for cards that have none yet: new pins before they reach the board, or a card whose tags
-// line is empty. Words come from the board's own dictionary (README frame), so a proposed card
-// reads like one of yours. Looking is an agent's job (or yours):
+// for cards that have none yet: new pins, or a card whose tags are empty. Words come from Long
+// Beard's vocabulary (tagging.md), so a proposed card reads like one of yours. Looking is an agent's job (or yours):
 //   npm run tag-board -- --sheets          contact sheets of the untagged → cache/tag-board/
 //   npm run tag-board -- rows.tsv          check every word, then merge (all or nothing)
 // A row: id<TAB>why<TAB>tags, space separated<TAB>categories, separated by · or ,
-// The proposal fills the card's lines when the sync makes it; after that the lines are yours.
-// On a card already on the board, your tags line wins as soon as it has words.
+// The proposal shows on the card in the dashboard; keeping or editing the card makes it yours.
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { at, cacheAt, loadConfig, today, writeIfChanged } from "../src/util.mjs";
