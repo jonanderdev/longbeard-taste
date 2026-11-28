@@ -1,6 +1,7 @@
 // What the dashboard reads: one light row per card, the vocabulary and the parts. The same
 // shape is served by the local server and written into a published bundle.
 import { partsOf, tagsOf } from "./cards.mjs";
+import { looksFor, SWATCH } from "./looks.mjs";
 import { vocabulary } from "./tagline.mjs";
 import { CATEGORIES, PARTS } from "./vocab.mjs";
 
@@ -13,6 +14,8 @@ export const thumbOf = (url, size = "236x") => {
 export function rowOf(c) {
   const pin = c.source?.pins?.find((p) => p.image_url) || null;
   const yours = !!c.mine?.tags?.length;
+  // A candidate not brought in yet shows the thumbnail it was found with.
+  const cand = c.source?.candidate && !c.source.candidate.in ? c.source.candidate : null;
   return {
     id: c.id,
     status: c.status,
@@ -28,12 +31,15 @@ export function rowOf(c) {
     added: c.dates?.added || null,
     edited: c.dates?.edited || null,
     motion: !!c.motion,
-    thumb: thumbOf(pin?.image_url),
-    big: thumbOf(pin?.image_url, "736x"),
+    thumb: thumbOf(pin?.image_url) || cand?.thumb || cand?.image || null,
+    big: thumbOf(pin?.image_url, "736x") || cand?.image || cand?.thumb || null,
     // A GIF plays in the card's detail: its original (the sized copies are stills).
     anim: [c.mine?.gif_url, pin?.image_url].find((u) => /\.gif($|\?)/i.test(u || "")) || null,
-    link: pin?.url || c.source?.link || null,
-    site: c.source?.site || null,
+    link: pin?.url || c.source?.link || cand?.link || null,
+    site: c.source?.site || cand?.site || null,
+    projects: c.mine?.projects || [],
+    looks: looksFor(c),
+    ...(cand ? { found: { title: cand.title || null, from: cand.from || null, project: cand.project || null, why: cand.why || null } } : {}),
     w: pin?.width || null,
     h: pin?.height || null,
   };
@@ -41,5 +47,5 @@ export function rowOf(c) {
 
 export function viewOf(library, { name = "library" } = {}) {
   const cards = [...library.cards.values()].filter((c) => c.status !== "removed" && !c.duplicate_of).sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric: true })).map(rowOf);
-  return { format: "taste-library", version: 1, name, made: new Date().toISOString(), cards, vocabulary: vocabulary(), parts: PARTS, categories: CATEGORIES };
+  return { format: "taste-library", version: 1, name, made: new Date().toISOString(), cards, vocabulary: vocabulary(), parts: PARTS, categories: CATEGORIES, swatches: SWATCH };
 }

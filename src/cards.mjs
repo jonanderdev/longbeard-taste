@@ -50,6 +50,9 @@ export function addPins({ library, pins, now = new Date() }) {
   return { cards, changes, state };
 }
 
+// In your library: not removed, not a duplicate, and not a candidate still waiting in To review.
+export const inLibrary = (c) => c.status !== "removed" && c.status !== "review" && !c.duplicate_of;
+
 // The tags a card is read by: yours when it has any, else the ones proposed by looking.
 export const tagsOf = (c) => (c.mine?.tags?.length ? c.mine.tags : c.proposed?.board?.tags || []);
 // The parts it shows: yours once you set them, else the ones proposed by looking.
@@ -70,6 +73,7 @@ export function derive(c) {
   c.kind = { value: k.kind, by: k.by === "tags" && !yours ? "proposed" : k.by };
   // A live website is a site, whatever its words say, unless your format words say otherwise.
   if (c.source?.site && k.by !== "tags") c.kind = { value: "site", by: "site" };
+  else if (c.source?.candidate?.kind && k.by !== "tags") c.kind = { value: c.source.candidate.kind, by: "inbox" };
   const mapped = read ? Object.fromEntries(Object.entries(read.tags).filter(([, ws]) => ws.length)) : words.length ? lbTags(words) : null;
   c.proposed = { ...(c.proposed || {}) };
   // A web hero shows a hero: the one part its format word already says.
@@ -82,6 +86,6 @@ export function derive(c) {
 }
 
 // Cards whose parts are worth tagging: web pages and app screens (a poster has no footer).
-export const needsParts = (c) => c.status !== "removed" && !c.duplicate_of && !partsOf(c).length && !c.mine?.parts && !c.proposed?.parts_by && c.kind?.value && ["site", "app"].includes(c.kind.value);
+export const needsParts = (c) => inLibrary(c) && !partsOf(c).length && !c.mine?.parts && !c.proposed?.parts_by && c.kind?.value && ["site", "app"].includes(c.kind.value);
 
 export const isMotion = (c) => !!(c.mine?.gif !== undefined || /\.gif($|\?)/i.test(c.source?.pins?.[0]?.image_url || "") || tagsOf(c).some((t) => ["kinetic", "ui-motion"].includes(t)));

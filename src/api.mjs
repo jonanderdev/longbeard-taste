@@ -20,11 +20,13 @@ import { spawnSync } from "node:child_process";
 import { extname, isAbsolute, join } from "node:path";
 import { at, cacheAt, loadConfig, today } from "./util.mjs";
 import { loadLibrary, saveLibrary } from "./library.mjs";
-import { derive, needsParts, partsOf, tagsOf } from "./cards.mjs";
+import { derive, inLibrary, needsParts, partsOf, tagsOf } from "./cards.mjs";
 import { applyEdits } from "./edits.mjs";
-import { addSites } from "./sites.mjs";
+import { addSites, captureWithLongBeard } from "./sites.mjs";
+import { addCandidates, bringIn } from "./inbox.mjs";
 import { exportSlice, matches } from "./export.mjs";
-import { imageInfo } from "./images.mjs";
+import { LOOKS, COLOURS, looksFor } from "./looks.mjs";
+import { imageInfo, typeOf } from "./images.mjs";
 import { locate } from "./longbeard.mjs";
 import { measureCards } from "./measure.mjs";
 import { readTags, vocabulary as tagWords } from "./tagline.mjs";
@@ -57,6 +59,8 @@ export function refOf(c) {
     ...(pin?.url ? { pin: pin.url } : {}),
     picture: thumbOf(pin?.image_url, "736x") || (c.source?.site ? `library:pictures/${c.id}` : null),
     added: c.dates?.added || null,
+    ...(looksFor(c) ? { looks: looksFor(c) } : {}),
+    ...(c.mine?.projects?.length ? { projects: c.mine.projects } : {}),
   };
 }
 
@@ -96,6 +100,8 @@ export function open(dir) {
         dir: lib.dir,
         references: live.length,
         new: live.filter((c) => c.status === "inbox").length,
+        to_review: all().filter((c) => c.status === "review").length,
+        projects: count((c) => c.mine?.projects || []),
         starred: live.filter((c) => c.mine?.star).length,
         live_sites: live.filter((c) => c.source?.site).length,
         kinds: count((c) => c.kind?.value || "none"),
@@ -107,7 +113,7 @@ export function open(dir) {
 
     // The words a filter, a tag or a part can use, each with what it means.
     vocabulary() {
-      return { kinds: KINDS, formats: FACETS.FORMAT, parts: PARTS, categories: CATEGORIES, tags: tagWords() };
+      return { kinds: KINDS, formats: FACETS.FORMAT, parts: PARTS, categories: CATEGORIES, looks: { ...LOOKS, colours: COLOURS }, tags: tagWords() };
     },
 
     // Search: filters (kind, format, part, tag: a list or "a,b" is OR; filters together are AND;
@@ -133,12 +139,15 @@ export function open(dir) {
     async picture(id, { fetchImpl = fetch } = {}) {
       const c = card(id);
       const pin = c.source?.pins?.find((p) => p.image_url);
-      const url = thumbOf(pin?.image_url, "736x");
+      // A candidate not brought in yet: the picture it was found with.
+      const cand = c.source?.candidate && !c.source.candidate.in ? c.source.candidate : null;
+      const url = thumbOf(pin?.image_url, "736x") || cand?.image || cand?.thumb;
       if (url) {
         try {
           const res = await fetchImpl(url);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return { mime: "image/jpeg", data: Buffer.from(await res.arrayBuffer()).toString("base64"), from: url };
+          const buf = Buffer.from(await res.arrayBuffer());
+          return { mime: typeOf(buf)?.[1] || "image/jpeg", data: buf.toString("base64"), from: url };
         } catch (e) {
           const info = imageInfo(c, { pictures });
           if (!info.path) return { error: `could not fetch ${url}: ${e.message}` };
@@ -157,7 +166,7 @@ export function open(dir) {
 
     // Cards waiting to be looked at: what: "tags" (no tags at all) or "parts" (pages and screens).
     toTag({ what = "tags", limit = 12 } = {}) {
-      const todo = all().filter((c) => (what === "parts" ? needsParts(c) : c.status !== "removed" && !c.duplicate_of && !c.mine?.tags?.length && !c.proposed?.board));
+      const todo = all().filter((c) => (what === "parts" ? needsParts(c) : inLibrary(c) && !c.mine?.tags?.length && !c.proposed?.board));
       const hint = (c) => { const p = c.source?.pins?.[0] || {}; return [p.title, p.description, p.alt_text, p.section].filter(Boolean).join(" · ").slice(0, 200); };
       return { total: todo.length, cards: todo.slice(0, limit).map((c) => ({ ...refOf(c), hint: hint(c) })) };
     },
@@ -211,12 +220,26 @@ export function open(dir) {
       return { ...r, cards: r.added.map((id) => refOf(lib.cards.get(id))) };
     },
 
-    // Edits as the dashboard makes them (why, tags, parts, categories, star, status, { add }).
+    // Edits as the dashboard makes them (why, tags, parts, categories, star, status, projects, { add }).
+    // A candidate you liked is brought in: its site captured, or its picture downloaded, then measured.
     async edit(edits, opts = {}) {
       const r = applyEdits(lib, edits);
       const added = r.adds.length ? await this.add(r.adds, opts) : null;
+      const brought = await bringIn(lib, r.cards, { capture: opts.capture || captureWithLongBeard(), fetchImpl: opts.fetchImpl, log: opts.log });
+      const lb = brought.brought.length && !opts.capture ? locate() : null;
+      if (lb?.dir) measureCards(brought.brought.map((id) => lib.cards.get(id)), lb, { log: opts.log });
       saveLibrary(lib);
-      return { edited: r.cards, skipped: r.skipped, warnings: r.warnings, ...(added ? { added: added.added, failed: added.failed } : {}) };
+      return { edited: r.cards, skipped: r.skipped, warnings: r.warnings, ...(added ? { added: added.added, failed: added.failed } : {}), ...(brought.brought.length || brought.failed.length ? { brought_in: brought.brought, not_brought_in: brought.failed } : {}) };
+    },
+
+    // Candidates found elsewhere, for the owner to like or no in the dashboard's To review:
+    // [{ link, thumb, image?, title?, from?, site?, kind?, part?, why? }]. A link the library
+    // already has, or one they said no to, is skipped.
+    inbox(rows, { project = null } = {}) {
+      const r = addCandidates(lib, rows, { project });
+      saveLibrary(lib);
+      const waiting = all().filter((c) => c.status === "review").length;
+      return { ...r, waiting };
     },
 
     // A slice for Long Beard: { refs, board }. With dir, pictures that have no address are copied

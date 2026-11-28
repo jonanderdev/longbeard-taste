@@ -124,6 +124,55 @@
     "string",
     "null"
    ]
+  },
+  "looks": {
+   "type": "object",
+   "description": "Measured from the picture (src/looks.mjs)",
+   "properties": {
+    "tone": {
+     "enum": [
+      "light",
+      "dark"
+     ]
+    },
+    "ground": {
+     "type": "string"
+    },
+    "accents": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "shape": {
+     "enum": [
+      "portrait",
+      "landscape",
+      "square",
+      "long"
+     ]
+    },
+    "density": {
+     "enum": [
+      "airy",
+      "balanced",
+      "dense"
+     ]
+    },
+    "lead": {
+     "enum": [
+      "pictures",
+      "type",
+      "mixed"
+     ]
+    }
+   }
+  },
+  "projects": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
   }
  }
 }

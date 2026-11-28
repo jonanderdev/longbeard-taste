@@ -11,7 +11,7 @@
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const KIND_NAMES = { site: "Website", app: "App", poster: "Poster", print: "Print", packaging: "Packaging", object: "Object", type: "Type", illustration: "Illustration", brand: "Brand" };
-  const STATUS = [["all", "Everything"], ["new", "New"], ["star", "Starred"], ["edited", "Changed, not saved"], ["untagged", "No tags yet"]];
+  const STATUS = [["all", "Everything"], ["review", "To review"], ["new", "New"], ["star", "Starred"], ["edited", "Changed, not saved"], ["untagged", "No tags yet"]];
   const PAGE = 90;
   // Quick finds: the searches a project starts from, one tap each. They combine with the filters.
   // Parts (hero, nav, footer…) are what a page or a screen shows, tagged by looking; the words of
@@ -51,7 +51,10 @@
   let thumbs = {};           // cloud: id → data URI
   let opened = [];           // libraries opened from files: { name, view }
   let libraries = [];        // local: other libraries the server knows
-  let F = { status: "all", quick: null, kind: null, format: null, part: null, tags: new Set(), q: "" };
+  const LOOK_NAMES = { light: "Light", dark: "Dark", portrait: "Portrait", landscape: "Landscape", square: "Square", long: "Full page", airy: "Airy", balanced: "Balanced", dense: "Dense", pictures: "Pictures", type: "Type", mixed: "Both" };
+  const LOOK_KEYS = ["tone", "shape", "density", "lead"];
+  const blank = () => ({ status: "all", quick: null, kind: null, format: null, part: null, colour: null, tone: null, shape: null, density: null, lead: null, project: null, tags: new Set(), q: "" });
+  let F = blank();
   let sort = "new";
   let list = [], shown = 0, cols = [], heights = [];
   let db = null, downloads = null;
@@ -88,6 +91,7 @@
     if (typeof e.star === "boolean") out.star = e.star;
     if (e.parts) { out.parts = e.parts.slice(); out.parts_yours = true; }
     if (e.status) out.status = e.status;
+    if (e.projects) out.projects = e.projects.slice();
     if (e.tags || e.status === "active") out.yours = true;
     return out;
   }
@@ -220,6 +224,8 @@
   // ------------------------------------------------------------------ filtering
   function match(r, skip) {
     if (skip !== "quick" && F.quick && !QUICK.find(([k]) => k === F.quick)[2](r)) return false;
+    // Candidates live only in To review, never mixed into the library.
+    if ((F.status === "review") !== (r.status === "review") && skip !== "status") return false;
     if (skip !== "status") {
       if (F.status === "new" && r.status !== "inbox") return false;
       if (F.status === "star" && !r.star) return false;
@@ -230,6 +236,9 @@
     if (skip !== "format" && F.format && !r.format.includes(F.format) && !r.tags.includes(F.format)) return false;
     if (skip !== "part" && F.part && !(F.part === "none" ? !r.parts.length : r.parts.includes(F.part))) return false;
     if (skip !== "tags") for (const t of F.tags) if (!r.tags.includes(t)) return false;
+    if (skip !== "colour" && F.colour && !(r.looks && (r.looks.ground === F.colour || (r.looks.accents || []).includes(F.colour)))) return false;
+    for (const k of LOOK_KEYS) if (skip !== k && F[k] && r.looks?.[k] !== F[k]) return false;
+    if (skip !== "project" && F.project && !(r.projects || []).includes(F.project)) return false;
     if (F.q) {
       const hay = `${r.id} ${r.why} ${r.tags.join(" ")} ${r.cats.join(" ")} ${r.parts.join(" ")} ${r.site || ""} ${KIND_NAMES[r.kind] || ""}`.toLowerCase();
       if (!F.q.toLowerCase().split(/\s+/).every((w) => hay.includes(w))) return false;
@@ -255,12 +264,14 @@
   }
   function renderRail() {
     const all = [...rows.values()];
+    const lib_ = all.filter((r) => r.status !== "review");
     const st = {
-      all: all.filter((r) => match(r, "status")).length,
-      new: all.filter((r) => r.status === "inbox" && match(r, "status")).length,
-      star: all.filter((r) => r.star && match(r, "status")).length,
+      all: lib_.filter((r) => match(r, "status")).length,
+      review: all.filter((r) => r.status === "review" && match(r, "status")).length,
+      new: lib_.filter((r) => r.status === "inbox" && match(r, "status")).length,
+      star: lib_.filter((r) => r.star && match(r, "status")).length,
       edited: all.filter((r) => pending.has(r.id) && match(r, "status")).length,
-      untagged: all.filter((r) => !r.tags.length && match(r, "status")).length,
+      untagged: lib_.filter((r) => !r.tags.length && match(r, "status")).length,
     };
     facet($("#fStatus"), STATUS.filter(([k]) => k === "all" || st[k] || F.status === k).map(([k, l]) => [k, l, st[k]]), F.status, (k) => { F.status = k || "all"; renderAll(true); });
     const kinds = counts("kind", (r) => r.kind || "none");
@@ -273,6 +284,20 @@
     const partItems = [...parts].sort((a, b) => (a[0] === "none") - (b[0] === "none") || b[1] - a[1] || order.indexOf(a[0]) - order.indexOf(b[0])).map(([k, n]) => [k, partName(k), n]);
     facet($("#fPart"), partItems, F.part, (k) => { F.part = k; renderAll(true); });
     $("#fPart").querySelectorAll("button").forEach((b) => (b.title = lib.parts?.[b.dataset.k] || ""));
+    // Looks, measured from each picture: colour (its ground or an accent), tone, shape, density, what leads.
+    const cols = counts("colour", (r) => (r.looks ? [...new Set([r.looks.ground, ...(r.looks.accents || [])].filter(Boolean))] : []));
+    const sw = lib.swatches || {};
+    $("#fColour").innerHTML = Object.keys(sw).filter((k) => cols.get(k) || F.colour === k).map((k) => `<button class="sw" aria-pressed="${F.colour === k}" data-k="${k}" title="${k} (${cols.get(k) || 0})" style="--c:${sw[k]}"><span class="vh">${k}</span></button>`).join("");
+    $("#fColour").querySelectorAll("button").forEach((b) => (b.onclick = () => { F.colour = F.colour === b.dataset.k ? null : b.dataset.k; renderAll(true); }));
+    for (const k of LOOK_KEYS) {
+      const m = counts(k, (r) => (r.looks?.[k] ? [r.looks[k]] : []));
+      const el = $(`#f${k[0].toUpperCase()}${k.slice(1)}`);
+      facet(el, [...m].map(([w, n]) => [w, LOOK_NAMES[w] || w, n]), F[k], (w) => { F[k] = w; renderAll(true); });
+      el.parentElement.hidden = !m.size && !F[k];
+    }
+    const projects = counts("project", (r) => r.projects || []);
+    $("#projectsBox").hidden = !projects.size && !F.project;
+    facet($("#fProject"), [...projects].sort((a, b) => b[1] - a[1]).map(([p, n]) => [p, p, n]), F.project, (p) => { F.project = p; renderAll(true); });
     const tags = counts("tags", (r) => r.tags);
     const top = [...tags].sort((a, b) => b[1] - a[1]);
     const showTags = [...new Set([...F.tags, ...top.slice(0, allTags ? 400 : 24).map(([t]) => t)])];
@@ -282,8 +307,9 @@
   }
   function renderGrid(reset) {
     list = sorted([...rows.values()].filter((r) => match(r)));
-    const active = [F.quick && QUICK.find(([k]) => k === F.quick)[1], F.status !== "all" && STATUS.find(([k]) => k === F.status)[1], F.kind && (KIND_NAMES[F.kind] || F.kind), F.format, F.part && partName(F.part), ...F.tags, F.q && `"${F.q}"`].filter(Boolean);
-    $("#count").textContent = `${list.length.toLocaleString()} of ${rows.size.toLocaleString()}`;
+    const active = [F.quick && QUICK.find(([k]) => k === F.quick)[1], F.status !== "all" && STATUS.find(([k]) => k === F.status)[1], F.kind && (KIND_NAMES[F.kind] || F.kind), F.format, F.part && partName(F.part), F.colour, ...LOOK_KEYS.map((k) => F[k] && LOOK_NAMES[F[k]]), F.project && `for ${F.project}`, ...F.tags, F.q && `"${F.q}"`].filter(Boolean);
+    const pool = [...rows.values()].filter((r) => (F.status === "review") === (r.status === "review")).length;
+    $("#count").textContent = `${list.length.toLocaleString()} of ${pool.toLocaleString()}`;
     $("#active").textContent = active.length ? `· ${active.join(" · ")}` : "";
     $("#clearF").hidden = !active.length;
     const grid = $("#grid");
@@ -306,7 +332,7 @@
     const src = picOf(r);
     return `<button class="card" data-id="${esc(r.id)}" aria-label="${esc(r.why || r.id)}">
       <span class="pic" style="--ar:${ar}"><img data-id="${esc(r.id)}" ${src ? `src="${esc(src)}"` : ""} alt="" loading="lazy">${r.anim ? `<span class="motion" data-anim="${esc(r.anim)}"></span>` : ""}</span>
-      <span class="flags">${r.status === "inbox" ? '<span class="newc">New</span>' : ""}${r.star ? "<span>★</span>" : ""}${r.motion ? "<span>GIF</span>" : ""}${r.site ? "<span>Live</span>" : ""}${pending.has(r.id) ? '<span class="edited">changed</span>' : ""}</span>
+      <span class="flags">${r.status === "inbox" ? '<span class="newc">New</span>' : ""}${r.status === "review" ? '<span class="newc">To review</span>' : ""}${r.star ? "<span>★</span>" : ""}${r.motion ? "<span>GIF</span>" : ""}${r.site ? "<span>Live</span>" : ""}${pending.has(r.id) ? '<span class="edited">changed</span>' : ""}</span>
       <span class="meta"><span class="why">${esc(r.why || "No why yet")}</span><span class="chips"><span class="chip line">${esc(r.format[0] || KIND_NAMES[r.kind] || "?")}</span>${r.parts.slice(0, 3).map((p) => `<span class="chip">${esc(p)}</span>`).join("")}</span></span>
     </button>`;
   }
@@ -380,7 +406,7 @@
   let showQuick = true;
   try { showQuick = localStorage.getItem("taste.quick") !== "off"; } catch { /* the default */ }
   function renderAll(reset) { renderQuick(); renderRail(); renderGrid(reset); renderSave(); }
-  function clearFilters() { F = { status: "all", quick: null, kind: null, format: null, part: null, tags: new Set(), q: "" }; $("#q").value = ""; renderAll(true); }
+  function clearFilters() { F = blank(); $("#q").value = ""; renderAll(true); }
 
   // ------------------------------------------------------------------ one card
   function openCard(id) {
@@ -391,15 +417,18 @@
     A.innerHTML = `
       <div class="row"><span class="muted small">#${esc(r.id)}${r.added ? ` · added ${esc(r.added)}` : ""}</span><span class="spacer"></span>
         <button class="btn" id="dStar" ${ed ? "" : "disabled"}>${r.star ? "★ Starred" : "☆ Star"}</button><button class="btn" id="dClose">Close</button></div>
+      ${r.status === "review" && ed ? `<div class="row"><b>To review.</b><span class="muted small">${esc([r.found?.from && `Found on ${r.found.from}`, r.found?.project && `for ${r.found.project}`].filter(Boolean).join(", ") || "Found by a search")}. Like it to bring it into your library, or no.</span><span class="spacer"></span><button class="btn primary" id="dLike">Like</button><button class="btn bad" id="dNo">No</button></div>${r.found?.why ? `<p class="muted small">Why it was found: ${esc(r.found.why)}</p>` : ""}` : ""}
       ${r.status === "inbox" && ed ? `<div class="row"><b>New.</b><span class="muted small">Keep it in your library, or drop it.</span><span class="spacer"></span><button class="btn primary" id="dKeep">Keep</button><button class="btn bad" id="dDrop">Drop</button></div>` : ""}
       ${r.anim && /\.mp4$/.test(r.anim) ? `<video class="big" src="${esc(r.anim)}" poster="${esc(picOf(r, true))}" autoplay loop muted playsinline></video>` : `<img class="big" src="${esc(r.anim || picOf(r, true))}" alt="">`}
-      <div class="row small">${r.site ? `<a href="${esc(r.site)}" target="_blank" rel="noopener">Open the site</a><span class="muted">${esc(r.site.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""))}</span>` : ""}${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">Open the pin</a>` : ""}${r.motion && !r.anim ? '<span class="muted">Moves on the pin: only a still is kept here.</span>' : ""}</div>
+      <div class="row small">${r.site ? `<a href="${esc(r.site)}" target="_blank" rel="noopener">Open the site</a><span class="muted">${esc(r.site.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""))}</span>` : ""}${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">${r.status === "review" ? "Open where it was found" : "Open the pin"}</a>` : ""}${r.motion && !r.anim ? '<span class="muted">Moves on the pin: only a still is kept here.</span>' : ""}</div>
       <div class="field"><label for="dWhy">Why</label><textarea id="dWhy" rows="2" ${ed ? "" : "readonly"} placeholder="The move that makes it work">${esc(r.why)}</textarea></div>
       <div class="field"><span class="lab">Tags ${r.yours ? "" : '<span class="muted">(proposed by looking: edit or keep to make them yours)</span>'}</span><div class="chips" id="dTags"></div></div>
       ${ed ? `<div class="field addtag"><label for="dAdd">Add a tag</label><input type="text" id="dAdd" placeholder="Type a word, then Enter" autocomplete="off"><div class="sugg" id="dSugg" hidden></div></div>` : ""}
       <div class="field"><span class="lab">What a designer comes to it for</span><div class="chips" id="dCats"></div></div>
+      ${r.looks ? `<div class="field"><span class="lab">Looks <span class="muted">(measured)</span></span><div class="chips">${[r.looks.ground && `${r.looks.ground} ground`, ...(r.looks.accents || []).map((a) => `${a} accent`), ...LOOK_KEYS.map((k) => r.looks[k] && LOOK_NAMES[r.looks[k]])].filter(Boolean).map((w) => `<span class="chip proposed">${esc(w)}</span>`).join("")}</div></div>` : ""}
+      ${r.status !== "review" ? `<div class="field"><label for="dProj">Projects <span class="muted">(picked for, comma between)</span></label><input type="text" id="dProj" ${ed ? "" : "readonly"} value="${esc((r.projects || []).join(", "))}" autocomplete="off"></div>` : ""}
       <div class="field"><span class="lab">Parts it shows ${r.parts.length && !r.parts_yours ? '<span class="muted">(proposed by looking)</span>' : ""}</span><div class="chips" id="dParts"></div></div>
-      ${r.status !== "inbox" && ed ? `<div class="row"><span class="spacer"></span><button class="link" id="dRemove">Remove from library</button></div>` : ""}`;
+      ${r.status !== "inbox" && r.status !== "review" && ed ? `<div class="row"><span class="spacer"></span><button class="link" id="dRemove">Remove from library</button></div>` : ""}`;
     const paintTags = () => {
       const cur = rows.get(id);
       const known = new Set(lib.vocabulary.map((v) => v.word));
@@ -416,6 +445,9 @@
     $("#dStar").onclick = (e) => { const s = !rows.get(id).star; edit(id, { star: s }); e.target.textContent = s ? "★ Starred" : "☆ Star"; };
     $("#dWhy").oninput = (e) => edit(id, { why: e.target.value });
     if ($("#dKeep")) $("#dKeep").onclick = () => { const k = rows.get(id); edit(id, { status: "active", tags: k.tags, ...(k.parts.length && !k.parts_yours ? { parts: k.parts } : {}) }); closeCard(); toast("Kept. Save to put it in your library."); };
+    if ($("#dLike")) $("#dLike").onclick = () => { edit(id, { status: "active" }); closeCard(); toast(mode === "local" ? "Liked. Save to bring it in: captured, measured, then tagged by looking." : "Liked. It is brought in when your edits are applied: captured, measured, then tagged."); };
+    if ($("#dNo")) $("#dNo").onclick = () => { edit(id, { status: "removed" }); closeCard(); toast("No. Save, and it is never offered again."); };
+    if ($("#dProj")) $("#dProj").onchange = (e) => edit(id, { projects: e.target.value.split(",").map((w) => w.trim()).filter(Boolean) });
     if ($("#dDrop")) $("#dDrop").onclick = () => { edit(id, { status: "removed" }); closeCard(); toast("Dropped. Save to take it out (nothing is deleted)."); };
     if ($("#dRemove")) $("#dRemove").onclick = (e) => { if (e.target.dataset.sure) { edit(id, { status: "removed" }); closeCard(); toast("Removed. Save to take it out (the card is kept, marked removed)."); } else { e.target.dataset.sure = "1"; e.target.textContent = "Click again to remove"; } };
     const inp = $("#dAdd"), sg = $("#dSugg");
