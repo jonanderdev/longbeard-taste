@@ -21,5 +21,9 @@ One row per card: `id<TAB>why<TAB>tags<TAB>categories`, no header, no quotes.
   ILLUSTRATION EFFECTS MOTION APP DATA NAV COMPONENTS EDITORIAL BRAND: what a designer would
   come to this card for. Movie posters are usually IMAGERY · TYPE; logos BRAND.
 
+A GIF (marked in hints.tsv) moves: its thumbnail and its first frame are stills, so record its
+frames from the cached file (Long Beard's `capture.mjs file:///<path> --out <scratch> --frames 12
+--every 200`) and tag what moves from them, never from the sheet.
+
 Check the file before handing it back: one line per thumbnail, every word from the lists.
 Name any two cards that show the same picture: they are likely duplicates.
