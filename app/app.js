@@ -336,8 +336,8 @@
       <div class="row"><span class="muted small">#${esc(r.id)}${r.added ? ` · added ${esc(r.added)}` : ""}</span><span class="spacer"></span>
         <button class="btn" id="dStar" ${ed ? "" : "disabled"}>${r.star ? "★ Starred" : "☆ Star"}</button><button class="btn" id="dClose">Close</button></div>
       ${r.status === "inbox" && ed ? `<div class="row"><b>New.</b><span class="muted small">Keep it in your library, or drop it.</span><span class="spacer"></span><button class="btn primary" id="dKeep">Keep</button><button class="btn bad" id="dDrop">Drop</button></div>` : ""}
-      <img class="big" src="${esc(picOf(r, true))}" alt="">
-      <div class="row small">${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">Open the pin</a>` : ""}${r.motion ? '<span class="muted">Moves: the picture is one frame.</span>' : ""}</div>
+      ${r.anim && /\.mp4$/.test(r.anim) ? `<video class="big" src="${esc(r.anim)}" poster="${esc(picOf(r, true))}" autoplay loop muted playsinline></video>` : `<img class="big" src="${esc(r.anim || picOf(r, true))}" alt="">`}
+      <div class="row small">${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">Open the pin</a>` : ""}${r.motion && !r.anim ? '<span class="muted">Moves on the pin: only a still is kept here.</span>' : ""}</div>
       <div class="field"><label for="dWhy">Why</label><textarea id="dWhy" rows="2" ${ed ? "" : "readonly"} placeholder="The move that makes it work">${esc(r.why)}</textarea></div>
       <div class="field"><span class="lab">Tags ${r.yours ? "" : '<span class="muted">(proposed by looking: edit or keep to make them yours)</span>'}</span><div class="chips" id="dTags"></div></div>
       ${ed ? `<div class="field addtag"><label for="dAdd">Add a tag</label><input type="text" id="dAdd" placeholder="Type a word, then Enter" autocomplete="off"><div class="sugg" id="dSugg" hidden></div></div>` : ""}

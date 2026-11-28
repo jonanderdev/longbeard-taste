@@ -27,7 +27,7 @@ Other libraries: list them in `taste.config.json` under `dashboard.libraries`
 | Command | What it does |
 | --- | --- |
 | `npm run dashboard` | serve the dashboard on this machine; `-- --library <dir>` for another library folder |
-| `npm run dashboard -- --build <dir>` | the dashboard as a folder to publish as a private Claude page, pictures included |
+| `npm run dashboard -- --build <dir>` | the dashboard as a folder to publish as a private Claude page, pictures and GIFs included (GIFs as small MP4s when ffmpeg is installed) |
 | `npm run dashboard -- --apply <path>` | bring in edits saved in the published page |
 | `npm run sync` | new pins from the export into the library (New), fetched, measured, given a proposed family |
 | `npm run tag-board` | contact sheets of untagged cards (`--sheets`), and merging the rows written from them |

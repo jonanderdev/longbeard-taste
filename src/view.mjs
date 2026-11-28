@@ -30,6 +30,8 @@ export function rowOf(c) {
     motion: !!c.motion,
     thumb: thumbOf(pin?.image_url),
     big: thumbOf(pin?.image_url, "736x"),
+    // A GIF plays in the card's detail: its original (the sized copies are stills).
+    anim: [c.mine?.gif_url, pin?.image_url].find((u) => /\.gif($|\?)/i.test(u || "")) || null,
     link: pin?.url || c.source?.link || null,
     w: pin?.width || null,
     h: pin?.height || null,

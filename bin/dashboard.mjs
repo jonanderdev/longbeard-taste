@@ -9,6 +9,7 @@
 //   npm run dashboard -- --apply <path>    bring in the edits saved in that page: the folder its store's
 //                                          "edits" collection was listed into, a listing file, or a list of edits
 import { createServer } from "node:http";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, extname, isAbsolute, join, resolve } from "node:path";
 import { at, cacheAt, loadConfig, writeIfChanged } from "../src/util.mjs";
@@ -96,6 +97,40 @@ if (args.includes("--build")) {
     size += u.length;
   }
   chunks.forEach((c, i) => writeFileSync(join(out, `thumbs-${i}.json`), JSON.stringify(c)));
+  // GIFs play in a card's detail, so they travel too, one file each, loaded when the card opens.
+  // With ffmpeg they go as small MP4s (a GIF is often 10x the size); without it, GIFs up to 4 MB.
+  const gifs = [];
+  const ffmpeg = spawnSync("ffmpeg", ["-version"]).status === 0;
+  mkdirSync(join(out, "motion"), { recursive: true });
+  mkdirSync(cacheAt("gifs"), { recursive: true });
+  for (const r of view.cards.filter((r) => r.anim)) {
+    const cached = cacheAt("gifs", `${r.id}.gif`);
+    try {
+      if (!existsSync(cached)) {
+        const res = await fetch(r.anim);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        writeFileSync(cached, Buffer.from(await res.arrayBuffer()));
+      }
+      let file = `motion/${r.id}.gif`;
+      if (ffmpeg) {
+        const mp4 = cacheAt("gifs", `${r.id}.mp4`);
+        if (!existsSync(mp4)) {
+          const x = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", cached, "-movflags", "faststart", "-pix_fmt", "yuv420p", "-vf", "scale='min(960,iw)':-2", "-c:v", "libx264", "-crf", "28", "-an", mp4]);
+          if (x.status !== 0) throw new Error(`ffmpeg: ${String(x.stderr).trim().split("\n").pop()}`);
+        }
+        file = `motion/${r.id}.mp4`;
+        writeFileSync(join(out, file), readFileSync(mp4));
+      } else {
+        if (statSync(cached).size > 4_000_000) throw new Error("GIF over 4 MB and no ffmpeg to shrink it");
+        writeFileSync(join(out, file), readFileSync(cached));
+      }
+      r.anim = file;
+      gifs.push(file);
+    } catch (e) {
+      failed.push(`motion ${r.id}: ${e.message}`);
+      r.anim = null;
+    }
+  }
   view.thumbs = chunks.length;
   for (const r of view.cards) delete r.big;
   writeFileSync(join(out, "library.json"), JSON.stringify(view));
@@ -104,8 +139,8 @@ if (args.includes("--build")) {
     .replace('<link rel="stylesheet" href="app.css">', () => `<style>\n${readFileSync(join(APP, "app.css"), "utf8")}</style>`)
     .replace('<script src="app.js"></script>', () => `<script>window.TASTE_MODE = "cloud";</script>\n<script>\n${readFileSync(join(APP, "app.js"), "utf8").replace(/<\/script/gi, "<\\/script")}</script>`);
   writeFileSync(join(out, "index.html"), page);
-  const files = ["library.json", ...chunks.map((_, i) => `thumbs-${i}.json`)];
-  console.log(`built ${out}: ${view.cards.length} references, ${Object.values(Object.assign({}, ...chunks)).length} pictures in ${chunks.length} files${failed.length ? `, ${failed.length} pictures failed (${failed.slice(0, 5).join("; ")})` : ""}`);
+  const files = ["library.json", ...chunks.map((_, i) => `thumbs-${i}.json`), ...gifs];
+  console.log(`built ${out}: ${view.cards.length} references, ${Object.values(Object.assign({}, ...chunks)).length} pictures in ${chunks.length} files, ${gifs.length} moving${failed.length ? `, ${failed.length} pictures failed (${failed.slice(0, 5).join("; ")})` : ""}`);
   console.log(`Publish it as a private Claude page: file_path ${join(out, "index.html")}, files ${JSON.stringify(Object.fromEntries(files.map((f) => [f, join(out, f)])))}, capabilities {"db": {}, "downloads": true}.`);
   process.exit(0);
 }
