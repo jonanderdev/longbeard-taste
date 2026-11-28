@@ -28,17 +28,29 @@ const FILTER = {
   star: { type: "boolean", description: "Only starred (the owner's favourites)" },
   motion: { type: "boolean", description: "Only moving references (GIFs)" },
   site: { type: "boolean", description: "Only live websites" },
-  status: { type: "string", enum: ["active", "inbox"], description: "inbox: new, not yet kept by the owner" },
+  status: { type: "string", enum: ["active", "inbox", "review"], description: "inbox: new pins, not yet kept by the owner; review: candidates from a search, waiting in To review" },
+  colour: { type: "string", description: "Measured colour, its ground or an accent: white, cream, grey, black, red, orange, yellow, green, teal, blue, purple, pink, brown; several as a,b" },
+  ground: { type: "string", description: "Measured background colour only (same words as colour)" },
+  accent: { type: "string", description: "Measured accent colour only (same words as colour)" },
+  tone: { type: "string", enum: ["light", "dark"] },
+  shape: { type: "string", description: "portrait, landscape, square, long (a full page)" },
+  density: { type: "string", description: "airy, balanced, dense (how much is empty)" },
+  lead: { type: "string", description: "pictures, type, mixed (what leads)" },
+  project: { type: "string", description: "Only references the owner picked for this project" },
+  layout: { type: "string", description: "split, grid, columns, centred, full-bleed, stacked, asymmetric, collage, list; several as a,b" },
+  type: { type: "string", description: "What type leads: serif, sans, mono, display, script, mixed, none; several as a,b" },
 };
 const TOOLS = [
   { name: "taste_info", description: "What is in the reference library: counts by kind and part, how many are new, starred, untagged.", inputSchema: { type: "object", properties: {} } },
   { name: "taste_vocabulary", description: "Every word a filter or a tag can use (kinds, formats, parts, categories, tag words), each with what it means. Read it before filtering by tag or proposing tags.", inputSchema: { type: "object", properties: {} } },
   { name: "taste_find", description: "Search the library. Returns compact references (id, kind, format, parts, tags, why, star, site, picture address). Set pictures to also see the first few.", inputSchema: { type: "object", properties: { ...FILTER, limit: { type: "integer", default: 20, maximum: 200 }, offset: { type: "integer", default: 0 }, sort: { type: "string", enum: ["relevance", "new", "old"] }, pictures: { type: "integer", description: "Show the pictures of the first N results (at most 8)", default: 0, maximum: 8 } } } },
   { name: "taste_get", description: "One reference in full (its record: measured profile, sources, dates, proposals) and its picture.", inputSchema: { type: "object", properties: { id: { type: "string" }, picture: { type: "boolean", default: true } }, required: ["id"] } },
-  { name: "taste_to_tag", description: "References waiting to be looked at, with their pictures: what 'tags' (no tags yet) or 'parts' (web pages and app screens with no parts). Look, then call taste_propose.", inputSchema: { type: "object", properties: { what: { type: "string", enum: ["tags", "parts"], default: "tags" }, limit: { type: "integer", default: 6, maximum: 8 } } } },
-  { name: "taste_propose", description: "Write what you saw as a proposal the owner keeps or edits (never their own lines). All rows are checked first; with any problem nothing is written and the problems are returned. tags rows: { id, why (4-12 words, the move that makes it work), tags (vocabulary words, look layer then about layer, one format word required), categories (from vocabulary) }. parts rows: { id, parts ('hero nav footer', or 'none') }.", inputSchema: { type: "object", properties: { what: { type: "string", enum: ["tags", "parts"] }, rows: { type: "array", items: { type: "object", properties: { id: { type: "string" }, why: { type: "string" }, tags: { type: ["string", "array"] }, categories: { type: ["string", "array"] }, parts: { type: ["string", "array"] } }, required: ["id"] } } }, required: ["what", "rows"] } },
+  { name: "taste_to_tag", description: "References waiting to be looked at: what 'tags' (no tags yet) or 'parts' (web pages and app screens with no parts); again: true also lists those tagged from contact sheets, to look at again. Returns ids and hints, and examples: the owner's own tagged cards, to match their style. Then taste_look each one, alone, and taste_propose.", inputSchema: { type: "object", properties: { what: { type: "string", enum: ["tags", "parts"], default: "tags" }, limit: { type: "integer", default: 12, maximum: 50 }, again: { type: "boolean", default: false } } } },
+  { name: "taste_look", description: "One reference to look at closely: its whole picture at full size, a long page in slices from top to bottom (read every slice: small parts like a footer or a form sit low). With what is known and proposed about it.", inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } },
+  { name: "taste_propose", description: "Write what you saw as a proposal the owner keeps or edits (never their own lines). All rows are checked first; with any problem nothing is written and the problems are returned. tags rows: { id, why (4-12 words, the move that makes it work), tags (vocabulary words, look layer then about layer, one format word required), categories (from vocabulary), layout and type (one word each from vocabulary().layouts and .types), move (the one distinctive move, a few words), sure ('low' when unsure: the owner checks those first) }. parts rows: { id, parts ('hero nav footer', or 'none'), sure }.", inputSchema: { type: "object", properties: { what: { type: "string", enum: ["tags", "parts"] }, rows: { type: "array", items: { type: "object", properties: { id: { type: "string" }, why: { type: "string" }, tags: { type: ["string", "array"] }, categories: { type: ["string", "array"] }, layout: { type: "string" }, type: { type: "string" }, move: { type: "string" }, parts: { type: ["string", "array"] }, sure: { type: "string", enum: ["high", "low"] } }, required: ["id"] } } }, required: ["what", "rows"] } },
   { name: "taste_add", description: "Add live websites: each is captured full page, measured, and becomes a reference that opens the site. Needs Chrome on this machine. Addresses already in the library are skipped.", inputSchema: { type: "object", properties: { sites: { type: "array", items: { type: "object", properties: { url: { type: "string" }, why: { type: "string" } }, required: ["url"] } } }, required: ["sites"] } },
-  { name: "taste_edit", description: "Apply edits the owner asked for, in the dashboard's shape: { id, why?, tags?, parts?, categories?, star?, status? ('active' keeps a new one, 'removed' drops it; nothing is deleted) }. Only on the owner's word: these are their own lines.", inputSchema: { type: "object", properties: { edits: { type: "array", items: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } } }, required: ["edits"] } },
+  { name: "taste_edit", description: "Apply edits the owner asked for, in the dashboard's shape: { id, why?, tags?, parts?, categories?, star?, projects?, status? ('active' keeps a new one or likes a candidate, 'removed' drops it; nothing is deleted) }. Only on the owner's word: these are their own lines.", inputSchema: { type: "object", properties: { edits: { type: "array", items: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } } }, required: ["edits"] } },
+  { name: "taste_inbox", description: "Put candidates you found elsewhere (a search, a gallery) into the owner's To review inbox, beside their library in the same dashboard. They like or no each one there; a like is brought in (its site captured full page, else its picture saved), measured and joins the project. Links already in the library, or ones they said no to, are skipped. Nothing is captured now.", inputSchema: { type: "object", properties: { project: { type: "string", description: "The project they were found for" }, candidates: { type: "array", items: { type: "object", properties: { link: { type: "string", description: "Where it was found" }, thumb: { type: "string", description: "A thumbnail address to show" }, image: { type: "string", description: "The full picture, saved on a like" }, site: { type: "string", description: "A live site to capture full page on a like" }, title: { type: "string" }, from: { type: "string", description: "Where it came from (a gallery's name)" }, kind: { type: "string" }, part: { type: "string" }, why: { type: "string", description: "Why it was found, one line" } }, required: ["link"] } } }, required: ["candidates"] } },
   { name: "taste_export", description: "A slice of the library for a design project, in Long Beard's format: { refs } (profiles.json: measured profile, tags, note, taste) and board.md. Same filters as taste_find.", inputSchema: { type: "object", properties: { ...FILTER, ids: { type: "string", description: "Exactly these ids, a,b,c" } } } },
 ];
 
@@ -66,8 +78,11 @@ async function call(name, a = {}) {
   }
   if (name === "taste_get") return [text(t.get(a.id)), ...(a.picture === false ? [] : await images([a.id]))];
   if (name === "taste_to_tag") {
-    const r = t.toTag({ what: a.what || "tags", limit: Math.min(8, a.limit || 6) });
-    return [text(r), ...(await images(r.cards.map((c) => c.id)))];
+    return [text(t.toTag({ what: a.what || "tags", limit: Math.min(50, a.limit || 12), again: !!a.again }))];
+  }
+  if (name === "taste_look") {
+    const { slices = [], ...rest } = await t.look(a.id, { data: true });
+    return [text(rest), ...slices.flatMap((s) => [text(`${a.id}: ${s.part}`), { type: "image", data: s.data, mimeType: s.mime }])];
   }
   if (name === "taste_propose") {
     const r = t.propose({ what: a.what, rows: a.rows || [] });
@@ -75,6 +90,7 @@ async function call(name, a = {}) {
   }
   if (name === "taste_add") return [text(await t.add(a.sites || [], { log }))];
   if (name === "taste_edit") return [text(await t.edit(a.edits || [], { log }))];
+  if (name === "taste_inbox") return [text(t.inbox(a.candidates || [], { project: a.project || null }))];
   if (name === "taste_export") {
     const r = t.export(a);
     return [text({ refs: r.refs, skipped: r.skipped }), text(r.board)];

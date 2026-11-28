@@ -218,3 +218,102 @@ test("the MCP server answers initialize, lists its tools and calls one", async (
   assert.ok(replies[1].result.tools.some((t) => t.name === "taste_propose"));
   assert.equal(JSON.parse(replies[2].result.content[0].text).cards[0].id, "0001");
 });
+
+test("the To review inbox: candidates wait apart from the library; a like brings one in for its project; a no is never offered again", async () => {
+  const { open } = await import("../src/api.mjs");
+  const { candidatesOf } = await import("../src/inbox.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "taste-inbox-"));
+  saveLibrary({ ...libOf([derive(card("0001", { source: { pins: [], link: "", site: "https://known.example/" } }))]), dir });
+  const t = open(dir);
+  const rows = candidatesOf("title\tthumbnail\tlink\tsource\tmeta\nA shot\thttps://img.example/a.jpg\thttps://gallery.example/a\tgallery\t\nA site\thttps://img.example/b.jpg\thttps://gallery.example/b\tgallery\t\thttps://studio.example/\nKnown\thttps://img.example/c.jpg\thttps://www.known.example\tgallery\t\n");
+  const r = t.inbox(rows, { project: "bakery" });
+  assert.deepEqual(r.added, ["0002", "0003"]);
+  assert.equal(r.known.length, 1, "a link the library has is skipped");
+  assert.equal(r.waiting, 2);
+  assert.equal(t.find({}).total, 1, "candidates are not in the library");
+  assert.equal(t.find({ status: "review" }).total, 2);
+  assert.equal(t.toTag().total, 0, "nothing to tag before a like");
+  assert.equal(viewOf(t.library).cards.find((c) => c.id === "0002").thumb, "https://img.example/a.jpg");
+  const fetchImpl = async () => ({ ok: true, arrayBuffer: async () => Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0]).buffer });
+  const capture = async (url, file) => (writeFileSync(file, "jpg"), null);
+  const e = await t.edit([{ id: "0002", status: "active", why: "the crop" }, { id: "0003", status: "removed" }], { fetchImpl, capture });
+  assert.deepEqual(e.brought_in, ["0002"]);
+  const liked = open(dir).get("0002");
+  assert.equal(liked.status, "active");
+  assert.deepEqual(liked.projects, ["bakery"]);
+  assert.equal(liked.why, "the crop");
+  assert.equal(open(dir).find({ project: "bakery" }).total, 1);
+  assert.equal(open(dir).inbox(rows).added.length, 0, "a no, a like and a known link are never offered again");
+  assert.match(open(dir).inbox(rows).known.join(), /you said no/);
+});
+
+test("looks: measured colour, tone, shape, density and what leads, as filter words", async () => {
+  const { colourName, looksOf, looksMatch } = await import("../src/looks.mjs");
+  assert.equal(colourName("#ffffff"), "white");
+  assert.equal(colourName("#0a0a09"), "black");
+  assert.equal(colourName("#f8423a"), "red");
+  assert.equal(colourName("#2f6fe0"), "blue");
+  assert.equal(colourName("#f3ead6"), "cream");
+  const c = { profile: { image: { traits: { tone: "dark", ground: "#111111", empty: 70, pictures: 5 }, loud: [{ colour: "#f08a24", share: 3 }] } } };
+  const l = looksOf(c, { width: 1000, height: 3000 });
+  assert.deepEqual(l, { tone: "dark", ground: "black", accents: ["orange"], shape: "long", density: "airy", lead: "type" });
+  assert.ok(looksMatch(l, { colour: "orange", tone: "dark" }));
+  assert.ok(!looksMatch(l, { ground: "orange" }));
+  assert.ok(looksMatch(l, { shape: "long,portrait" }));
+});
+
+test("the export is Long Beard's references format: kind, parts, tags, star; a like is only the owner's why", async () => {
+  const { exportSlice } = await import("../src/export.mjs");
+  const a = derive(card("0001", { mine: { why: "big serif", tags: ["web-page", "serif"], categories: [], star: true, meta: "" }, profile: { image: { traits: {} } } }));
+  const b = derive(card("0002", { mine: null, proposed: { board: { why: "a proposed why", tags: ["poster"], categories: [] } }, profile: { image: { traits: {} } } }));
+  const lib = { ...libOf([a, b]), dir: mkdtempSync(join(tmpdir(), "taste-export-")) };
+  a.source.pins = [{ image_url: "https://i.pinimg.com/originals/aa/bb/cc/x.png", url: "https://pin/1" }];
+  b.source.pins = [{ image_url: "https://i.pinimg.com/originals/aa/bb/cc/y.png", url: "https://pin/2" }];
+  const { board } = exportSlice(lib, {}, { urls: true });
+  assert.match(board, /### 0001\n- link: https:\/\/pin\/1\n- shot: https:\/\/i\.pinimg\.com\/.*\n- kind: site\n- tags: web-page serif\n- like: big serif\n- star: yes/);
+  assert.doesNotMatch(board, /like: a proposed why/);
+  assert.doesNotMatch(board, /pattern:|topic:/);
+});
+
+test("an export passes Long Beard's references checker (skipped where that Long Beard has none yet)", async (t) => {
+  const { existsSync, mkdirSync, writeFileSync: write } = await import("node:fs");
+  const { locate } = await import("../src/longbeard.mjs");
+  const { exportSlice } = await import("../src/export.mjs");
+  const lb = locate();
+  const checker = lb.dir && join(lb.dir, "skills/design-moodboard/scripts/check-refs.mjs");
+  if (!checker || !existsSync(checker)) return t.skip("this Long Beard has no check-refs.mjs (set LONGBEARD_DIR to a newer checkout)");
+  const { check } = await import(checker);
+  const a = derive(card("0001", { mine: { why: "big serif", tags: ["web-page", "serif"], categories: [], star: true, meta: "", parts: ["hero", "nav"] }, profile: { image: { traits: {} } } }));
+  a.source.pins = [{ image_url: "https://i.pinimg.com/originals/aa/bb/cc/x.png", url: "https://pin/1" }];
+  const dir = mkdtempSync(join(tmpdir(), "taste-refs-"));
+  const { board } = exportSlice({ ...libOf([a]), dir }, {}, { urls: true });
+  mkdirSync(join(dir, "out"));
+  write(join(dir, "out", "board.md"), board);
+  const r = check(join(dir, "out"));
+  assert.deepEqual(r.problems, []);
+  assert.deepEqual(r.warnings, []);
+  assert.equal(r.stars, 1);
+});
+
+test("tagging one at a time: look rows set parts and the fixed fields, keep tags; unsure ones are listed first for the owner", async () => {
+  const { open } = await import("../src/api.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "taste-look-"));
+  const a = derive(card("0001", { mine: { why: "big serif", tags: ["web-page", "serif"], categories: ["TYPE"], star: false, meta: "" } }));
+  saveLibrary({ ...libOf([a]), dir });
+  const t = open(dir);
+  assert.equal(t.toTag({ what: "look" }).total, 1);
+  const bad = t.propose({ what: "look", rows: [{ id: "0001", parts: "hero", layout: "zigzag", type: "serif", move: "huge word" }] });
+  assert.match(bad.problems.join(), /layout zigzag/);
+  const ok = t.propose({ what: "look", rows: [{ id: "0001", parts: "hero nav footer", layout: "columns", type: "serif", move: "headline cropped at the right edge", sure: "low" }] });
+  assert.deepEqual(ok.problems, []);
+  const r = open(dir).get("0001");
+  assert.deepEqual(r.parts, ["hero", "nav", "footer"]);
+  assert.equal(r.layout, "columns");
+  assert.equal(r.unsure, true);
+  assert.deepEqual(r.tags, ["web-page", "serif"], "the owner's tags are untouched");
+  assert.equal(open(dir).toTag({ what: "look" }).total, 0, "looked at once, not listed again");
+  assert.equal(open(dir).find({ layout: "columns", type: "serif" }).total, 1);
+  const row = viewOf(open(dir).library).cards[0];
+  assert.equal(row.face, "serif");
+  assert.equal(row.unsure, true);
+});

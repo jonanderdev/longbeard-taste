@@ -37,6 +37,28 @@ export const PARTS = {
   dashboard: "data, charts, an admin view",
   mobile: "the phone version of a site",
 };
+// Fixed fields beside the free tags, one word each, so a filter can rely on them.
+export const LAYOUTS = {
+  split: "two halves side by side",
+  grid: "a grid of equal tiles or cards",
+  columns: "text set in columns, editorial",
+  centred: "one centred stack on an empty ground",
+  "full-bleed": "one picture runs edge to edge, things set on it",
+  stacked: "full-width bands, one under another",
+  asymmetric: "off-centre blocks, a deliberate imbalance",
+  collage: "overlapping pieces, cut-outs, layered",
+  list: "rows of text, an index",
+};
+export const TYPES = {
+  serif: "a serif leads",
+  sans: "a sans serif leads",
+  mono: "a monospace leads",
+  display: "a showy display face leads (condensed, extended, outlined, decorative)",
+  script: "handwriting or a script leads",
+  mixed: "two voices in contrast (serif with sans, say)",
+  none: "no type to speak of",
+};
+
 export const CATEGORIES = ["HERO", "LAYOUT", "TYPE", "COLOUR", "IMAGERY", "ILLUSTRATION", "EFFECTS", "MOTION", "APP", "DATA", "NAV", "COMPONENTS", "EDITORIAL", "BRAND"];
 
 // What a reference is. "brand" is added to the eight asked for: 41 cards sit in BRAND & MARKS,

@@ -9,7 +9,7 @@ import { run } from "./longbeard.mjs";
 import { imageInfo } from "./images.mjs";
 
 export const needsMeasure = (c) => {
-  if (c.status === "removed") return false;
+  if (c.status === "removed" || c.status === "review") return false;
   const info = imageInfo(c);
   return !c.profile || c.measured_from?.from !== info.from || c.measured_from?.ref !== info.ref;
 };

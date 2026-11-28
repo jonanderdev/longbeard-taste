@@ -105,3 +105,7 @@ button.chip[aria-pressed="true"]{border-color:var(--ink);background:var(--panel)
 .rail>div+div{margin-top:18px}
 .rail{display:block}
 @media (max-width:820px){.rail>summary{display:inline-flex;list-style:none;margin-bottom:12px}.rail>summary::-webkit-details-marker{display:none}}
+.swatches{display:flex;flex-wrap:wrap;gap:6px;padding:2px 8px}
+.swatches .sw{width:24px;height:24px;border-radius:50%;border:1px solid var(--line, rgba(0,0,0,.18));background:var(--c);padding:0;cursor:pointer}
+.swatches .sw[aria-pressed="true"]{outline:2px solid var(--ink);outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

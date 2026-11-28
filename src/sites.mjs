@@ -33,18 +33,23 @@ export function siteCard(library, { url, why = "" }, { now = new Date() } = {}) 
   return card;
 }
 
+// Long Beard's capture.mjs, full page: (url, file) → null, or why it failed.
+export function captureWithLongBeard() {
+  let lb = null;
+  return (url, file) => {
+    lb ||= locate();
+    if (!lb.dir) return lb.why;
+    const r = run(lb, "capture", [url, "--out", file], { timeout: 3 * 60 * 1000 });
+    return r.status === 0 && existsSync(file) ? null : (r.stderr || r.stdout || `exit ${r.status}`).trim().split("\n").slice(-2).join(" ");
+  };
+}
+
 // Adds each address that is on no card yet. capture is injectable for the tests.
 export async function addSites(library, adds, { now = new Date(), capture = null, log = () => {} } = {}) {
   const out = { added: [], failed: [], known: [] };
   if (!adds?.length) return out;
   const byKey = new Map([...library.cards.values()].filter((c) => c.source?.site).map((c) => [siteKey(c.source.site), c]));
-  let lb = null;
-  const shoot = capture || ((url, file) => {
-    lb ||= locate();
-    if (!lb.dir) return lb.why;
-    const r = run(lb, "capture", [url, "--out", file], { timeout: 3 * 60 * 1000 });
-    return r.status === 0 && existsSync(file) ? null : (r.stderr || r.stdout || `exit ${r.status}`).trim().split("\n").slice(-2).join(" ");
-  });
+  const shoot = capture || captureWithLongBeard();
   for (const a of adds) {
     const key = siteKey(a.url);
     if (!key) { out.failed.push(`${a.url}: not a web address`); continue; }

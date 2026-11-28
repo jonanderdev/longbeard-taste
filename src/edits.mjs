@@ -2,9 +2,11 @@
 // server (straight away) or from the published page (saved there, then brought in with
 // npm run dashboard -- --apply edits.json).
 //
-// A card edit: { id, why?, tags?, parts?, categories?, star?, status? }
+// A card edit: { id, why?, tags?, parts?, categories?, star?, status?, projects? }
 //   tags, parts, categories: the whole list as it should be;
-//   status: "active" (keep, from New) or "removed" (drop; nothing is deleted).
+//   status: "active" (keep, from New; like, from To review) or "removed" (drop, or no; nothing is deleted).
+//   projects: the projects it is picked for, as the whole list.
+//   layout, type: one word from vocab.mjs's LAYOUTS and TYPES; move: a few words ("" clears).
 // Adding a live website: { add: "https://…", why? } (npm run add does the capture).
 import { derive, partsOf, tagsOf } from "./cards.mjs";
 import { readTags } from "./tagline.mjs";
@@ -40,6 +42,8 @@ export function applyEdits(library, edits, { now = new Date() } = {}) {
       if (bad.length) out.warnings.push(`${c.id}: categories not in the list, kept: ${bad.join(", ")}`);
     }
     if (typeof e.star === "boolean") mine.star = e.star;
+    if (e.projects !== undefined) mine.projects = [...new Set(words(e.projects))];
+    for (const k of ["layout", "type", "move"]) if (typeof e[k] === "string") { if (e[k].trim()) mine[k] = e[k].trim(); else delete mine[k]; }
     c.mine = mine;
     if (e.parts !== undefined) {
       mine.parts = [...new Set(words(e.parts))];

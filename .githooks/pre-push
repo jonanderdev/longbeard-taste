@@ -1,9 +1,9 @@
 #!/bin/sh
-# Refuse to push anywhere but the private longbeard-taste repo. npm install turns this on
+# Refuse to push anywhere but the private longbeard-taste-library repo. npm install turns this on
 # (git config core.hooksPath .githooks). Nothing in this repo is ever pushed to a public remote.
 url="$2"
 case "$url" in
-  *github.com/jonanderdev/longbeard-taste|*github.com/jonanderdev/longbeard-taste.git|*github.com:jonanderdev/longbeard-taste.git|*/git/jonanderdev/longbeard-taste|*/git/jonanderdev/longbeard-taste.git) exit 0 ;;
+  *github.com/jonanderdev/longbeard-taste-library|*github.com/jonanderdev/longbeard-taste-library.git|*github.com:jonanderdev/longbeard-taste-library.git|*/git/jonanderdev/longbeard-taste-library|*/git/jonanderdev/longbeard-taste-library.git) exit 0 ;;
 esac
-echo "pre-push: $url is not the private jonanderdev/longbeard-taste repo; refusing." >&2
+echo "pre-push: $url is not the private jonanderdev/longbeard-taste-library repo; refusing." >&2
 exit 1

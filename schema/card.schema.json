@@ -19,11 +19,12 @@
   "status": {
    "enum": [
     "inbox",
+    "review",
     "active",
     "archived",
     "removed"
    ],
-   "description": "inbox: new, waiting to be kept or dropped. removed: dropped, kept on disk, never added again."
+   "description": "inbox: new pins, waiting to be kept or dropped. review: a candidate found elsewhere, waiting in To review to be liked or noed. removed: dropped, kept on disk, never added again."
   },
   "key": {
    "type": "string",
@@ -106,6 +107,40 @@
     "gif": {},
     "gif_url": {
      "type": "string"
+    },
+    "projects": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "The projects the owner picked it for"
+    },
+    "layout": {
+     "enum": [
+      "split",
+      "grid",
+      "columns",
+      "centred",
+      "full-bleed",
+      "stacked",
+      "asymmetric",
+      "collage",
+      "list"
+     ]
+    },
+    "type": {
+     "enum": [
+      "serif",
+      "sans",
+      "mono",
+      "display",
+      "script",
+      "mixed",
+      "none"
+     ]
+    },
+    "move": {
+     "type": "string"
     }
    }
   },
@@ -136,6 +171,39 @@
       },
       "date": {
        "type": "string"
+      },
+      "layout": {
+       "enum": [
+        "split",
+        "grid",
+        "columns",
+        "centred",
+        "full-bleed",
+        "stacked",
+        "asymmetric",
+        "collage",
+        "list"
+       ]
+      },
+      "type": {
+       "enum": [
+        "serif",
+        "sans",
+        "mono",
+        "display",
+        "script",
+        "mixed",
+        "none"
+       ]
+      },
+      "move": {
+       "type": "string"
+      },
+      "sure": {
+       "enum": [
+        "low"
+       ],
+       "description": "Looked at and unsure: the owner checks it first"
       }
      }
     },
@@ -171,12 +239,17 @@
     },
     "tags": {
      "type": "object",
-     "description": "Tags mapped to Long Beard's look fields (picture, type, layout, colour\u2026)"
+     "description": "Tags mapped to Long Beard's look fields (picture, type, layout, colour…)"
     },
     "tags_by": {
      "enum": [
       "board",
       "proposed"
+     ]
+    },
+    "parts_sure": {
+     "enum": [
+      "low"
      ]
     }
    }
@@ -266,6 +339,52 @@
     },
     "pin_gone": {
      "type": "boolean"
+    },
+    "candidate": {
+     "type": "object",
+     "description": "Found elsewhere and put in To review (src/inbox.mjs); in: the day it was brought in on a like",
+     "properties": {
+      "link": {
+       "type": "string"
+      },
+      "thumb": {
+       "type": "string"
+      },
+      "image": {
+       "type": "string"
+      },
+      "title": {
+       "type": "string"
+      },
+      "from": {
+       "type": "string"
+      },
+      "site": {
+       "type": "string"
+      },
+      "kind": {
+       "type": "string"
+      },
+      "part": {
+       "type": "string"
+      },
+      "why": {
+       "type": "string"
+      },
+      "project": {
+       "type": "string"
+      },
+      "found": {
+       "type": "string"
+      },
+      "in": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "link",
+      "found"
+     ]
     }
    }
   },

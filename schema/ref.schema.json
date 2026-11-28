@@ -124,6 +124,85 @@
     "string",
     "null"
    ]
+  },
+  "looks": {
+   "type": "object",
+   "description": "Measured from the picture (src/looks.mjs)",
+   "properties": {
+    "tone": {
+     "enum": [
+      "light",
+      "dark"
+     ]
+    },
+    "ground": {
+     "type": "string"
+    },
+    "accents": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "shape": {
+     "enum": [
+      "portrait",
+      "landscape",
+      "square",
+      "long"
+     ]
+    },
+    "density": {
+     "enum": [
+      "airy",
+      "balanced",
+      "dense"
+     ]
+    },
+    "lead": {
+     "enum": [
+      "pictures",
+      "type",
+      "mixed"
+     ]
+    }
+   }
+  },
+  "projects": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "layout": {
+   "enum": [
+    "split",
+    "grid",
+    "columns",
+    "centred",
+    "full-bleed",
+    "stacked",
+    "asymmetric",
+    "collage",
+    "list"
+   ]
+  },
+  "type": {
+   "enum": [
+    "serif",
+    "sans",
+    "mono",
+    "display",
+    "script",
+    "mixed",
+    "none"
+   ]
+  },
+  "move": {
+   "type": "string"
+  },
+  "unsure": {
+   "type": "boolean"
   }
  }
 }

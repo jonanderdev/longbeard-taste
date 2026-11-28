@@ -8,15 +8,17 @@
 import { copyFileSync, mkdirSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 import { imageInfo, sourceOf } from "./images.mjs";
-import { partsOf, tagsOf } from "./cards.mjs";
+import { fieldOf, partsOf, tagsOf } from "./cards.mjs";
 import { KINDS } from "./vocab.mjs";
+import { looksFor, looksMatch } from "./looks.mjs";
 
 export const LIVE = new Set(["active", "inbox"]);
 const list = (x) => (Array.isArray(x) ? x : String(x || "").split(",")).map((w) => String(w).trim()).filter(Boolean);
 
 // The filter every way in shares: lists inside one filter are OR, filters together are AND.
 export function matches(c, f = {}) {
-  const statuses = new Set([...LIVE, ...(f.archived ? ["archived"] : [])]);
+  // Candidates waiting in To review are found only when asked for (status review).
+  const statuses = new Set([...LIVE, ...(f.archived ? ["archived"] : []), ...(f.status === "review" ? ["review"] : [])]);
   if (!statuses.has(c.status) || c.duplicate_of) return false;
   if (f.status && c.status !== f.status) return false;
   const kinds = list(f.kind), parts = list(f.part ?? f.parts), tags = list(f.tag ?? f.tags), formats = list(f.format), ids = list(f.ids);
@@ -28,6 +30,10 @@ export function matches(c, f = {}) {
   if (f.star && !c.mine?.star) return false;
   if (f.motion && !c.motion) return false;
   if (f.site && !c.source?.site) return false;
+  if (f.project && !(c.mine?.projects || []).includes(f.project)) return false;
+  if (f.layout && !list(f.layout).includes(fieldOf(c, "layout"))) return false;
+  if (f.type && !list(f.type).includes(fieldOf(c, "type"))) return false;
+  if (["tone", "shape", "density", "lead", "ground", "accent", "colour"].some((k) => f[k]) && !looksMatch(looksFor(c), f)) return false;
   return true;
 }
 
@@ -79,20 +85,30 @@ const measured = (r) => {
   return [...words, t.tone, `empty ${n(t.empty)}%`, `loud ${n(t.loud)}%`, `busy ${n(t.busy)}`].filter(Boolean).join(" · ");
 };
 
-// board.md, in Long Beard's card format, which moodboard.mjs reads, grouped by kind.
+// board.md, in Long Beard's references format (skills/design-moodboard/references/references.md), sorted by kind.
 function boardOf(cards, refs) {
   const kindOrder = (k) => (KINDS.includes(k) ? KINDS.indexOf(k) : KINDS.length);
   const order = cards.slice().sort((a, b) => kindOrder(a.kind?.value) - kindOrder(b.kind?.value) || a.id.localeCompare(b.id, undefined, { numeric: true }));
   const groups = Object.entries(order.reduce((m, c) => ((m[c.kind?.value || "other"] = (m[c.kind?.value || "other"] || 0) + 1), m), {}));
   const items = order.map((c) => {
     const r = refs[c.id];
-    const like = oneLine(r.note);
-    return `### ${c.id}
-- link: ${r.link || c.source?.pins?.find((p) => p.url)?.url || "none"}
-- topic: ${c.kind?.value || "other"}
-- shot: ${r.shot}
-- measured: ${measured(r)}
-${r.taste.tags.length ? `- pattern: ${oneLine(r.taste.tags.join(" "))}\n` : ""}${r.taste.parts.length ? `- parts: ${r.taste.parts.join(" ")}\n` : ""}${like ? `- like: ${like}\n` : ""}`;
+    // like, avoid and star are the owner's own lines; a proposed why is never a like.
+    const like = oneLine(c.mine?.why);
+    const avoid = oneLine(c.mine?.avoid);
+    const move = oneLine(c.mine?.move || c.proposed?.board?.move);
+    const lines = [
+      `- link: ${r.link || c.source?.pins?.find((p) => p.url)?.url || "none"}`,
+      `- shot: ${r.shot}`,
+      c.kind?.value && `- kind: ${c.kind.value}`,
+      r.taste.parts.length && `- parts: ${r.taste.parts.join(" ")}`,
+      r.taste.tags.length && `- tags: ${oneLine(r.taste.tags.join(" "))}`,
+      move && `- move: ${move}`,
+      like && `- like: ${like}`,
+      avoid && `- avoid: ${avoid}`,
+      c.mine?.star && `- star: yes`,
+      `- measured: ${measured(r)}`,
+    ].filter(Boolean);
+    return `### ${c.id}\n${lines.join("\n")}\n`;
   });
   return `Kinds: ${groups.map(([k, n]) => `${k} — ${n}`).join("; ")}\n\n${items.join("\n")}`;
 }

@@ -15,7 +15,7 @@ import { loadLibrary } from "../src/library.mjs";
 import { locate } from "../src/longbeard.mjs";
 import { imageInfo } from "../src/images.mjs";
 import { CATEGORIES, FACETS, PARTS } from "../src/vocab.mjs";
-import { needsParts } from "../src/cards.mjs";
+import { inLibrary, needsParts } from "../src/cards.mjs";
 import { open } from "../src/api.mjs";
 import { spawnSync } from "node:child_process";
 
@@ -24,7 +24,7 @@ const lib = loadLibrary(at(config.library || "library"));
 const argv = process.argv.slice(2);
 const partsMode = argv.includes("--parts");
 const arg = argv.filter((a) => a !== "--parts")[0];
-const untagged = [...lib.cards.values()].filter((c) => c.status !== "removed" && !c.mine?.tags?.length && !c.proposed?.board);
+const untagged = [...lib.cards.values()].filter((c) => inLibrary(c) && !c.mine?.tags?.length && !c.proposed?.board?.tags);
 
 // Parts: what a web page or an app screen shows (hero, nav, footer…), several per card.
 if (partsMode) {

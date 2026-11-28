@@ -16,7 +16,7 @@ owner (Pinterest, URLs, lists).
 - **MCP tools** (`taste_*`), when this repo is open: `.mcp.json` starts `bin/mcp.mjs`. Best
   when you need to *see* pictures: results come back as images.
 - **CLI**, JSON on stdout: `npm run -s taste -- <command>` (`info`, `vocabulary`, `find`, `get`,
-  `to-tag`, `propose`, `add`, `edit`, `export`); `npm run -s find -- --part nav --q serif`.
+  `to-tag`, `look`, `propose`, `add`, `inbox`, `edit`, `export`); `npm run -s find -- --part nav --q serif`.
 - **Code**, for bulk questions over the whole library (counting, grouping, comparing): a short
   script against `src/api.mjs` (types in `src/api.d.ts`) instead of many tool calls:
   `node --input-type=module -e 'const {open}=await import("./src/api.mjs"); const t=open(); …'`.
@@ -27,7 +27,12 @@ owner (Pinterest, URLs, lists).
    words have fields and meanings, and some must be written `field:word`.
 2. Filter first, words second: `kind` (site, app, poster…), `part` (hero, nav, footer, index,
    article, pricing…), `format` (web-hero, web-page, app-screens…), `tag`, `star`, `site` (live
-   websites), then `q` for free words; every word in `q` must be found.
+   websites), then `q` for free words; every word in `q` must be found. Measured from each
+   picture: `colour` (its ground or an accent: white cream grey black red orange yellow green
+   teal blue purple pink brown; `ground` or `accent` for one of them), `tone` (light, dark),
+   `shape` (portrait, landscape, square, long), `density` (airy, balanced, dense), `lead`
+   (pictures, type, mixed). Seen by looking: `layout`, `type`. And `project` for what the owner
+   picked for a project.
 3. Look before choosing: a why and tags are not the picture. Ask for `pictures` on find, or get
    the few you are weighing. Say why each pick fits the brief, in the brief's terms.
 4. Prefer the owner's own: `star`, and `yours.tags` true (their tags, not proposed ones).
@@ -37,18 +42,21 @@ owner (Pinterest, URLs, lists).
 - Websites: `taste_add` / `npm run -s taste -- add <url> …` (or `npm run add -- --from list.txt`).
   Each is captured full page (Chrome; in a cloud session `CHROME_PATH` needs the no-sandbox
   wrapper, CLAUDE.md) and measured.
-- Then look and propose: `taste_to_tag` (what `tags`, then `parts`) shows the pictures;
-  write rows by [taste-sync's tagging.md](../taste-sync/tagging.md) and send them with
-  `taste_propose`. All rows are checked first; fix what it names and resend. For more than a
-  couple of dozen cards, contact sheets are cheaper: `npm run tag-board -- --sheets` (and
-  `--parts --sheets`), the taste-sync skill's step 3.
+- Then look and propose, **one card at a time**: `taste_to_tag` lists the ids and the owner's
+  own cards as examples; `taste_look` shows one card whole, a long page in slices; write rows
+  by [taste-sync's tagging.md](../taste-sync/tagging.md) and send them with `taste_propose`,
+  about ten at a time. All rows are checked first; fix what it names and resend. Never from a
+  contact sheet: a dozen to a picture hides the small parts.
+- Candidates from a search the owner asked for: `taste_inbox` (or `npm run -s taste -- inbox
+  candidates.tsv --project <name>`) puts them in the dashboard's To review, beside the library.
+  The owner likes or noes them there; never like one for them.
 - What you propose shows dashed in the dashboard until the owner keeps or edits it.
 
 ## Handing references to a project
 
 `taste_export` / `npm run -s taste -- export --kind site --part hero --out <dir>` writes
-Long Beard's `profiles.json` and `board.md`. Pass the ids you picked (`ids`) for a hand-chosen
-set.
+Long Beard's references folder (`board.md`, `profiles.json`, `refs/`). Pass the ids you picked
+(`ids`) for a hand-chosen set, or `project` for what the owner picked for it.
 
 ## Rules
 

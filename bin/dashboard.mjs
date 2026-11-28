@@ -18,12 +18,9 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, extname, isAbsolute, join, resolve } from "node:path";
 import { at, cacheAt, loadConfig, writeIfChanged } from "../src/util.mjs";
-import { loadLibrary, saveLibrary } from "../src/library.mjs";
-import { applyEdits } from "../src/edits.mjs";
-import { addSites } from "../src/sites.mjs";
-import { locate } from "../src/longbeard.mjs";
-import { measureCards } from "../src/measure.mjs";
+import { loadLibrary } from "../src/library.mjs";
 import { viewOf } from "../src/view.mjs";
+import { open as openTaste } from "../src/api.mjs";
 
 const config = loadConfig();
 const args = process.argv.slice(2);
@@ -106,15 +103,14 @@ if (args.includes("--apply")) {
     docs = Array.isArray(raw) ? raw : raw.edits || raw.docs || raw.documents || raw.items || [];
   }
   const edits = docs.map((d) => d?.data?.edit || d?.edit || d).filter((e) => e && (e.id !== undefined || typeof e.add === "string"));
-  const lib = loadLibrary(dirOf(""));
-  const r = applyEdits(lib, edits);
-  const added = await addSites(lib, r.adds, { log: (x) => console.error(x) });
-  // New live sites are measured now, like any new card in a sync.
-  const lb = added.added.length ? locate() : null;
-  if (lb?.dir) measureCards(added.added.map((id) => lib.cards.get(id)), lb, { log: (x) => console.error(x) });
-  const written = saveLibrary(lib);
-  console.log(`applied ${r.cards.length} card edits${r.adds.length ? `, ${added.added.length} of ${r.adds.length} websites added` : ""}; ${written.length} files written`);
+  // The agent interface's edit: new sites captured and measured, candidates you liked brought in.
+  const taste = openTaste(dirOf(""));
+  const out = await taste.edit(edits, { log: (x) => console.error(x) });
+  const r = { cards: out.edited, adds: edits.filter((e) => typeof e.add === "string"), skipped: out.skipped, warnings: out.warnings };
+  const added = { added: out.added || [], failed: out.failed || [] };
+  console.log(`applied ${r.cards.length} card edits${r.adds.length ? `, ${added.added.length} of ${r.adds.length} websites added` : ""}${out.brought_in?.length ? `, ${out.brought_in.length} liked candidates brought in` : ""}`);
   for (const f of added.failed) console.log(`  could not add: ${f}`);
+  for (const f of out.not_brought_in || []) console.log(`  could not bring in: ${f}`);
   for (const s of r.skipped) console.log(`  skipped: ${s}`);
   for (const w of r.warnings) console.log(`  note: ${w}`);
   console.log(`Next: ${added.added.length ? "tag the new sites by eye (npm run tag-board -- --sheets, and --parts --sheets), " : ""}commit library/; for a Claude page, delete these rows from its store and rebuild it (--build); for the hosted page, make a new file (--file) and open it there.`);
@@ -226,14 +222,14 @@ const server = createServer(async (req, res) => {
       let body = "";
       for await (const chunk of req) body += chunk;
       const { edits } = JSON.parse(body || "{}");
-      const lib = loadLibrary(dir);
-      const result = applyEdits(lib, edits);
-      const added = await addSites(lib, result.adds);
-      Object.assign(result, { added: added.added, failed: added.failed });
-      for (const f of added.failed) result.warnings.push(`could not add ${f}`);
-      saveLibrary(lib);
-      console.log(`saved ${result.cards.length} cards${added.added.length ? `, added ${added.added.join(", ")}` : ""}${result.warnings.length ? `; ${result.warnings.join("; ")}` : ""}`);
-      return sendJson(res, 200, { result, view: viewOf(lib, { name: nameOf(key) }) });
+      // The agent interface's edit: sites added and captured, candidates you liked brought in, measured.
+      const taste = openTaste(dir);
+      const r = await taste.edit(edits, { log: (x) => console.error(x) });
+      const result = { cards: r.edited, skipped: r.skipped, warnings: r.warnings.slice(), added: r.added || [], failed: r.failed || [] };
+      for (const f of result.failed) result.warnings.push(`could not add ${f}`);
+      for (const f of r.not_brought_in || []) result.warnings.push(`could not bring in ${f}`);
+      console.log(`saved ${result.cards.length} cards${result.added.length ? `, added ${result.added.join(", ")}` : ""}${r.brought_in?.length ? `, brought in ${r.brought_in.join(", ")}` : ""}${result.warnings.length ? `; ${result.warnings.join("; ")}` : ""}`);
+      return sendJson(res, 200, { result, view: viewOf(taste.library, { name: nameOf(key) }) });
     }
     const pic = url.pathname.match(/^\/pictures\/([\w-]+)$/);
     if (pic) {
