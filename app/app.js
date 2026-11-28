@@ -268,12 +268,26 @@
     const ar = r.w && r.h ? `${r.w}/${r.h}` : "4/5";
     const src = picOf(r);
     return `<button class="card" data-id="${esc(r.id)}" aria-label="${esc(r.why || r.id)}">
-      <span class="pic" style="--ar:${ar}"><img data-id="${esc(r.id)}" ${src ? `src="${esc(src)}"` : ""} alt="" loading="lazy"></span>
+      <span class="pic" style="--ar:${ar}"><img data-id="${esc(r.id)}" ${src ? `src="${esc(src)}"` : ""} alt="" loading="lazy">${r.anim ? `<span class="motion" data-anim="${esc(r.anim)}"></span>` : ""}</span>
       <span class="flags">${r.status === "inbox" ? '<span class="newc">New</span>' : ""}${r.star ? "<span>★</span>" : ""}${r.motion ? "<span>GIF</span>" : ""}${pending.has(r.id) ? '<span class="edited">changed</span>' : ""}</span>
       <span class="meta"><span class="why">${esc(r.why || "No why yet")}</span><span class="chips"><span class="chip line">${esc(r.format[0] || KIND_NAMES[r.kind] || "?")}</span>${r.family ? `<span class="chip">${esc(lib.families[r.family]?.name || r.family)}</span>` : ""}</span></span>
     </button>`;
   }
-  function bindCards() { document.querySelectorAll(".card").forEach((el) => (el.onclick = () => openCard(el.dataset.id))); }
+  function bindCards() {
+    document.querySelectorAll(".card").forEach((el) => (el.onclick = () => openCard(el.dataset.id)));
+    document.querySelectorAll(".card .motion:not([data-seen])").forEach((m) => { m.dataset.seen = "1"; motionSeen.observe(m); });
+  }
+  // A moving card plays in the grid while it is on screen, and stops (and lets go of the file) when it leaves.
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const motionSeen = new IntersectionObserver((es) => {
+    for (const e of es) {
+      const m = e.target;
+      if (e.isIntersecting && !calm.matches && !m.firstChild) {
+        const src = m.dataset.anim;
+        m.innerHTML = /\.mp4$/.test(src) ? `<video src="${esc(src)}" autoplay loop muted playsinline></video>` : `<img src="${esc(src)}" alt="">`;
+      } else if (!e.isIntersecting && m.firstChild) m.innerHTML = "";
+    }
+  }, { rootMargin: "100px" });
   function more() {
     const next = list.slice(shown, shown + PAGE);
     for (const r of next) {
