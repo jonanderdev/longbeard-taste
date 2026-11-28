@@ -57,10 +57,10 @@ const pictures = () => (PICS ||= at(readJson(at(process.env.TASTE_CONFIG || "tas
 export const sourceOf = (c) => (c.source?.site ? "site" : c.source?.pins?.length && c.picture_from !== "figma" ? "pinterest" : "figma");
 
 // What is cached for a card: the file it is measured from, and the one to upload.
-export function imageInfo(c) {
+export function imageInfo(c, { pictures: picDir } = {}) {
   const from = sourceOf(c);
   // A card with no pin: a live site's capture, or its picture as cut from the old Figma board, in library/pictures/.
-  const path = from === "pinterest" ? find(cacheAt("images"), c.key) : find(cacheAt("crops"), c.id) || find(pictures(), c.id);
+  const path = from === "pinterest" ? find(cacheAt("images"), c.key) : find(cacheAt("crops"), c.id) || find(picDir || pictures(), c.id);
   const ref = from === "pinterest" ? c.key : from === "site" ? c.source.captured : c.figma?.image_hash;
   if (!path) return { from, path: null, ref };
   const buf = readFileSync(path);

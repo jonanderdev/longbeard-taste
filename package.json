@@ -16,9 +16,15 @@
     "tag-board": "node bin/tag-board.mjs",
     "export": "node bin/export.mjs",
     "dashboard": "node bin/dashboard.mjs",
-    "add": "node bin/add.mjs"
+    "add": "node bin/add.mjs",
+    "taste": "node bin/taste.mjs",
+    "find": "node bin/taste.mjs find",
+    "mcp": "node bin/mcp.mjs"
   },
   "dependencies": {
     "@jonandev/longbeard": "github:jonanderdev/longbeard#main"
+  },
+  "bin": {
+    "taste-mcp": "bin/mcp.mjs"
   }
 }

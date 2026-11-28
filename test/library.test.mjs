@@ -173,3 +173,48 @@ test("a tags line is read by Long Beard's own parser: old words, new words and a
   assert.ok(words.includes("serif") && words.includes("web-hero"));
   assert.ok(words.includes("type:mono") && !words.includes("mono"), "a word in two fields is offered as field:word");
 });
+
+test("the agent interface: find ranks by words and filters, propose checks every row first, the schema knows every part", async () => {
+  const { open } = await import("../src/api.mjs");
+  const { PARTS, KINDS } = await import("../src/vocab.mjs");
+  const { readFileSync } = await import("node:fs");
+  const dir = mkdtempSync(join(tmpdir(), "taste-api-"));
+  const a = derive(card("0001", { mine: { why: "dark footer with huge serif", tags: ["web-page", "serif"], categories: ["NAV"], star: true, meta: "" } }));
+  a.proposed = { ...(a.proposed || {}), parts: ["footer"], parts_by: "eye" };
+  const b = derive(card("0002", { mine: { why: "light poster", tags: ["poster"], categories: ["TYPE"], star: false, meta: "" } }));
+  const n = derive({ id: "0003", status: "inbox", mine: null, source: { pins: [] }, dates: { added: "2026-11-28" } });
+  saveLibrary({ ...libOf([a, b, n]), dir });
+  const t = open(dir);
+  assert.deepEqual(t.find({ q: "serif footer" }).cards.map((r) => r.id), ["0001"]);
+  assert.equal(t.find({ q: "serif nothinglikethis" }).total, 0, "every word must be found");
+  assert.deepEqual(t.find({ part: "footer,nav" }).cards.map((r) => r.id), ["0001"]);
+  assert.deepEqual(t.find({ kind: "poster" }).cards.map((r) => r.id), ["0002"]);
+  assert.equal(t.find({ star: true }).total, 1);
+  assert.equal(t.get("0001").record.id, "0001");
+  assert.equal(t.toTag().total, 1, "the new card with no tags waits to be looked at");
+  const bad = t.propose({ what: "parts", rows: [{ id: "0001", parts: "hero" }, { id: "0002", parts: "sidebar" }] });
+  assert.equal(bad.merged, 0);
+  assert.match(bad.problems.join(), /sidebar/);
+  assert.deepEqual(open(dir).get("0001").parts, ["footer"], "nothing written when any row is wrong");
+  assert.equal(t.propose({ what: "parts", rows: [{ id: "0001", parts: "footer cta" }] }).merged, 1);
+  assert.deepEqual(open(dir).get("0001").parts, ["footer", "cta"]);
+  const schema = JSON.parse(readFileSync(new URL("../schema/card.schema.json", import.meta.url)));
+  assert.deepEqual(schema.properties.mine.properties.parts.items.enum, Object.keys(PARTS));
+  assert.deepEqual(schema.properties.kind.properties.value.enum.filter(Boolean), KINDS);
+});
+
+test("the MCP server answers initialize, lists its tools and calls one", async () => {
+  const { spawn } = await import("node:child_process");
+  const dir = mkdtempSync(join(tmpdir(), "taste-mcp-"));
+  saveLibrary({ ...libOf([derive(card("0001"))]), dir });
+  const p = spawn(process.execPath, [new URL("../bin/mcp.mjs", import.meta.url).pathname, "--library", dir], { stdio: ["pipe", "pipe", "ignore"] });
+  const replies = [];
+  let buf = "";
+  const got = new Promise((ok) => p.stdout.on("data", (d) => { buf += d; const lines = buf.split("\n"); buf = lines.pop(); replies.push(...lines.map((l) => JSON.parse(l))); if (replies.length >= 3) ok(); }));
+  for (const [id, method, params] of [[1, "initialize", { protocolVersion: "2025-06-18" }], [2, "tools/list", {}], [3, "tools/call", { name: "taste_find", arguments: { part: "hero" } }]]) p.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
+  await got;
+  p.kill();
+  assert.equal(replies[0].result.serverInfo.name, "taste");
+  assert.ok(replies[1].result.tools.some((t) => t.name === "taste_propose"));
+  assert.equal(JSON.parse(replies[2].result.content[0].text).cards[0].id, "0001");
+});

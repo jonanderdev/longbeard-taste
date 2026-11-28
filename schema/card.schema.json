@@ -1,0 +1,301 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://taste.local/schema/card.schema.json",
+ "title": "Taste card",
+ "description": "One reference: library/cards/<id>.json. `mine` is the owner's and changes only by their edits; `proposed` is seen by looking or worked out; `profile` is measured; `source` is where it came from.",
+ "type": "object",
+ "required": [
+  "id",
+  "status",
+  "source",
+  "dates"
+ ],
+ "properties": {
+  "id": {
+   "type": "string",
+   "pattern": "^[0-9a-z]{4,}$",
+   "description": "Card id: zero-padded number, or n### for cards that came from the old board"
+  },
+  "status": {
+   "enum": [
+    "inbox",
+    "active",
+    "archived",
+    "removed"
+   ],
+   "description": "inbox: new, waiting to be kept or dropped. removed: dropped, kept on disk, never added again."
+  },
+  "key": {
+   "type": "string",
+   "description": "The Pinterest image key that links a card to its pins"
+  },
+  "mine": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "description": "The owner's own lines",
+   "properties": {
+    "why": {
+     "type": "string",
+     "description": "The move that makes it work, 4-12 words"
+    },
+    "tags": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Long Beard's two-layer vocabulary: look words, then about words (one format word)"
+    },
+    "parts": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "hero",
+       "nav",
+       "footer",
+       "index",
+       "article",
+       "product",
+       "pricing",
+       "about",
+       "contact",
+       "gallery",
+       "form",
+       "cta",
+       "features",
+       "testimonial",
+       "onboarding",
+       "settings",
+       "dashboard",
+       "mobile"
+      ]
+     },
+     "uniqueItems": true,
+     "description": "What the page or screen shows; set means the owner decided (even empty)"
+    },
+    "categories": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "HERO",
+       "LAYOUT",
+       "TYPE",
+       "COLOUR",
+       "IMAGERY",
+       "ILLUSTRATION",
+       "EFFECTS",
+       "MOTION",
+       "APP",
+       "DATA",
+       "NAV",
+       "COMPONENTS",
+       "EDITORIAL",
+       "BRAND"
+      ]
+     },
+     "description": "What a designer comes to it for, primary first"
+    },
+    "star": {
+     "type": "boolean"
+    },
+    "meta": {
+     "type": "string"
+    },
+    "gif": {},
+    "gif_url": {
+     "type": "string"
+    }
+   }
+  },
+  "proposed": {
+   "type": "object",
+   "description": "Seen by looking or worked out; shown dashed until kept",
+   "properties": {
+    "board": {
+     "type": "object",
+     "properties": {
+      "why": {
+       "type": "string"
+      },
+      "tags": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "categories": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "by": {
+       "type": "string"
+      },
+      "date": {
+       "type": "string"
+      }
+     }
+    },
+    "parts": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "hero",
+       "nav",
+       "footer",
+       "index",
+       "article",
+       "product",
+       "pricing",
+       "about",
+       "contact",
+       "gallery",
+       "form",
+       "cta",
+       "features",
+       "testimonial",
+       "onboarding",
+       "settings",
+       "dashboard",
+       "mobile"
+      ]
+     },
+     "uniqueItems": true
+    },
+    "parts_by": {
+     "type": "string"
+    },
+    "tags": {
+     "type": "object",
+     "description": "Tags mapped to Long Beard's look fields (picture, type, layout, colour\u2026)"
+    },
+    "tags_by": {
+     "enum": [
+      "board",
+      "proposed"
+     ]
+    }
+   }
+  },
+  "kind": {
+   "type": "object",
+   "properties": {
+    "value": {
+     "enum": [
+      "site",
+      "app",
+      "poster",
+      "print",
+      "packaging",
+      "object",
+      "type",
+      "illustration",
+      "brand",
+      null
+     ]
+    },
+    "by": {
+     "type": "string"
+    }
+   }
+  },
+  "about": {
+   "type": "object",
+   "description": "The about layer read from the tags: format, domain, mood, hue, density, subject"
+  },
+  "motion": {
+   "const": true,
+   "description": "Moves (a GIF): a flag, not a kind"
+  },
+  "source": {
+   "type": "object",
+   "properties": {
+    "site": {
+     "type": "string",
+     "format": "uri",
+     "description": "A live website: its address"
+    },
+    "captured": {
+     "type": "string",
+     "description": "When the site was captured (YYYY-MM-DD)"
+    },
+    "link": {
+     "type": "string"
+    },
+    "pins": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "url": {
+        "type": "string"
+       },
+       "image_url": {
+        "type": "string"
+       },
+       "title": {
+        "type": "string"
+       },
+       "description": {
+        "type": "string"
+       },
+       "alt_text": {
+        "type": "string"
+       },
+       "section": {
+        "type": "string"
+       },
+       "link": {
+        "type": "string"
+       },
+       "width": {
+        "type": "integer"
+       },
+       "height": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    "pin_gone": {
+     "type": "boolean"
+    }
+   }
+  },
+  "profile": {
+   "type": "object",
+   "description": "Measured by Long Beard's measure.mjs: exactly one entry of its profiles.json (shot, link, image: { traits, figure, common, loud }, page)"
+  },
+  "dates": {
+   "type": "object",
+   "properties": {
+    "added": {
+     "type": "string"
+    },
+    "edited": {
+     "type": "string"
+    },
+    "removed": {
+     "type": "string"
+    },
+    "measured": {
+     "type": "string"
+    }
+   }
+  },
+  "duplicate_of": {
+   "type": "string"
+  },
+  "figma": {
+   "type": "object",
+   "description": "Where the card was on the retired Figma board (history only)"
+  }
+ }
+}

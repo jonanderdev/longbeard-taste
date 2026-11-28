@@ -10,13 +10,13 @@
 // The proposal shows on the card in the dashboard; keeping or editing the card makes it yours.
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { at, cacheAt, loadConfig, today, writeIfChanged } from "../src/util.mjs";
-import { loadLibrary, saveLibrary } from "../src/library.mjs";
+import { at, cacheAt, loadConfig, writeIfChanged } from "../src/util.mjs";
+import { loadLibrary } from "../src/library.mjs";
 import { locate } from "../src/longbeard.mjs";
 import { imageInfo } from "../src/images.mjs";
 import { CATEGORIES, FACETS, PARTS } from "../src/vocab.mjs";
 import { needsParts } from "../src/cards.mjs";
-import { readTags } from "../src/tagline.mjs";
+import { open } from "../src/api.mjs";
 import { spawnSync } from "node:child_process";
 
 const config = loadConfig();
@@ -50,28 +50,16 @@ if (partsMode) {
     console.error("usage: npm run tag-board -- --parts --sheets | npm run tag-board -- --parts rows.tsv");
     process.exit(2);
   }
-  const problems = [];
-  const rows = [];
-  for (const [n, line] of readFileSync(arg, "utf8").split(/\r?\n/).entries()) {
-    if (!line.trim() || /^id\t/.test(line)) continue;
-    const [id, text = ""] = line.split("\t").map((x) => x.trim());
-    const c = lib.cards.get(id);
-    if (!c) { problems.push(`line ${n + 1}: no card ${id}`); continue; }
-    const words = text.toLowerCase().split(/[\s,]+/).filter(Boolean);
-    const parts = words.length === 1 && words[0] === "none" ? [] : [...new Set(words)];
-    const bad = parts.filter((w) => !(w in PARTS));
-    if (!words.length) problems.push(`line ${n + 1}: ${id} has no parts (write none)`);
-    if (bad.length) problems.push(`line ${n + 1}: ${id} parts not in the list: ${bad.join(", ")}`);
-    rows.push([c, parts]);
-  }
-  if (problems.length) {
-    console.error(`nothing merged:\n${problems.join("\n")}`);
+  const rows = readFileSync(arg, "utf8").split(/\r?\n/).filter((l) => l.trim() && !/^id\t/.test(l)).map((line) => {
+    const [id, parts = ""] = line.split("\t").map((x) => x.trim());
+    return { id, parts };
+  });
+  const r = open(lib.dir).propose({ what: "parts", rows });
+  if (r.problems.length) {
+    console.error(`nothing merged:\n${r.problems.join("\n")}`);
     process.exit(1);
   }
-  // Yours win: a card whose parts you set keeps them; the proposal is kept beside them.
-  for (const [c, parts] of rows) c.proposed = { ...(c.proposed || {}), parts, parts_by: "eye" };
-  saveLibrary(lib);
-  console.log(`proposed parts for ${rows.length} cards, ${[...lib.cards.values()].filter(needsParts).length} still to look at.`);
+  console.log(`proposed parts for ${r.merged} cards, ${r.left} still to look at.`);
   process.exit(0);
 }
 
@@ -102,34 +90,14 @@ if (!arg || !existsSync(arg)) {
   console.error("usage: npm run tag-board -- --sheets | rows.tsv | --parts --sheets | --parts rows.tsv");
   process.exit(2);
 }
-const known = new Set(Object.values(FACETS).flat());
-const problems = [];
-const rows = [];
-for (const [n, line] of readFileSync(arg, "utf8").split(/\r?\n/).entries()) {
-  if (!line.trim() || /^id\t/.test(line)) continue;
-  const [id, why = "", tagText = "", catText = ""] = line.split("\t").map((x) => x.trim());
-  const c = lib.cards.get(id);
-  if (!c) {
-    problems.push(`line ${n + 1}: no card ${id}`);
-    continue;
-  }
-  const tags = tagText.split(/\s+/).map((w) => w.toLowerCase()).filter(Boolean);
-  const categories = catText.split(/[·,]/).map((w) => w.trim().toUpperCase()).filter(Boolean);
-  // Words from either dictionary: the board's old one, or Long Beard's (read by its own parser).
-  const read = readTags(tags);
-  const bad = read ? [...read.unknown, ...read.ambiguous] : tags.filter((w) => !known.has(w));
-  const badCats = categories.filter((w) => !CATEGORIES.includes(w));
-  if (!why) problems.push(`line ${n + 1}: ${id} has no why`);
-  if (!(read ? read.about.format?.length : tags.some((w) => FACETS.FORMAT.includes(w)))) problems.push(`line ${n + 1}: ${id} has no FORMAT word`);
-  if (bad.length) problems.push(`line ${n + 1}: ${id} words not in the dictionary: ${bad.join(", ")}`);
-  if (!categories.length || badCats.length) problems.push(`line ${n + 1}: ${id} categories ${catText || "(none)"}: use ${CATEGORIES.join(" ")}`);
-  rows.push([c, { why, tags, categories, by: "eye", date: today() }]);
-}
-if (problems.length) {
-  console.error(`nothing merged:\n${problems.join("\n")}`);
+// The rows are checked and merged by the same code the agent interface uses (src/api.mjs).
+const rows = readFileSync(arg, "utf8").split(/\r?\n/).filter((l) => l.trim() && !/^id\t/.test(l)).map((line) => {
+  const [id, why = "", tags = "", categories = ""] = line.split("\t").map((x) => x.trim());
+  return { id, why, tags, categories };
+});
+const r = open(lib.dir).propose({ what: "tags", rows });
+if (r.problems.length) {
+  console.error(`nothing merged:\n${r.problems.join("\n")}`);
   process.exit(1);
 }
-for (const [c, board] of rows) c.proposed = { ...(c.proposed || {}), board };
-saveLibrary(lib);
-const left = [...lib.cards.values()].filter((c) => c.status !== "removed" && !c.mine?.tags?.length && !c.proposed?.board).length;
-console.log(`proposed lines for ${rows.length} cards, ${left} still untagged. Keep or edit them in the dashboard.`);
+console.log(`proposed lines for ${r.merged} cards, ${r.left} still untagged. Keep or edit them in the dashboard.`);

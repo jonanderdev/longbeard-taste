@@ -43,8 +43,29 @@ Other libraries: list them in `taste.config.json` under `dashboard.libraries`
 | `npm run add -- <url> …` | live websites into the library (`--from urls.txt` for a list, `--why "…"`) |
 | `npm run sync` | new pins from the export into the library (New), fetched and measured |
 | `npm run tag-board` | contact sheets of untagged cards (`--sheets`), and merging the rows written from them; `--parts` does the same for parts |
+| `npm run taste -- <command>` | the agent interface as JSON: `info`, `vocabulary`, `find`, `get`, `to-tag`, `propose`, `add`, `edit`, `export` (`npm run find` is find) |
+| `npm run mcp` | the same as an MCP server over stdio (`.mcp.json` registers it) |
 | `npm run export` | a slice of the library as a folder for a Long Beard project: `profiles.json`, `board.md`; `--kind`, `--part`, `--tag`, `--star`; `--urls` points pictures at the pins' originals |
 | `npm run fetch` / `tag` / `test` | rebuild the picture cache; Long Beard's tag.mjs; tests |
+
+## For agents
+
+Taste is made to be used by agents first; the dashboard is for you to curate. Three ways in,
+the same calls (`src/api.mjs`, typed in `src/api.d.ts`; files on disk in `schema/`):
+
+- **MCP server**, local, over stdio: `npm run mcp`. `.mcp.json` registers it, so Claude Code
+  opened on this repo (on your laptop or in a cloud session) has the `taste_*` tools: `info`,
+  `vocabulary`, `find`, `get` (with the picture), `to_tag` (pictures waiting to be looked at),
+  `propose` (tags and parts seen, as a proposal), `add` (live websites), `edit`, `export`.
+  Elsewhere: `claude mcp add taste -- node /path/to/bin/mcp.mjs`, or command `node`, args
+  `["/path/to/bin/mcp.mjs", "--library", "/path/to/library"]` in any MCP client.
+- **CLI**, JSON out: `npm run -s taste -- find --part nav --q "serif"`, `get <id>`, `to-tag`,
+  `propose`, `add`, `edit`, `export`; `npm run -s find -- …` for short.
+- **Code**: `import { open } from "./src/api.mjs"` for questions over the whole library.
+
+The `taste` skill (`.claude/skills/taste`) tells an agent how to use them; `taste-sync` keeps
+the library up to date. Cloud agents work on a clone of the repo and commit what they change,
+so your laptop, the dashboard and every agent share one library through git.
 
 ## Hosting the dashboard on Netlify
 
@@ -70,6 +91,8 @@ not added again.
 - `library/cards/<id>.json`: the full record. Its `profile` has exactly the shape of one
   entry in Long Beard's `profiles.json`, so Long Beard reads it with no conversion.
 - `library/pictures/`: pictures of cards that have no pin (live websites' captures).
+- `schema/`: JSON Schemas for a card, a compact reference (what `find` returns), the
+  dashboard's library file and an Export edits file.
 
 Kinds: site, app, poster, print, packaging, object, type, illustration, brand. Motion is a
 flag (`motion: true`), not a kind. A live website is a site with `source.site`.

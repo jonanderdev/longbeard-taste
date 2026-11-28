@@ -1,0 +1,129 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://taste.local/schema/ref.schema.json",
+ "title": "Taste reference (compact)",
+ "description": "What find, get and to-tag return for each card (src/api.mjs refOf).",
+ "type": "object",
+ "required": [
+  "id",
+  "kind",
+  "parts",
+  "tags",
+  "why",
+  "star",
+  "status"
+ ],
+ "properties": {
+  "id": {
+   "type": "string",
+   "pattern": "^[0-9a-z]{4,}$",
+   "description": "Card id: zero-padded number, or n### for cards that came from the old board"
+  },
+  "kind": {
+   "enum": [
+    "site",
+    "app",
+    "poster",
+    "print",
+    "packaging",
+    "object",
+    "type",
+    "illustration",
+    "brand",
+    null
+   ]
+  },
+  "format": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "parts": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "enum": [
+     "hero",
+     "nav",
+     "footer",
+     "index",
+     "article",
+     "product",
+     "pricing",
+     "about",
+     "contact",
+     "gallery",
+     "form",
+     "cta",
+     "features",
+     "testimonial",
+     "onboarding",
+     "settings",
+     "dashboard",
+     "mobile"
+    ]
+   },
+   "uniqueItems": true
+  },
+  "tags": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "why": {
+   "type": "string"
+  },
+  "categories": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "star": {
+   "type": "boolean"
+  },
+  "status": {
+   "enum": [
+    "inbox",
+    "active",
+    "archived"
+   ]
+  },
+  "yours": {
+   "type": "object",
+   "properties": {
+    "tags": {
+     "type": "boolean"
+    },
+    "parts": {
+     "type": "boolean"
+    }
+   },
+   "description": "Whether tags and parts are the owner's, or proposed"
+  },
+  "motion": {
+   "type": "boolean"
+  },
+  "site": {
+   "type": "string"
+  },
+  "pin": {
+   "type": "string"
+  },
+  "picture": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Where the picture is: an https address, or library:pictures/<id> for a live site's capture"
+  },
+  "added": {
+   "type": [
+    "string",
+    "null"
+   ]
+  }
+ }
+}

@@ -1,0 +1,228 @@
+// Taste's core API: everything an agent (or a script, or the MCP server, or the CLI) does with a
+// library, in one place. The library is plain JSON on disk; this reads it, asks it questions and
+// writes it back, keeping the rules: your own lines (`mine`) are changed only by edits you make,
+// what is seen by looking is a proposal (`proposed`), nothing is deleted.
+//
+//   import { open } from "./src/api.mjs";
+//   const taste = open();                                   // the library in taste.config.json, or open("path/to/library")
+//   taste.find({ part: "nav", q: "serif", limit: 10 })      // → { total, cards: [Ref] }
+//   taste.get("0421")                                       // → Ref with the whole record
+//   await taste.picture("0421")                             // → { mime, data } (base64) to look at
+//   taste.toTag({ what: "parts" })                          // → cards waiting to be looked at
+//   taste.propose({ what: "parts", rows: [{ id, parts }] }) // → what was seen, as a proposal
+//   await taste.add([{ url, why }])                         // → live websites, captured and measured
+//   await taste.edit([{ id, star: true }])                  // → your edits, as the dashboard makes them
+//   taste.export({ kind: "site", part: "hero" })            // → { refs, board } for Long Beard
+//
+// Types are in src/api.d.ts; the files on disk are described in schema/.
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { extname, isAbsolute, join } from "node:path";
+import { at, cacheAt, loadConfig, today } from "./util.mjs";
+import { loadLibrary, saveLibrary } from "./library.mjs";
+import { derive, needsParts, partsOf, tagsOf } from "./cards.mjs";
+import { applyEdits } from "./edits.mjs";
+import { addSites } from "./sites.mjs";
+import { exportSlice, matches } from "./export.mjs";
+import { imageInfo } from "./images.mjs";
+import { locate } from "./longbeard.mjs";
+import { measureCards } from "./measure.mjs";
+import { readTags, vocabulary as tagWords } from "./tagline.mjs";
+import { CATEGORIES, FACETS, KINDS, PARTS } from "./vocab.mjs";
+import { thumbOf } from "./view.mjs";
+
+const MIME = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp" };
+
+export function libraryDir(dir) {
+  if (dir) return isAbsolute(dir) ? dir : join(process.cwd(), dir);
+  return at(loadConfig().library || "library");
+}
+
+// One reference, compact: what an agent needs to choose, nothing it has to skip over.
+export function refOf(c) {
+  const pin = c.source?.pins?.find((p) => p.image_url) || null;
+  return {
+    id: c.id,
+    kind: c.kind?.value || null,
+    format: c.about?.format || [],
+    parts: partsOf(c),
+    tags: tagsOf(c),
+    why: c.mine?.why || c.proposed?.board?.why || "",
+    categories: c.mine?.categories?.length ? c.mine.categories : c.proposed?.board?.categories || [],
+    star: !!c.mine?.star,
+    status: c.status,
+    yours: { tags: !!c.mine?.tags?.length, parts: !!c.mine?.parts },
+    ...(c.motion ? { motion: true } : {}),
+    ...(c.source?.site ? { site: c.source.site } : {}),
+    ...(pin?.url ? { pin: pin.url } : {}),
+    picture: thumbOf(pin?.image_url, "736x") || (c.source?.site ? `library:pictures/${c.id}` : null),
+    added: c.dates?.added || null,
+  };
+}
+
+// Relevance for a free-text ask: each word counts where it is found, tags and parts most.
+function score(c, words) {
+  if (!words.length) return 0;
+  const tags = tagsOf(c).join(" ").toLowerCase(), parts = partsOf(c).join(" "), why = (c.mine?.why || c.proposed?.board?.why || "").toLowerCase();
+  const other = [c.kind?.value, ...(c.about?.format || []), ...(c.mine?.categories || []), c.source?.site].filter(Boolean).join(" ").toLowerCase();
+  let s = 0;
+  for (const w of words) {
+    const hit = (tags.split(/\s+/).includes(w) || parts.split(/\s+/).includes(w) ? 3 : 0) + (tags.includes(w) ? 1 : 0) + (why.includes(w) ? 2 : 0) + (other.includes(w) ? 1 : 0);
+    if (!hit) return -1; // every word must be found somewhere
+    s += hit;
+  }
+  return s + (c.mine?.star ? 0.5 : 0);
+}
+
+export function open(dir) {
+  const lib = loadLibrary(libraryDir(dir));
+  const pictures = join(lib.dir, "pictures");
+  const all = () => [...lib.cards.values()];
+  const card = (id) => {
+    const c = lib.cards.get(String(id));
+    if (!c) throw new Error(`no card ${id}`);
+    return c;
+  };
+
+  return {
+    dir: lib.dir,
+    library: lib,
+
+    // What is in the library, at a glance.
+    info() {
+      const live = all().filter((c) => matches(c));
+      const count = (f) => live.reduce((m, c) => { for (const k of [].concat(f(c))) m[k] = (m[k] || 0) + 1; return m; }, {});
+      return {
+        dir: lib.dir,
+        references: live.length,
+        new: live.filter((c) => c.status === "inbox").length,
+        starred: live.filter((c) => c.mine?.star).length,
+        live_sites: live.filter((c) => c.source?.site).length,
+        kinds: count((c) => c.kind?.value || "none"),
+        parts: count((c) => partsOf(c)),
+        untagged: live.filter((c) => !tagsOf(c).length).length,
+        parts_to_look_at: live.filter(needsParts).length,
+      };
+    },
+
+    // The words a filter, a tag or a part can use, each with what it means.
+    vocabulary() {
+      return { kinds: KINDS, formats: FACETS.FORMAT, parts: PARTS, categories: CATEGORIES, tags: tagWords() };
+    },
+
+    // Search: filters (kind, format, part, tag: a list or "a,b" is OR; filters together are AND;
+    // star, motion, site, status) and q, free words that must all be found. Sorted by relevance
+    // when q is given, else newest first (sort: "new" | "old").
+    find({ q = "", limit = 20, offset = 0, sort, ...filter } = {}) {
+      const words = String(q).toLowerCase().split(/\s+/).filter(Boolean);
+      let hits = all().filter((c) => matches(c, filter)).map((c) => [c, score(c, words)]).filter(([, s]) => s >= 0);
+      const byNew = (a, b) => (b[0].dates?.added || "").localeCompare(a[0].dates?.added || "") || b[0].id.localeCompare(a[0].id, undefined, { numeric: true });
+      if (words.length && sort !== "new" && sort !== "old") hits.sort((a, b) => b[1] - a[1] || byNew(a, b));
+      else hits.sort(sort === "old" ? (a, b) => -byNew(a, b) : byNew);
+      return { total: hits.length, offset, cards: hits.slice(offset, offset + Math.max(1, Math.min(200, limit))).map(([c]) => refOf(c)) };
+    },
+
+    // One reference, with its whole record (profile, sources, dates, proposals).
+    get(id) {
+      const c = card(id);
+      return { ...refOf(c), record: c };
+    },
+
+    // The picture to look at: Pinterest's 736 px copy, or a live site's capture (its first
+    // screens, shrunk when ffmpeg is there). { mime, data } in base64, or { error }.
+    async picture(id, { fetchImpl = fetch } = {}) {
+      const c = card(id);
+      const pin = c.source?.pins?.find((p) => p.image_url);
+      const url = thumbOf(pin?.image_url, "736x");
+      if (url) {
+        try {
+          const res = await fetchImpl(url);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return { mime: "image/jpeg", data: Buffer.from(await res.arrayBuffer()).toString("base64"), from: url };
+        } catch (e) {
+          const info = imageInfo(c, { pictures });
+          if (!info.path) return { error: `could not fetch ${url}: ${e.message}` };
+        }
+      }
+      const info = imageInfo(c, { pictures });
+      if (!info.path) return { error: "no picture on disk (npm run fetch)" };
+      let path = info.path;
+      if (statSync(path).size > 1_500_000 && spawnSync("ffmpeg", ["-version"]).status === 0) {
+        const small = cacheAt(`look-${c.id}.jpg`);
+        spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", path, "-vf", "scale='min(1200,iw)':-2,crop=iw:'min(ih,iw*1.6)':0:0", "-q:v", "4", small]);
+        if (existsSync(small)) path = small;
+      }
+      return { mime: MIME[extname(path).toLowerCase()] || "image/jpeg", data: readFileSync(path).toString("base64"), from: path };
+    },
+
+    // Cards waiting to be looked at: what: "tags" (no tags at all) or "parts" (pages and screens).
+    toTag({ what = "tags", limit = 12 } = {}) {
+      const todo = all().filter((c) => (what === "parts" ? needsParts(c) : c.status !== "removed" && !c.duplicate_of && !c.mine?.tags?.length && !c.proposed?.board));
+      const hint = (c) => { const p = c.source?.pins?.[0] || {}; return [p.title, p.description, p.alt_text, p.section].filter(Boolean).join(" · ").slice(0, 200); };
+      return { total: todo.length, cards: todo.slice(0, limit).map((c) => ({ ...refOf(c), hint: hint(c) })) };
+    },
+
+    // What was seen by looking, as a proposal the user keeps or edits in the dashboard. All rows
+    // are checked first; any problem and nothing is written.
+    //   what "tags":  rows [{ id, why, tags: [..] | "a b", categories: [..] | "A · B" }]
+    //   what "parts": rows [{ id, parts: [..] | "a b" | "none" }]
+    propose({ what = "tags", rows = [] } = {}) {
+      const problems = [];
+      const ok = [];
+      const words = (x) => (Array.isArray(x) ? x : String(x || "").split(/[\s,·]+/)).map((w) => String(w).trim()).filter(Boolean);
+      for (const r of rows) {
+        const c = lib.cards.get(String(r?.id));
+        if (!c) { problems.push(`${r?.id}: no such card`); continue; }
+        if (what === "parts") {
+          const ws = words(r.parts).map((w) => w.toLowerCase());
+          const parts = ws.length === 1 && ws[0] === "none" ? [] : [...new Set(ws)];
+          const bad = parts.filter((w) => !(w in PARTS));
+          if (!ws.length) problems.push(`${c.id}: no parts (write "none" if it shows none)`);
+          if (bad.length) problems.push(`${c.id}: parts not in the list: ${bad.join(", ")} (see vocabulary().parts)`);
+          ok.push(() => { c.proposed = { ...(c.proposed || {}), parts, parts_by: "eye" }; });
+        } else {
+          const tags = words(r.tags).map((w) => w.toLowerCase());
+          const categories = words(r.categories).map((w) => w.toUpperCase());
+          const why = String(r.why || "").trim();
+          const read = readTags(tags);
+          const known = new Set(Object.values(FACETS).flat());
+          const bad = read ? [...read.unknown, ...read.ambiguous] : tags.filter((w) => !known.has(w));
+          if (!why) problems.push(`${c.id}: no why`);
+          if (!(read ? read.about.format?.length : tags.some((w) => FACETS.FORMAT.includes(w)))) problems.push(`${c.id}: no format word (see vocabulary().formats)`);
+          if (bad.length) problems.push(`${c.id}: words not in the vocabulary: ${bad.join(", ")}`);
+          const badCats = categories.filter((w) => !CATEGORIES.includes(w));
+          if (!categories.length || badCats.length) problems.push(`${c.id}: categories ${categories.join(" ") || "(none)"}: use ${CATEGORIES.join(" ")}`);
+          ok.push(() => { c.proposed = { ...(c.proposed || {}), board: { why, tags, categories, by: "eye", date: today() } }; derive(c); });
+        }
+      }
+      if (problems.length || !rows.length) return { merged: 0, problems: problems.length ? problems : ["no rows"] };
+      for (const f of ok) f();
+      saveLibrary(lib);
+      return { merged: ok.length, problems: [], left: this.toTag({ what, limit: 0 }).total };
+    },
+
+    // Live websites: [{ url, why? }] or ["https://…"]. Captured full page, measured, saved.
+    async add(sites, { capture, log } = {}) {
+      const list = (Array.isArray(sites) ? sites : [sites]).map((s) => (typeof s === "string" ? { url: s, why: "" } : { url: s.url || s.add, why: s.why || "" }));
+      const r = await addSites(lib, list, { capture, log });
+      const lb = r.added.length && !capture ? locate() : null;
+      if (lb?.dir) measureCards(r.added.map((id) => lib.cards.get(id)), lb, { log });
+      saveLibrary(lib);
+      return { ...r, cards: r.added.map((id) => refOf(lib.cards.get(id))) };
+    },
+
+    // Edits as the dashboard makes them (why, tags, parts, categories, star, status, { add }).
+    async edit(edits, opts = {}) {
+      const r = applyEdits(lib, edits);
+      const added = r.adds.length ? await this.add(r.adds, opts) : null;
+      saveLibrary(lib);
+      return { edited: r.cards, skipped: r.skipped, warnings: r.warnings, ...(added ? { added: added.added, failed: added.failed } : {}) };
+    },
+
+    // A slice for Long Beard: { refs, board }. With dir, pictures that have no address are copied
+    // into dir/refs; without, pictures go by their pin's address.
+    export(filter = {}, { dir = null, root = null } = {}) {
+      return exportSlice(lib, filter, { dir, urls: true, root });
+    },
+  };
+}

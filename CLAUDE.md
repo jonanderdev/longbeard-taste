@@ -20,6 +20,13 @@ network).
 Taste collects and tags the user's own references. It does not search the web: lists of URLs
 come from the user (or a search they run elsewhere) and go in with `npm run add -- --from`.
 
+## Using the library
+
+The agent interface is `src/api.mjs` (typed in `src/api.d.ts`), served as the `taste_*` MCP
+tools (`bin/mcp.mjs`, registered in `.mcp.json`) and as JSON on the command line
+(`npm run -s taste -- <command>`). The `taste` skill says how to find, look, add, propose and
+export. Keep the three in step: a new capability goes into the API first.
+
 ## A sync, end to end
 
 Follow `.claude/skills/taste-sync/SKILL.md`: bring in edits saved in the published dashboard or

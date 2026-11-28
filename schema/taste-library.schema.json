@@ -1,0 +1,142 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://taste.local/schema/taste-library.schema.json",
+ "title": "Taste library file",
+ "description": "One file the dashboard opens (npm run dashboard -- --file, or Export): light rows, the vocabulary and the parts.",
+ "type": "object",
+ "required": [
+  "format",
+  "version",
+  "cards"
+ ],
+ "properties": {
+  "format": {
+   "const": "taste-library"
+  },
+  "version": {
+   "const": 1
+  },
+  "name": {
+   "type": "string"
+  },
+  "made": {
+   "type": "string"
+  },
+  "cards": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "status",
+     "tags",
+     "parts"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[0-9a-z]{4,}$",
+      "description": "Card id: zero-padded number, or n### for cards that came from the old board"
+     },
+     "status": {
+      "type": "string"
+     },
+     "kind": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "format": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "tags": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "parts": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "parts_yours": {
+      "type": "boolean"
+     },
+     "yours": {
+      "type": "boolean"
+     },
+     "why": {
+      "type": "string"
+     },
+     "cats": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "star": {
+      "type": "boolean"
+     },
+     "motion": {
+      "type": "boolean"
+     },
+     "thumb": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "big": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "anim": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "link": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "site": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "pic": {
+      "type": "string",
+      "description": "A data: URI, for pictures that have no address"
+     }
+    }
+   }
+  },
+  "vocabulary": {
+   "type": "array"
+  },
+  "parts": {
+   "type": "object"
+  },
+  "categories": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "thumbs": {
+   "type": "integer"
+  }
+ }
+}

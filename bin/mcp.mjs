@@ -1,0 +1,123 @@
+#!/usr/bin/env node
+// Taste as an MCP server, over stdio: any agent that speaks MCP can search your library, look at
+// the pictures, add live websites, propose tags and parts it sees, apply your edits and export a
+// slice. It runs on your machine, on your files: no account, no server, no key.
+//
+//   npm run mcp                                  the library in taste.config.json
+//   node bin/mcp.mjs --library ~/taste/library   another library folder (or TASTE_LIBRARY)
+//
+// Claude Code:  claude mcp add taste -- node /path/to/longbeard-taste/bin/mcp.mjs
+// Other clients: command "node", args ["/path/to/longbeard-taste/bin/mcp.mjs"].
+// No dependency: the protocol (JSON-RPC, one message a line) is small enough to speak directly.
+import { createInterface } from "node:readline";
+import { open } from "../src/api.mjs";
+import { loadEnv } from "../src/util.mjs";
+
+loadEnv();
+const argv = process.argv.slice(2);
+const libArg = argv.includes("--library") ? argv[argv.indexOf("--library") + 1] : process.env.TASTE_LIBRARY;
+const VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
+const log = (...a) => console.error("[taste]", ...a);
+
+const FILTER = {
+  q: { type: "string", description: "Free words that must all be found (in why, tags, parts, kind, format). Ranks by relevance." },
+  kind: { type: "string", description: "site, app, poster, print, packaging, object, type, illustration, brand; several as a,b" },
+  part: { type: "string", description: "What a page or screen shows: hero, nav, footer, index, article, product, pricing, about, contact, gallery, form, cta, features, testimonial, onboarding, settings, dashboard, mobile; several as a,b (any)" },
+  tag: { type: "string", description: "Tag words from taste_vocabulary; several as a,b (any)" },
+  format: { type: "string", description: "web-hero, web-page, web-section, app-screens, poster, logo-mark…; several as a,b" },
+  star: { type: "boolean", description: "Only starred (the owner's favourites)" },
+  motion: { type: "boolean", description: "Only moving references (GIFs)" },
+  site: { type: "boolean", description: "Only live websites" },
+  status: { type: "string", enum: ["active", "inbox"], description: "inbox: new, not yet kept by the owner" },
+};
+const TOOLS = [
+  { name: "taste_info", description: "What is in the reference library: counts by kind and part, how many are new, starred, untagged.", inputSchema: { type: "object", properties: {} } },
+  { name: "taste_vocabulary", description: "Every word a filter or a tag can use (kinds, formats, parts, categories, tag words), each with what it means. Read it before filtering by tag or proposing tags.", inputSchema: { type: "object", properties: {} } },
+  { name: "taste_find", description: "Search the library. Returns compact references (id, kind, format, parts, tags, why, star, site, picture address). Set pictures to also see the first few.", inputSchema: { type: "object", properties: { ...FILTER, limit: { type: "integer", default: 20, maximum: 200 }, offset: { type: "integer", default: 0 }, sort: { type: "string", enum: ["relevance", "new", "old"] }, pictures: { type: "integer", description: "Show the pictures of the first N results (at most 8)", default: 0, maximum: 8 } } } },
+  { name: "taste_get", description: "One reference in full (its record: measured profile, sources, dates, proposals) and its picture.", inputSchema: { type: "object", properties: { id: { type: "string" }, picture: { type: "boolean", default: true } }, required: ["id"] } },
+  { name: "taste_to_tag", description: "References waiting to be looked at, with their pictures: what 'tags' (no tags yet) or 'parts' (web pages and app screens with no parts). Look, then call taste_propose.", inputSchema: { type: "object", properties: { what: { type: "string", enum: ["tags", "parts"], default: "tags" }, limit: { type: "integer", default: 6, maximum: 8 } } } },
+  { name: "taste_propose", description: "Write what you saw as a proposal the owner keeps or edits (never their own lines). All rows are checked first; with any problem nothing is written and the problems are returned. tags rows: { id, why (4-12 words, the move that makes it work), tags (vocabulary words, look layer then about layer, one format word required), categories (from vocabulary) }. parts rows: { id, parts ('hero nav footer', or 'none') }.", inputSchema: { type: "object", properties: { what: { type: "string", enum: ["tags", "parts"] }, rows: { type: "array", items: { type: "object", properties: { id: { type: "string" }, why: { type: "string" }, tags: { type: ["string", "array"] }, categories: { type: ["string", "array"] }, parts: { type: ["string", "array"] } }, required: ["id"] } } }, required: ["what", "rows"] } },
+  { name: "taste_add", description: "Add live websites: each is captured full page, measured, and becomes a reference that opens the site. Needs Chrome on this machine. Addresses already in the library are skipped.", inputSchema: { type: "object", properties: { sites: { type: "array", items: { type: "object", properties: { url: { type: "string" }, why: { type: "string" } }, required: ["url"] } } }, required: ["sites"] } },
+  { name: "taste_edit", description: "Apply edits the owner asked for, in the dashboard's shape: { id, why?, tags?, parts?, categories?, star?, status? ('active' keeps a new one, 'removed' drops it; nothing is deleted) }. Only on the owner's word: these are their own lines.", inputSchema: { type: "object", properties: { edits: { type: "array", items: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } } }, required: ["edits"] } },
+  { name: "taste_export", description: "A slice of the library for a design project, in Long Beard's format: { refs } (profiles.json: measured profile, tags, note, taste) and board.md. Same filters as taste_find.", inputSchema: { type: "object", properties: { ...FILTER, ids: { type: "string", description: "Exactly these ids, a,b,c" } } } },
+];
+
+let taste = null;
+const lib = () => (taste ||= open(libArg));
+const text = (x) => ({ type: "text", text: typeof x === "string" ? x : JSON.stringify(x, null, 1) });
+async function images(ids) {
+  const out = [];
+  for (const id of ids) {
+    const p = await lib().picture(id);
+    if (p.data) out.push(text(`picture ${id}`), { type: "image", data: p.data, mimeType: p.mime });
+    else out.push(text(`picture ${id}: ${p.error}`));
+  }
+  return out;
+}
+
+async function call(name, a = {}) {
+  const t = lib();
+  if (name === "taste_info") return [text(t.info())];
+  if (name === "taste_vocabulary") return [text(t.vocabulary())];
+  if (name === "taste_find") {
+    const { pictures = 0, sort, ...f } = a;
+    const r = t.find({ ...f, sort: sort === "relevance" ? undefined : sort });
+    return [text(r), ...(await images(r.cards.slice(0, Math.min(8, pictures)).map((c) => c.id)))];
+  }
+  if (name === "taste_get") return [text(t.get(a.id)), ...(a.picture === false ? [] : await images([a.id]))];
+  if (name === "taste_to_tag") {
+    const r = t.toTag({ what: a.what || "tags", limit: Math.min(8, a.limit || 6) });
+    return [text(r), ...(await images(r.cards.map((c) => c.id)))];
+  }
+  if (name === "taste_propose") {
+    const r = t.propose({ what: a.what, rows: a.rows || [] });
+    return [text(r), ...(r.problems.length ? [] : [])];
+  }
+  if (name === "taste_add") return [text(await t.add(a.sites || [], { log }))];
+  if (name === "taste_edit") return [text(await t.edit(a.edits || [], { log }))];
+  if (name === "taste_export") {
+    const r = t.export(a);
+    return [text({ refs: r.refs, skipped: r.skipped }), text(r.board)];
+  }
+  throw new Error(`unknown tool ${name}`);
+}
+
+const send = (msg) => process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...msg })}\n`);
+async function handle(m) {
+  const { id, method, params = {} } = m;
+  if (id === undefined) return; // a notification (initialized, cancelled): nothing to answer
+  try {
+    if (method === "initialize") {
+      const v = VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0];
+      return send({ id, result: { protocolVersion: v, capabilities: { tools: {} }, serverInfo: { name: "taste", version: "0.2.0" }, instructions: "A reference library the owner keeps: design references (sites, apps, posters, brands…) with tags, the parts a page shows, a why, and pictures. Use taste_find to search, taste_get or pictures to look. What you see by looking goes in with taste_propose, as a proposal; the owner's own lines change only with taste_edit, on their word. Read taste_vocabulary before using tag words." } });
+    }
+    if (method === "ping") return send({ id, result: {} });
+    if (method === "tools/list") return send({ id, result: { tools: TOOLS } });
+    if (method === "tools/call") {
+      try {
+        return send({ id, result: { content: await call(params.name, params.arguments || {}) } });
+      } catch (e) {
+        return send({ id, result: { content: [text(`error: ${e.message}`)], isError: true } });
+      }
+    }
+    send({ id, error: { code: -32601, message: `method not found: ${method}` } });
+  } catch (e) {
+    send({ id, error: { code: -32603, message: e.message } });
+  }
+}
+
+const rl = createInterface({ input: process.stdin });
+const queue = [];
+let busy = false;
+rl.on("line", async (line) => {
+  if (!line.trim()) return;
+  let m;
+  try { m = JSON.parse(line); } catch { return send({ id: null, error: { code: -32700, message: "parse error" } }); }
+  queue.push(m);
+  if (busy) return;
+  busy = true;
+  while (queue.length) await handle(queue.shift());
+  busy = false;
+});
+rl.on("close", () => process.exit(0));
+log(`ready (library: ${libArg || "from taste.config.json"})`);
