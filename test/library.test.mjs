@@ -294,3 +294,26 @@ test("an export passes Long Beard's references checker (skipped where that Long 
   assert.deepEqual(r.warnings, []);
   assert.equal(r.stars, 1);
 });
+
+test("tagging one at a time: look rows set parts and the fixed fields, keep tags; unsure ones are listed first for the owner", async () => {
+  const { open } = await import("../src/api.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "taste-look-"));
+  const a = derive(card("0001", { mine: { why: "big serif", tags: ["web-page", "serif"], categories: ["TYPE"], star: false, meta: "" } }));
+  saveLibrary({ ...libOf([a]), dir });
+  const t = open(dir);
+  assert.equal(t.toTag({ what: "look" }).total, 1);
+  const bad = t.propose({ what: "look", rows: [{ id: "0001", parts: "hero", layout: "zigzag", type: "serif", move: "huge word" }] });
+  assert.match(bad.problems.join(), /layout zigzag/);
+  const ok = t.propose({ what: "look", rows: [{ id: "0001", parts: "hero nav footer", layout: "columns", type: "serif", move: "headline cropped at the right edge", sure: "low" }] });
+  assert.deepEqual(ok.problems, []);
+  const r = open(dir).get("0001");
+  assert.deepEqual(r.parts, ["hero", "nav", "footer"]);
+  assert.equal(r.layout, "columns");
+  assert.equal(r.unsure, true);
+  assert.deepEqual(r.tags, ["web-page", "serif"], "the owner's tags are untouched");
+  assert.equal(open(dir).toTag({ what: "look" }).total, 0, "looked at once, not listed again");
+  assert.equal(open(dir).find({ layout: "columns", type: "serif" }).total, 1);
+  const row = viewOf(open(dir).library).cards[0];
+  assert.equal(row.face, "serif");
+  assert.equal(row.unsure, true);
+});

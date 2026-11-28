@@ -11,7 +11,7 @@
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const KIND_NAMES = { site: "Website", app: "App", poster: "Poster", print: "Print", packaging: "Packaging", object: "Object", type: "Type", illustration: "Illustration", brand: "Brand" };
-  const STATUS = [["all", "Everything"], ["review", "To review"], ["new", "New"], ["star", "Starred"], ["edited", "Changed, not saved"], ["untagged", "No tags yet"]];
+  const STATUS = [["all", "Everything"], ["review", "To review"], ["new", "New"], ["star", "Starred"], ["unsure", "Check these"], ["edited", "Changed, not saved"], ["untagged", "No tags yet"]];
   const PAGE = 90;
   // Quick finds: the searches a project starts from, one tap each. They combine with the filters.
   // Parts (hero, nav, footer…) are what a page or a screen shows, tagged by looking; the words of
@@ -53,7 +53,7 @@
   let libraries = [];        // local: other libraries the server knows
   const LOOK_NAMES = { light: "Light", dark: "Dark", portrait: "Portrait", landscape: "Landscape", square: "Square", long: "Full page", airy: "Airy", balanced: "Balanced", dense: "Dense", pictures: "Pictures", type: "Type", mixed: "Both" };
   const LOOK_KEYS = ["tone", "shape", "density", "lead"];
-  const blank = () => ({ status: "all", quick: null, kind: null, format: null, part: null, colour: null, tone: null, shape: null, density: null, lead: null, project: null, tags: new Set(), q: "" });
+  const blank = () => ({ layout: null, face: null, status: "all", quick: null, kind: null, format: null, part: null, colour: null, tone: null, shape: null, density: null, lead: null, project: null, tags: new Set(), q: "" });
   let F = blank();
   let sort = "new";
   let list = [], shown = 0, cols = [], heights = [];
@@ -92,6 +92,9 @@
     if (e.parts) { out.parts = e.parts.slice(); out.parts_yours = true; }
     if (e.status) out.status = e.status;
     if (e.projects) out.projects = e.projects.slice();
+    if (typeof e.layout === "string") { out.layout = e.layout || null; out.fields_yours = true; }
+    if (typeof e.type === "string") { out.face = e.type || null; out.fields_yours = true; }
+    if (typeof e.move === "string") { out.move = e.move || null; out.fields_yours = true; }
     if (e.tags || e.status === "active") out.yours = true;
     return out;
   }
@@ -231,6 +234,7 @@
       if (F.status === "star" && !r.star) return false;
       if (F.status === "edited" && !pending.has(r.id)) return false;
       if (F.status === "untagged" && r.tags.length) return false;
+      if (F.status === "unsure" && !r.unsure) return false;
     }
     if (skip !== "kind" && F.kind && r.kind !== F.kind) return false;
     if (skip !== "format" && F.format && !r.format.includes(F.format) && !r.tags.includes(F.format)) return false;
@@ -238,6 +242,8 @@
     if (skip !== "tags") for (const t of F.tags) if (!r.tags.includes(t)) return false;
     if (skip !== "colour" && F.colour && !(r.looks && (r.looks.ground === F.colour || (r.looks.accents || []).includes(F.colour)))) return false;
     for (const k of LOOK_KEYS) if (skip !== k && F[k] && r.looks?.[k] !== F[k]) return false;
+    if (skip !== "layout" && F.layout && r.layout !== F.layout) return false;
+    if (skip !== "face" && F.face && r.face !== F.face) return false;
     if (skip !== "project" && F.project && !(r.projects || []).includes(F.project)) return false;
     if (F.q) {
       const hay = `${r.id} ${r.why} ${r.tags.join(" ")} ${r.cats.join(" ")} ${r.parts.join(" ")} ${r.site || ""} ${KIND_NAMES[r.kind] || ""}`.toLowerCase();
@@ -272,6 +278,7 @@
       star: lib_.filter((r) => r.star && match(r, "status")).length,
       edited: all.filter((r) => pending.has(r.id) && match(r, "status")).length,
       untagged: lib_.filter((r) => !r.tags.length && match(r, "status")).length,
+      unsure: lib_.filter((r) => r.unsure && match(r, "status")).length,
     };
     facet($("#fStatus"), STATUS.filter(([k]) => k === "all" || st[k] || F.status === k).map(([k, l]) => [k, l, st[k]]), F.status, (k) => { F.status = k || "all"; renderAll(true); });
     const kinds = counts("kind", (r) => r.kind || "none");
@@ -295,6 +302,12 @@
       facet(el, [...m].map(([w, n]) => [w, LOOK_NAMES[w] || w, n]), F[k], (w) => { F[k] = w; renderAll(true); });
       el.parentElement.hidden = !m.size && !F[k];
     }
+    for (const [k, el, names] of [["layout", "#fLayout", lib.layouts], ["face", "#fFace", lib.types]]) {
+      const m = counts(k, (r) => (r[k] ? [r[k]] : []));
+      facet($(el), [...m].sort((a, b) => b[1] - a[1]).map(([w, n]) => [w, w.replace(/-/g, " "), n]), F[k], (w) => { F[k] = w; renderAll(true); });
+      $(el).querySelectorAll("button").forEach((b) => (b.title = names?.[b.dataset.k] || ""));
+      $(el).parentElement.hidden = !m.size && !F[k];
+    }
     const projects = counts("project", (r) => r.projects || []);
     $("#projectsBox").hidden = !projects.size && !F.project;
     facet($("#fProject"), [...projects].sort((a, b) => b[1] - a[1]).map(([p, n]) => [p, p, n]), F.project, (p) => { F.project = p; renderAll(true); });
@@ -307,7 +320,7 @@
   }
   function renderGrid(reset) {
     list = sorted([...rows.values()].filter((r) => match(r)));
-    const active = [F.quick && QUICK.find(([k]) => k === F.quick)[1], F.status !== "all" && STATUS.find(([k]) => k === F.status)[1], F.kind && (KIND_NAMES[F.kind] || F.kind), F.format, F.part && partName(F.part), F.colour, ...LOOK_KEYS.map((k) => F[k] && LOOK_NAMES[F[k]]), F.project && `for ${F.project}`, ...F.tags, F.q && `"${F.q}"`].filter(Boolean);
+    const active = [F.quick && QUICK.find(([k]) => k === F.quick)[1], F.status !== "all" && STATUS.find(([k]) => k === F.status)[1], F.kind && (KIND_NAMES[F.kind] || F.kind), F.format, F.part && partName(F.part), F.layout, F.face, F.colour, ...LOOK_KEYS.map((k) => F[k] && LOOK_NAMES[F[k]]), F.project && `for ${F.project}`, ...F.tags, F.q && `"${F.q}"`].filter(Boolean);
     const pool = [...rows.values()].filter((r) => (F.status === "review") === (r.status === "review")).length;
     $("#count").textContent = `${list.length.toLocaleString()} of ${pool.toLocaleString()}`;
     $("#active").textContent = active.length ? `· ${active.join(" · ")}` : "";
@@ -426,6 +439,7 @@
       ${ed ? `<div class="field addtag"><label for="dAdd">Add a tag</label><input type="text" id="dAdd" placeholder="Type a word, then Enter" autocomplete="off"><div class="sugg" id="dSugg" hidden></div></div>` : ""}
       <div class="field"><span class="lab">What a designer comes to it for</span><div class="chips" id="dCats"></div></div>
       ${r.looks ? `<div class="field"><span class="lab">Looks <span class="muted">(measured)</span></span><div class="chips">${[r.looks.ground && `${r.looks.ground} ground`, ...(r.looks.accents || []).map((a) => `${a} accent`), ...LOOK_KEYS.map((k) => r.looks[k] && LOOK_NAMES[r.looks[k]])].filter(Boolean).map((w) => `<span class="chip proposed">${esc(w)}</span>`).join("")}</div></div>` : ""}
+      <div class="field"><span class="lab">Layout, type and move ${r.fields_yours || !(r.layout || r.face || r.move) ? "" : '<span class="muted">(proposed by looking)</span>'}</span><div class="row"><select id="dLayout" ${ed ? "" : "disabled"} aria-label="Layout"><option value="">Layout</option>${Object.entries(lib.layouts || {}).map(([k, m]) => `<option value="${esc(k)}" title="${esc(m)}" ${r.layout === k ? "selected" : ""}>${esc(k)}</option>`).join("")}</select><select id="dFace" ${ed ? "" : "disabled"} aria-label="Type style"><option value="">Type</option>${Object.entries(lib.types || {}).map(([k, m]) => `<option value="${esc(k)}" title="${esc(m)}" ${r.face === k ? "selected" : ""}>${esc(k)}</option>`).join("")}</select></div><input type="text" id="dMove" ${ed ? "" : "readonly"} value="${esc(r.move || "")}" placeholder="The move, in a few words" autocomplete="off"></div>
       ${r.status !== "review" ? `<div class="field"><label for="dProj">Projects <span class="muted">(picked for, comma between)</span></label><input type="text" id="dProj" ${ed ? "" : "readonly"} value="${esc((r.projects || []).join(", "))}" autocomplete="off"></div>` : ""}
       <div class="field"><span class="lab">Parts it shows ${r.parts.length && !r.parts_yours ? '<span class="muted">(proposed by looking)</span>' : ""}</span><div class="chips" id="dParts"></div></div>
       ${r.status !== "inbox" && r.status !== "review" && ed ? `<div class="row"><span class="spacer"></span><button class="link" id="dRemove">Remove from library</button></div>` : ""}`;
@@ -447,6 +461,9 @@
     if ($("#dKeep")) $("#dKeep").onclick = () => { const k = rows.get(id); edit(id, { status: "active", tags: k.tags, ...(k.parts.length && !k.parts_yours ? { parts: k.parts } : {}) }); closeCard(); toast("Kept. Save to put it in your library."); };
     if ($("#dLike")) $("#dLike").onclick = () => { edit(id, { status: "active" }); closeCard(); toast(mode === "local" ? "Liked. Save to bring it in: captured, measured, then tagged by looking." : "Liked. It is brought in when your edits are applied: captured, measured, then tagged."); };
     if ($("#dNo")) $("#dNo").onclick = () => { edit(id, { status: "removed" }); closeCard(); toast("No. Save, and it is never offered again."); };
+    if ($("#dLayout")) $("#dLayout").onchange = (e) => edit(id, { layout: e.target.value });
+    if ($("#dFace")) $("#dFace").onchange = (e) => edit(id, { type: e.target.value });
+    if ($("#dMove")) $("#dMove").onchange = (e) => edit(id, { move: e.target.value });
     if ($("#dProj")) $("#dProj").onchange = (e) => edit(id, { projects: e.target.value.split(",").map((w) => w.trim()).filter(Boolean) });
     if ($("#dDrop")) $("#dDrop").onclick = () => { edit(id, { status: "removed" }); closeCard(); toast("Dropped. Save to take it out (nothing is deleted)."); };
     if ($("#dRemove")) $("#dRemove").onclick = (e) => { if (e.target.dataset.sure) { edit(id, { status: "removed" }); closeCard(); toast("Removed. Save to take it out (the card is kept, marked removed)."); } else { e.target.dataset.sure = "1"; e.target.textContent = "Click again to remove"; } };

@@ -173,6 +173,36 @@
    "items": {
     "type": "string"
    }
+  },
+  "layout": {
+   "enum": [
+    "split",
+    "grid",
+    "columns",
+    "centred",
+    "full-bleed",
+    "stacked",
+    "asymmetric",
+    "collage",
+    "list"
+   ]
+  },
+  "type": {
+   "enum": [
+    "serif",
+    "sans",
+    "mono",
+    "display",
+    "script",
+    "mixed",
+    "none"
+   ]
+  },
+  "move": {
+   "type": "string"
+  },
+  "unsure": {
+   "type": "boolean"
   }
  }
 }

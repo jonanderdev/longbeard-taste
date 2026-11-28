@@ -114,6 +114,33 @@
       "type": "string"
      },
      "description": "The projects the owner picked it for"
+    },
+    "layout": {
+     "enum": [
+      "split",
+      "grid",
+      "columns",
+      "centred",
+      "full-bleed",
+      "stacked",
+      "asymmetric",
+      "collage",
+      "list"
+     ]
+    },
+    "type": {
+     "enum": [
+      "serif",
+      "sans",
+      "mono",
+      "display",
+      "script",
+      "mixed",
+      "none"
+     ]
+    },
+    "move": {
+     "type": "string"
     }
    }
   },
@@ -144,6 +171,39 @@
       },
       "date": {
        "type": "string"
+      },
+      "layout": {
+       "enum": [
+        "split",
+        "grid",
+        "columns",
+        "centred",
+        "full-bleed",
+        "stacked",
+        "asymmetric",
+        "collage",
+        "list"
+       ]
+      },
+      "type": {
+       "enum": [
+        "serif",
+        "sans",
+        "mono",
+        "display",
+        "script",
+        "mixed",
+        "none"
+       ]
+      },
+      "move": {
+       "type": "string"
+      },
+      "sure": {
+       "enum": [
+        "low"
+       ],
+       "description": "Looked at and unsure: the owner checks it first"
       }
      }
     },
@@ -185,6 +245,11 @@
      "enum": [
       "board",
       "proposed"
+     ]
+    },
+    "parts_sure": {
+     "enum": [
+      "low"
      ]
     }
    }

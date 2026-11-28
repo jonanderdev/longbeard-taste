@@ -1,12 +1,13 @@
-# Tagging new pins by eye
+# Tagging by eye, one card at a time
 
-Input: contact sheets in `cache/tag-board/sheets/` (thumbnails labelled with the card id);
-full pictures listed in `cache/tag-board/untagged.tsv` (id → file), for a thumbnail too small
-to judge; hints in `cache/tag-board/hints.tsv` (id, pin title, description, alt text,
-Pinterest section, GIF): often noisy, trust the picture. The owner's style:
-`cache/tag-board/examples.tsv`. (`npm run tag-board -- --sheets` writes all of them.)
+Input: `npm run -s taste -- to-tag [--what look]` lists the ids, a hint for each (pin title,
+description, alt text: often noisy, trust the picture) and `examples`, the owner's own cards:
+read them first and match their style. Look at each card alone with `npm run -s taste -- look
+<id>` (MCP `taste_look`): the whole picture at full size, a long page in slices, top to bottom.
+Read every slice before writing its row.
 
-One row per card: `id<TAB>why<TAB>tags<TAB>categories`, no header, no quotes.
+**Tags rows** (`propose --what tags`), JSON: `{ "id", "why", "tags", "categories", "layout",
+"type", "move", "sure"? }`.
 
 - **why**: a short lowercase phrase, 4–12 words, the move that makes it work
   ("black serif on cream, one warm gradient"). No praise, no marketing words.
@@ -25,5 +26,19 @@ A GIF (marked in hints.tsv) moves: its thumbnail and its first frame are stills,
 frames from the cached file (Long Beard's `capture.mjs file:///<path> --out <scratch> --frames 12
 --every 200`) and tag what moves from them, never from the sheet.
 
-Check the file before handing it back: one line per thumbnail, every word from the lists.
+- **layout**: one word: split grid columns centred full-bleed stacked asymmetric collage list
+  (`vocabulary().layouts` says what each means). The page's main arrangement.
+- **type**: one word: serif sans mono display script mixed none. What type leads.
+- **move**: the one distinctive move, a few words ("headline cropped at the right edge").
+- **sure**: `"low"` when you are guessing (a tiny picture, a cut-off page): the owner checks
+  those first. Leave it out otherwise.
+
+**Look rows** (`propose --what look`), for cards that already have tags: `{ "id", "parts",
+"layout", "type", "move", "sure"? }`. **parts** (web pages and app screens): every part the
+picture shows, from `vocabulary().parts`: hero nav footer index article product pricing about
+contact gallery form cta features testimonial onboarding settings dashboard mobile, or `none`.
+A nav is any header with links or a menu button; a footer is the closing band; read the last
+slice for it.
+
+Check the rows before proposing: every word from the lists.
 Name any two cards that show the same picture: they are likely duplicates.

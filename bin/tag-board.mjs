@@ -24,7 +24,7 @@ const lib = loadLibrary(at(config.library || "library"));
 const argv = process.argv.slice(2);
 const partsMode = argv.includes("--parts");
 const arg = argv.filter((a) => a !== "--parts")[0];
-const untagged = [...lib.cards.values()].filter((c) => inLibrary(c) && !c.mine?.tags?.length && !c.proposed?.board);
+const untagged = [...lib.cards.values()].filter((c) => inLibrary(c) && !c.mine?.tags?.length && !c.proposed?.board?.tags);
 
 // Parts: what a web page or an app screen shows (hero, nav, footer…), several per card.
 if (partsMode) {

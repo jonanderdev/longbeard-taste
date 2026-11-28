@@ -1,9 +1,9 @@
 // What the dashboard reads: one light row per card, the vocabulary and the parts. The same
 // shape is served by the local server and written into a published bundle.
-import { partsOf, tagsOf } from "./cards.mjs";
+import { fieldOf, partsOf, tagsOf, unsureOf } from "./cards.mjs";
 import { looksFor, SWATCH } from "./looks.mjs";
 import { vocabulary } from "./tagline.mjs";
-import { CATEGORIES, PARTS } from "./vocab.mjs";
+import { CATEGORIES, LAYOUTS, PARTS, TYPES } from "./vocab.mjs";
 
 // Pinterest keeps a 236 px wide JPEG of every pin beside its original, whatever the original's type.
 export const thumbOf = (url, size = "236x") => {
@@ -39,6 +39,11 @@ export function rowOf(c) {
     site: c.source?.site || cand?.site || null,
     projects: c.mine?.projects || [],
     looks: looksFor(c),
+    layout: fieldOf(c, "layout"),
+    face: fieldOf(c, "type"),
+    fields_yours: !!(c.mine?.layout || c.mine?.type || c.mine?.move),
+    move: fieldOf(c, "move"),
+    unsure: unsureOf(c),
     ...(cand ? { found: { title: cand.title || null, from: cand.from || null, project: cand.project || null, why: cand.why || null } } : {}),
     w: pin?.width || null,
     h: pin?.height || null,
@@ -47,5 +52,5 @@ export function rowOf(c) {
 
 export function viewOf(library, { name = "library" } = {}) {
   const cards = [...library.cards.values()].filter((c) => c.status !== "removed" && !c.duplicate_of).sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric: true })).map(rowOf);
-  return { format: "taste-library", version: 1, name, made: new Date().toISOString(), cards, vocabulary: vocabulary(), parts: PARTS, categories: CATEGORIES, swatches: SWATCH };
+  return { format: "taste-library", version: 1, name, made: new Date().toISOString(), cards, vocabulary: vocabulary(), parts: PARTS, categories: CATEGORIES, swatches: SWATCH, layouts: LAYOUTS, types: TYPES };
 }

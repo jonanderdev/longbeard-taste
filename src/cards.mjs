@@ -56,6 +56,10 @@ export const inLibrary = (c) => c.status !== "removed" && c.status !== "review" 
 // The tags a card is read by: yours when it has any, else the ones proposed by looking.
 export const tagsOf = (c) => (c.mine?.tags?.length ? c.mine.tags : c.proposed?.board?.tags || []);
 // The parts it shows: yours once you set them, else the ones proposed by looking.
+// The fixed fields: yours once set, else proposed by looking.
+export const fieldOf = (c, k) => c.mine?.[k] || c.proposed?.board?.[k] || null;
+// Proposed by looking and marked unsure: worth a look from the owner first.
+export const unsureOf = (c) => (!c.mine?.tags?.length && c.proposed?.board?.sure === "low") || (!c.mine?.parts && c.proposed?.parts_sure === "low");
 export const partsOf = (c) => (c.mine?.parts ? c.mine.parts : c.proposed?.parts || []);
 
 export function derive(c) {

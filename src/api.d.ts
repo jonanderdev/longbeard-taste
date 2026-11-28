@@ -15,9 +15,28 @@ export interface Filter {
   star?: boolean;
   motion?: boolean;
   site?: boolean;
-  status?: "active" | "inbox";
+  status?: "active" | "inbox" | "review";
   archived?: boolean;
+  /** Measured from the picture: a ground or accent colour, or only one of them. */
+  colour?: OneOrMany<Colour>;
+  ground?: OneOrMany<Colour>;
+  accent?: OneOrMany<Colour>;
+  tone?: "light" | "dark";
+  shape?: OneOrMany<"portrait" | "landscape" | "square" | "long">;
+  density?: OneOrMany<"airy" | "balanced" | "dense">;
+  lead?: OneOrMany<"pictures" | "type" | "mixed">;
+  /** Seen by looking. */
+  layout?: OneOrMany<Layout>;
+  type?: OneOrMany<TypeStyle>;
+  /** What the owner picked for a project. */
+  project?: string;
 }
+export type Colour = "white" | "cream" | "grey" | "black" | "red" | "orange" | "yellow" | "green" | "teal" | "blue" | "purple" | "pink" | "brown";
+export type Layout = "split" | "grid" | "columns" | "centred" | "full-bleed" | "stacked" | "asymmetric" | "collage" | "list";
+export type TypeStyle = "serif" | "sans" | "mono" | "display" | "script" | "mixed" | "none";
+export interface Looks { tone?: "light" | "dark"; ground?: Colour; accents?: Colour[]; shape?: "portrait" | "landscape" | "square" | "long"; density?: "airy" | "balanced" | "dense"; lead?: "pictures" | "type" | "mixed" }
+/** A candidate found elsewhere, for To review. */
+export interface Candidate { link: string; thumb?: string; image?: string; site?: string; title?: string; from?: string; kind?: Kind; part?: Part; why?: string }
 
 /** One reference, compact (schema/ref.schema.json). */
 export interface Ref {
@@ -29,7 +48,7 @@ export interface Ref {
   why: string;
   categories: string[];
   star: boolean;
-  status: "active" | "inbox" | "archived";
+  status: "active" | "inbox" | "review" | "archived";
   /** Whether tags and parts are the owner's own, or proposed by looking. */
   yours: { tags: boolean; parts: boolean };
   motion?: true;
@@ -40,6 +59,13 @@ export interface Ref {
   /** An https address, or library:pictures/<id> for a live site's capture. */
   picture: string | null;
   added: string | null;
+  looks?: Looks;
+  layout?: Layout;
+  type?: TypeStyle;
+  move?: string;
+  /** Proposed by looking, marked unsure: the owner checks it first. */
+  unsure?: true;
+  projects?: string[];
 }
 
 export interface Taste {
@@ -52,13 +78,21 @@ export interface Taste {
   get(id: string): Ref & { record: object };
   /** The picture to look at, base64. */
   picture(id: string): Promise<{ mime: string; data: string; from: string } | { error: string }>;
-  toTag(opts?: { what?: "tags" | "parts"; limit?: number }): { total: number; cards: (Ref & { hint: string })[] };
-  /** What was seen, as a proposal. All rows checked first; any problem and nothing is written. */
-  propose(opts: { what: "tags"; rows: { id: string; why: string; tags: string | string[]; categories: string | string[] }[] } | { what: "parts"; rows: { id: string; parts: string | Part[] }[] }): { merged: number; problems: string[]; left?: number };
+  /** One card to look at closely: whole, at full size; a long page in slices, top to bottom. */
+  look(id: string, opts?: { data?: boolean }): Promise<Ref & { hint: string; proposed: object | null; slices: { path: string; part: string; mime?: string; data?: string }[] }>;
+  /** Cards to look at, one at a time. look: parts and the fixed fields. again: those tagged from contact sheets too. */
+  toTag(opts?: { what?: "tags" | "parts" | "look"; limit?: number; again?: boolean }): { total: number; examples: object[]; cards: (Ref & { hint: string })[] };
+  /** What was seen, as a proposal. All rows checked first; any problem and nothing is written. sure: "low" lists it for the owner first. */
+  propose(opts:
+    | { what: "tags"; rows: { id: string; why: string; tags: string | string[]; categories: string | string[]; layout?: Layout; type?: TypeStyle; move?: string; sure?: "low" }[] }
+    | { what: "parts"; rows: { id: string; parts: string | Part[]; sure?: "low" }[] }
+    | { what: "look"; rows: { id: string; parts?: string | Part[]; layout: Layout; type: TypeStyle; move: string; sure?: "low" }[] }): { merged: number; problems: string[]; left?: number };
+  /** Candidates found elsewhere, into the dashboard's To review. Known links, and noes, are skipped. */
+  inbox(rows: Candidate[], opts?: { project?: string }): { added: string[]; known: string[]; failed: string[]; waiting: number };
   /** Live websites, captured full page and measured. */
   add(sites: (string | { url: string; why?: string })[]): Promise<{ added: string[]; known: string[]; failed: string[]; cards: Ref[] }>;
   /** The owner's edits, as the dashboard makes them (schema/taste-edits.schema.json). Only on their word. */
-  edit(edits: object[]): Promise<{ edited: string[]; skipped: string[]; warnings: string[]; added?: string[]; failed?: string[] }>;
+  edit(edits: object[]): Promise<{ edited: string[]; skipped: string[]; warnings: string[]; added?: string[]; failed?: string[]; brought_in?: string[]; not_brought_in?: string[] }>;
   /** A slice for Long Beard: profiles.json's refs and board.md. */
   export(filter?: Filter, opts?: { dir?: string; root?: string }): { refs: Record<string, object>; board: string; copied: number; skipped: string[] };
 }

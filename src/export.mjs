@@ -8,7 +8,7 @@
 import { copyFileSync, mkdirSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 import { imageInfo, sourceOf } from "./images.mjs";
-import { partsOf, tagsOf } from "./cards.mjs";
+import { fieldOf, partsOf, tagsOf } from "./cards.mjs";
 import { KINDS } from "./vocab.mjs";
 import { looksFor, looksMatch } from "./looks.mjs";
 
@@ -31,6 +31,8 @@ export function matches(c, f = {}) {
   if (f.motion && !c.motion) return false;
   if (f.site && !c.source?.site) return false;
   if (f.project && !(c.mine?.projects || []).includes(f.project)) return false;
+  if (f.layout && !list(f.layout).includes(fieldOf(c, "layout"))) return false;
+  if (f.type && !list(f.type).includes(fieldOf(c, "type"))) return false;
   if (["tone", "shape", "density", "lead", "ground", "accent", "colour"].some((k) => f[k]) && !looksMatch(looksFor(c), f)) return false;
   return true;
 }

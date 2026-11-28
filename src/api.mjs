@@ -20,17 +20,18 @@ import { spawnSync } from "node:child_process";
 import { extname, isAbsolute, join } from "node:path";
 import { at, cacheAt, loadConfig, today } from "./util.mjs";
 import { loadLibrary, saveLibrary } from "./library.mjs";
-import { derive, inLibrary, needsParts, partsOf, tagsOf } from "./cards.mjs";
+import { derive, fieldOf, inLibrary, needsParts, partsOf, tagsOf, unsureOf } from "./cards.mjs";
 import { applyEdits } from "./edits.mjs";
 import { addSites, captureWithLongBeard } from "./sites.mjs";
 import { addCandidates, bringIn } from "./inbox.mjs";
 import { exportSlice, matches } from "./export.mjs";
 import { LOOKS, COLOURS, looksFor } from "./looks.mjs";
 import { imageInfo, typeOf } from "./images.mjs";
+import { asImage, slicesOf } from "./look.mjs";
 import { locate } from "./longbeard.mjs";
 import { measureCards } from "./measure.mjs";
 import { readTags, vocabulary as tagWords } from "./tagline.mjs";
-import { CATEGORIES, FACETS, KINDS, PARTS } from "./vocab.mjs";
+import { CATEGORIES, FACETS, KINDS, LAYOUTS, PARTS, TYPES } from "./vocab.mjs";
 import { thumbOf } from "./view.mjs";
 
 const MIME = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp" };
@@ -41,6 +42,8 @@ export function libraryDir(dir) {
 }
 
 // One reference, compact: what an agent needs to choose, nothing it has to skip over.
+const hintOf = (c) => { const p = c.source?.pins?.[0] || {}; return [p.title, p.description, p.alt_text, p.section, c.source?.candidate?.why].filter(Boolean).join(" · ").slice(0, 200); };
+
 export function refOf(c) {
   const pin = c.source?.pins?.find((p) => p.image_url) || null;
   return {
@@ -60,6 +63,10 @@ export function refOf(c) {
     picture: thumbOf(pin?.image_url, "736x") || (c.source?.site ? `library:pictures/${c.id}` : null),
     added: c.dates?.added || null,
     ...(looksFor(c) ? { looks: looksFor(c) } : {}),
+    ...(fieldOf(c, "layout") ? { layout: fieldOf(c, "layout") } : {}),
+    ...(fieldOf(c, "type") ? { type: fieldOf(c, "type") } : {}),
+    ...(fieldOf(c, "move") ? { move: fieldOf(c, "move") } : {}),
+    ...(unsureOf(c) ? { unsure: true } : {}),
     ...(c.mine?.projects?.length ? { projects: c.mine.projects } : {}),
   };
 }
@@ -113,7 +120,7 @@ export function open(dir) {
 
     // The words a filter, a tag or a part can use, each with what it means.
     vocabulary() {
-      return { kinds: KINDS, formats: FACETS.FORMAT, parts: PARTS, categories: CATEGORIES, looks: { ...LOOKS, colours: COLOURS }, tags: tagWords() };
+      return { kinds: KINDS, formats: FACETS.FORMAT, parts: PARTS, categories: CATEGORIES, layouts: LAYOUTS, types: TYPES, looks: { ...LOOKS, colours: COLOURS }, tags: tagWords() };
     },
 
     // Search: filters (kind, format, part, tag: a list or "a,b" is OR; filters together are AND;
@@ -164,11 +171,48 @@ export function open(dir) {
       return { mime: MIME[extname(path).toLowerCase()] || "image/jpeg", data: readFileSync(path).toString("base64"), from: path };
     },
 
-    // Cards waiting to be looked at: what: "tags" (no tags at all) or "parts" (pages and screens).
-    toTag({ what = "tags", limit = 12 } = {}) {
-      const todo = all().filter((c) => (what === "parts" ? needsParts(c) : inLibrary(c) && !c.mine?.tags?.length && !c.proposed?.board));
-      const hint = (c) => { const p = c.source?.pins?.[0] || {}; return [p.title, p.description, p.alt_text, p.section].filter(Boolean).join(" · ").slice(0, 200); };
-      return { total: todo.length, cards: todo.slice(0, limit).map((c) => ({ ...refOf(c), hint: hint(c) })) };
+    // One card to look at closely: the whole picture at full size, a long page in slices from top
+    // to bottom (each about a screen), with what is known about it. Pictures are files on disk
+    // (paths, for an agent that reads files) and, with { data: true }, base64 (for MCP).
+    async look(id, { data = false, fetchImpl = fetch } = {}) {
+      const c = card(id);
+      const info = imageInfo(c, { pictures });
+      let buf = info.path ? readFileSync(info.path) : null;
+      // The pin's original, so a long page's small parts can be read; else the 736 px copy.
+      const original = !buf && c.source?.pins?.find((p) => p.image_url)?.image_url;
+      if (original) {
+        try {
+          const res = await fetchImpl(original);
+          if (res.ok) buf = Buffer.from(await res.arrayBuffer());
+        } catch {}
+        if (buf && !typeOf(buf)) buf = null;
+      }
+      if (!buf) {
+        const p = await this.picture(id, { fetchImpl });
+        if (!p.data) return { ...refOf(c), error: p.error };
+        buf = Buffer.from(p.data, "base64");
+      }
+      const slices = slicesOf(c.id, buf);
+      return { ...refOf(c), hint: hintOf(c), proposed: c.proposed?.board || null, slices: slices.map((s) => ({ path: s.path, part: s.part, ...(data ? asImage(s) : {}) })) };
+    },
+
+    // Cards waiting to be looked at, one at a time:
+    //   what "tags":  no tags at all
+    //   what "parts": web pages and app screens nobody has looked at for parts
+    //   again: also those tagged before from contact sheets (12 to a picture), to look at again one by one
+    // With examples: the owner's own tagged cards of the same kinds, to match their style.
+    toTag({ what = "tags", limit = 12, again = false } = {}) {
+      const once = (by) => by === "look" || by === "owner";
+      const todo = all().filter((c) => {
+        // look: one close look per card for its parts (pages and screens) and its fixed fields
+        if (what === "look") return inLibrary(c) && !c.mine?.layout && (!c.proposed?.board?.layout || (["site", "app"].includes(c.kind?.value) && !c.mine?.parts && !once(c.proposed?.parts_by)));
+        if (what === "parts") return needsParts(c) || (again && inLibrary(c) && !c.mine?.parts && ["site", "app"].includes(c.kind?.value) && !once(c.proposed?.parts_by));
+        return inLibrary(c) && !c.mine?.tags?.length && (!c.proposed?.board?.tags || (again && !once(c.proposed.board.by)));
+      });
+      const kinds = new Set(todo.slice(0, limit).map((c) => c.kind?.value).filter(Boolean));
+      const own = all().filter((c) => inLibrary(c) && (what === "parts" ? c.mine?.parts?.length : c.mine?.tags?.length && c.mine?.why) && (!kinds.size || kinds.has(c.kind?.value)));
+      const examples = own.sort((a, b) => !!(b.mine?.parts || b.mine?.layout) - !!(a.mine?.parts || a.mine?.layout) || (b.dates?.edited || "").localeCompare(a.dates?.edited || "")).slice(0, 6).map((c) => ({ id: c.id, kind: c.kind?.value || null, why: c.mine?.why || "", tags: c.mine?.tags || [], ...(c.mine?.parts ? { parts: c.mine.parts } : {}), ...Object.fromEntries(["layout", "type", "move"].filter((k) => c.mine?.[k]).map((k) => [k, c.mine[k]])) }));
+      return { total: todo.length, examples, cards: todo.slice(0, limit).map((c) => ({ ...refOf(c), hint: hintOf(c) })) };
     },
 
     // What was seen by looking, as a proposal the user keeps or edits in the dashboard. All rows
@@ -182,13 +226,38 @@ export function open(dir) {
       for (const r of rows) {
         const c = lib.cards.get(String(r?.id));
         if (!c) { problems.push(`${r?.id}: no such card`); continue; }
+        if (what === "look") {
+          // parts (pages and screens) and the fixed fields, seen in one close look; tags and why untouched.
+          const page = ["site", "app"].includes(c.kind?.value);
+          const ws = words(r.parts).map((w) => w.toLowerCase());
+          const parts = ws.length === 1 && ws[0] === "none" ? [] : [...new Set(ws)];
+          const bad = parts.filter((w) => !(w in PARTS));
+          const layout = String(r.layout || "").trim().toLowerCase(), type = String(r.type || "").trim().toLowerCase(), move = String(r.move || "").trim();
+          if (page && !ws.length) problems.push(`${c.id}: a page or screen: give its parts ("none" if it shows none)`);
+          if (bad.length) problems.push(`${c.id}: parts not in the list: ${bad.join(", ")}`);
+          if (!(layout in LAYOUTS)) problems.push(`${c.id}: layout ${layout || "(none)"}: use ${Object.keys(LAYOUTS).join(" ")}`);
+          if (!(type in TYPES)) problems.push(`${c.id}: type ${type || "(none)"}: use ${Object.keys(TYPES).join(" ")}`);
+          if (!move || move.split(/\s+/).length > 16) problems.push(`${c.id}: move: the one distinctive move, a few words`);
+          const sure = r.sure === "low" ? "low" : null;
+          ok.push(() => {
+            const p = { ...(c.proposed || {}) };
+            if (ws.length) { p.parts = parts; p.parts_by = "look"; if (sure) p.parts_sure = sure; else delete p.parts_sure; }
+            const board = { ...(p.board || {}), layout, type, move };
+            if (sure) board.sure = sure; else delete board.sure;
+            if (!p.board) Object.assign(board, { by: "look", date: today() });
+            p.board = board;
+            c.proposed = p;
+          });
+          continue;
+        }
         if (what === "parts") {
           const ws = words(r.parts).map((w) => w.toLowerCase());
           const parts = ws.length === 1 && ws[0] === "none" ? [] : [...new Set(ws)];
           const bad = parts.filter((w) => !(w in PARTS));
           if (!ws.length) problems.push(`${c.id}: no parts (write "none" if it shows none)`);
           if (bad.length) problems.push(`${c.id}: parts not in the list: ${bad.join(", ")} (see vocabulary().parts)`);
-          ok.push(() => { c.proposed = { ...(c.proposed || {}), parts, parts_by: "eye" }; });
+          const sure = r.sure === "low" ? "low" : null;
+          ok.push(() => { c.proposed = { ...(c.proposed || {}), parts, parts_by: "look", ...(sure ? { parts_sure: sure } : {}) }; if (!sure) delete c.proposed.parts_sure; });
         } else {
           const tags = words(r.tags).map((w) => w.toLowerCase());
           const categories = words(r.categories).map((w) => w.toUpperCase());
@@ -201,7 +270,15 @@ export function open(dir) {
           if (bad.length) problems.push(`${c.id}: words not in the vocabulary: ${bad.join(", ")}`);
           const badCats = categories.filter((w) => !CATEGORIES.includes(w));
           if (!categories.length || badCats.length) problems.push(`${c.id}: categories ${categories.join(" ") || "(none)"}: use ${CATEGORIES.join(" ")}`);
-          ok.push(() => { c.proposed = { ...(c.proposed || {}), board: { why, tags, categories, by: "eye", date: today() } }; derive(c); });
+          // The fixed fields: one word each from their lists, and the move in a few words.
+          const layout = r.layout ? String(r.layout).trim().toLowerCase() : null;
+          const type = r.type ? String(r.type).trim().toLowerCase() : null;
+          const move = String(r.move || "").trim();
+          if (layout && !(layout in LAYOUTS)) problems.push(`${c.id}: layout ${layout}: use ${Object.keys(LAYOUTS).join(" ")}`);
+          if (type && !(type in TYPES)) problems.push(`${c.id}: type ${type}: use ${Object.keys(TYPES).join(" ")}`);
+          if (move.split(/\s+/).length > 16) problems.push(`${c.id}: move is a few words (up to about 12)`);
+          const sure = r.sure === "low" ? "low" : null;
+          ok.push(() => { c.proposed = { ...(c.proposed || {}), board: { ...(c.proposed?.board || {}), why, tags, categories, ...(layout ? { layout } : {}), ...(type ? { type } : {}), ...(move ? { move } : {}), ...(sure ? { sure } : {}), by: "look", date: today() } }; derive(c); });
         }
       }
       if (problems.length || !rows.length) return { merged: 0, problems: problems.length ? problems : ["no rows"] };

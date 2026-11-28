@@ -30,20 +30,22 @@ are fetched and measured. Websites the user gave you: `npm run add -- <url> …`
 write it one address per line (a why after a tab) and `npm run add -- --from <file>`. Each is
 captured full page and measured.
 
-## 3. Tag what is untagged
-If the report says `untagged N`: `npm run tag-board -- --sheets`. Look at the sheets in
-`cache/tag-board/sheets/` (16 a sheet) and write one row per card into
-`cache/tag-board/rows.tsv`, following [tagging.md](tagging.md). Over 4 sheets: split them
-across parallel agents, one output file each, with tagging.md as the brief; then
-concatenate. Then `npm run tag-board -- cache/tag-board/rows.tsv` (it refuses any word not in
-the dictionary: fix and rerun). The proposed lines show on the card in the dashboard; the
-user keeps or edits them there.
+## 3. Tag what is untagged, one card at a time
+Every card is looked at alone, at full size: a contact sheet of a dozen hides the small parts
+(a footer, a form), and the tags come out generic. [tagging.md](tagging.md) is the brief.
 
-Then parts, if the sync reports web pages and screens with no parts: `npm run tag-board --
---parts --sheets`, look at `cache/tag-board/parts/sheets/`, write `id<TAB>parts` rows (the
-words in `PARTS`, `src/vocab.mjs`: what the picture shows, several if it shows several, or
-`none`), and `npm run tag-board -- --parts <rows>`. Without the originals in `cache/` (a fresh
-clone), run `npm run fetch` first.
+1. `npm run -s taste -- to-tag` (tags), then `to-tag --what look` (parts, layout, type and move):
+   ids to look at, and `examples`, the owner's own tagged cards: read those first and match
+   their style.
+2. For each id: `npm run -s taste -- look <id>` (MCP: `taste_look`) and read every slice it
+   lists, top to bottom; a long page comes in several.
+3. Propose in batches of about ten: `npm run -s taste -- propose --what tags --rows rows.json`
+   (or `--what look`). All rows are checked first; fix what it names and resend. Mark a row
+   `"sure": "low"` when you are guessing: the owner sees those first, under Check these.
+
+Many cards (over about 40): split the ids across parallel agents, each with tagging.md as the
+brief and its own rows file, each proposing its own batches. The proposed lines show dashed in
+the dashboard; the user keeps or edits them there.
 
 ## 4. Rebuild the dashboard page (cloud), or the library file (hosted)
 For the hosted page: `npm run dashboard -- --file <path>` and tell the user to open it there.
