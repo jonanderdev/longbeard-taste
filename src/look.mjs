@@ -20,8 +20,9 @@ export function slicesOf(id, buf, { dir = cacheAt("look") } = {}) {
   writeFileSync(src, buf);
   const d = dimensions(buf) || {};
   if (!hasFfmpeg() || !d.width) return [{ path: src, part: "1 of 1", whole: true }];
-  const w = Math.min(WIDTH, d.width);
-  const h = Math.round((d.height * w) / d.width);
+  // Even sizes, set here, so the crop below always fits inside the scaled picture.
+  const w = Math.min(WIDTH, d.width) & ~1;
+  const h = Math.max(2, Math.round((d.height * w) / d.width / 2) * 2);
   const step = Math.round(w * RATIO);
   // A page up to 1.6 screens is one picture; longer, slices with a small overlap, at most MAX
   // (a very long page gets taller slices rather than losing its bottom).
@@ -31,7 +32,7 @@ export function slicesOf(id, buf, { dir = cacheAt("look") } = {}) {
   for (let i = 0; i < n; i++) {
     const y = n === 1 ? 0 : Math.min(h - sliceH, Math.round(i * (h - sliceH) / (n - 1)));
     const file = join(dir, `${id}-${i + 1}.jpg`);
-    const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", src, "-frames:v", "1", "-vf", `scale=${w}:-2,crop=${w}:${Math.min(sliceH, h)}:0:${Math.max(0, y)}`, "-q:v", "4", file]);
+    const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", src, "-frames:v", "1", "-vf", `scale=${w}:${h},crop=${w}:${Math.min(sliceH, h)}:0:${Math.max(0, y)}`, "-q:v", "4", file]);
     if (r.status !== 0 || !existsSync(file)) return [{ path: src, part: "1 of 1", whole: true }];
     out.push({ path: file, part: `${i + 1} of ${n}`, top: Math.round((Math.max(0, y) / h) * 100) });
   }
