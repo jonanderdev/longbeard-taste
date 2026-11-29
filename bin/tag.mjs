@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run tag: Long Beard's tag.mjs, for cards with no tags of yours. Tagging is looking, so
+// npm run tag: scripts/tag.mjs, for cards with no tags of yours. Tagging is looking, so
 // it is done by an agent (or you) reading contact sheets:
 //   npm run tag -- --sheets   contact sheets of the untagged cards → cache/tag/sheets/
 //   npm run tag -- tags.tsv   merge the rows written from them (tag.mjs checks every word)

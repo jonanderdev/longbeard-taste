@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // npm run export: a slice of the library as a folder a Long Beard project can use as it is, with no
-// conversion and no re-measuring. Drop the folder in the project (e.g. .longbeard/design/moodboard).
-//   npm run export -- --out ~/work/acme/.longbeard/design/moodboard [--kind site,app] [--part hero,nav]
+// conversion and no re-measuring. Drop the folder in the project (e.g. references/; any agent can read it).
+//   npm run export -- --out ~/work/acme/references [--kind site,app] [--part hero,nav]
 //                     [--tag serif-display,split-screen] [--star] [--archived] [--root ~/work/acme] [--urls]
 // Writes profiles.json and board.md (see src/export.mjs), and refs/<id>.<ext> the pictures, unless --urls.
 // Shots are written relative to --root (the project's folder, where Long Beard runs) when given,
