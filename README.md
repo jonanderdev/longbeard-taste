@@ -12,6 +12,8 @@ It collects and tags the references you choose; it does not search the web. Long
 export. This repo is the app and ships with no library: yours lives in a folder of its own, best
 kept in a private repo (see [docs/library.md](docs/library.md)).
 
+![The Taste dashboard: filters on the left, part chips on top, a grid of tagged references](docs/screenshot.jpg)
+
 ## Start
 
 ```bash
