@@ -7,7 +7,7 @@
 import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { at, readJson } from "./util.mjs";
-import { locate } from "./longbeard.mjs";
+import { locate } from "./scripts.mjs";
 
 let LB = null;
 const lb = locate();

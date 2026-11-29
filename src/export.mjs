@@ -85,7 +85,7 @@ const measured = (r) => {
   return [...words, t.tone, `empty ${n(t.empty)}%`, `loud ${n(t.loud)}%`, `busy ${n(t.busy)}`].filter(Boolean).join(" · ");
 };
 
-// board.md, in Long Beard's references format (skills/design-moodboard/references/references.md), sorted by kind.
+// board.md, in Long Beard's references format (Long Beard's skills/design/references/references.md; any agent can read it), sorted by kind.
 function boardOf(cards, refs) {
   const kindOrder = (k) => (KINDS.includes(k) ? KINDS.indexOf(k) : KINDS.length);
   const order = cards.slice().sort((a, b) => kindOrder(a.kind?.value) - kindOrder(b.kind?.value) || a.id.localeCompare(b.id, undefined, { numeric: true }));

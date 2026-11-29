@@ -5,7 +5,7 @@
 import { mkdirSync, rmSync, symlinkSync, copyFileSync, existsSync } from "node:fs";
 import { basename, extname, join, relative } from "node:path";
 import { at, readJson, today, cacheAt } from "./util.mjs";
-import { run } from "./longbeard.mjs";
+import { run } from "./scripts.mjs";
 import { imageInfo } from "./images.mjs";
 
 export const needsMeasure = (c) => {

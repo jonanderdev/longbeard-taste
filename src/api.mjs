@@ -28,7 +28,7 @@ import { exportSlice, matches } from "./export.mjs";
 import { LOOKS, COLOURS, looksFor } from "./looks.mjs";
 import { imageInfo, typeOf } from "./images.mjs";
 import { asImage, slicesOf } from "./look.mjs";
-import { locate } from "./longbeard.mjs";
+import { locate } from "./scripts.mjs";
 import { measureCards } from "./measure.mjs";
 import { readTags, vocabulary as tagWords } from "./tagline.mjs";
 import { CATEGORIES, FACETS, KINDS, LAYOUTS, PARTS, TYPES } from "./vocab.mjs";

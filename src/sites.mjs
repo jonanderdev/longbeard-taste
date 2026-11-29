@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { derive } from "./cards.mjs";
-import { locate, run } from "./longbeard.mjs";
+import { locate, run } from "./scripts.mjs";
 import { today } from "./util.mjs";
 
 const pad = (n) => String(n).padStart(4, "0");

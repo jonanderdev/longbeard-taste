@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { at, loadConfig, loadEnv } from "../src/util.mjs";
 import { loadLibrary, saveLibrary } from "../src/library.mjs";
 import { addSites, listOf } from "../src/sites.mjs";
-import { locate } from "../src/longbeard.mjs";
+import { locate } from "../src/scripts.mjs";
 import { measureCards } from "../src/measure.mjs";
 
 loadEnv();

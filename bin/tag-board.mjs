@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { at, cacheAt, loadConfig, writeIfChanged } from "../src/util.mjs";
 import { loadLibrary } from "../src/library.mjs";
-import { locate } from "../src/longbeard.mjs";
+import { locate } from "../src/scripts.mjs";
 import { imageInfo } from "../src/images.mjs";
 import { CATEGORIES, FACETS, PARTS } from "../src/vocab.mjs";
 import { inLibrary, needsParts } from "../src/cards.mjs";
@@ -39,7 +39,7 @@ if (partsMode) {
     const dir = cacheAt("tag-board", "parts");
     writeIfChanged(join(dir, "todo.tsv"), rows.map(([id, p]) => `${id}\t${resolve(p)}`).join("\n") + "\n");
     writeIfChanged(join(dir, "hints.tsv"), rows.map(([id]) => { const c = lib.cards.get(id); return [id, c.kind?.value || "", (c.about?.format || []).join(" "), (c.mine?.why || c.proposed?.board?.why || "").slice(0, 140)].join("\t"); }).join("\n") + "\n");
-    const sheet = join(lb.dir, "skills/design-moodboard/scripts/contact-sheet.mjs");
+    const sheet = lb.path("sheet");
     const r = spawnSync(process.execPath, [sheet, join(dir, "todo.tsv"), "--out", join(dir, "sheets"), "--per", "12", "--cols", "4", "--contain"], { encoding: "utf8" });
     process.stdout.write(r.stdout + r.stderr);
     console.log(`\n${rows.length} web pages and app screens with no parts (${todo.length - rows.length} without a picture: npm run fetch). One row each: id<TAB>parts, or id<TAB>none`);
@@ -78,7 +78,7 @@ if (arg === "--sheets") {
   const mine = [...lib.cards.values()].filter((c) => c.mine?.tags?.length && c.mine.why);
   const step = Math.max(1, Math.floor(mine.length / 12));
   writeIfChanged(join(dir, "examples.tsv"), mine.filter((_, i) => i % step === 0).slice(0, 12).map((c) => [c.id, c.mine.why, c.mine.tags.join(" "), c.mine.categories.join(" · ")].join("\t")).join("\n") + "\n");
-  const sheet = join(lb.dir, "skills/design-moodboard/scripts/contact-sheet.mjs");
+  const sheet = lb.path("sheet");
   const r = spawnSync(process.execPath, [sheet, join(dir, "untagged.tsv"), "--out", join(dir, "sheets"), "--per", "16", "--cols", "4", "--contain"], { encoding: "utf8" });
   process.stdout.write(r.stdout + r.stderr);
   console.log(`\n${rows.length} untagged with a picture (${untagged.length - rows.length} without one: npm run sync fetches it). One row each: id<TAB>why<TAB>tags<TAB>categories`);
