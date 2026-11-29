@@ -1,4 +1,4 @@
-// A card's tags line, read the way Long Beard reads it: its own parseTagLine (tag.mjs), so a
+// A card's tags line, read with parseTagLine (scripts/tag.mjs), so a
 // line means the same here as in any Long Beard project. Lines still in the board's old
 // dictionary (before npm run migrate-tags) are read through the migration's word map, word by
 // word, so old, new and half-migrated lines all read the same way.
