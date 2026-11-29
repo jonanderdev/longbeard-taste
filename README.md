@@ -156,3 +156,7 @@ overrides it with a local checkout.
 
 Open the board on pinterest.com, paste `tools/pinterest-export.js` into the DevTools
 console, and move the downloaded `pinterest.json` to your Pinterest file (`TASTE_PINTEREST`).
+
+## License
+
+MIT, like Long Beard. See [LICENSE](LICENSE).
