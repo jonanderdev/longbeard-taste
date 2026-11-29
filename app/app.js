@@ -379,6 +379,9 @@
     $("#count").textContent = `${list.length.toLocaleString()} of ${pool.toLocaleString()}`;
     $("#active").textContent = active.length ? `· ${active.join(" · ")}` : "";
     $("#clearF").hidden = !active.length;
+    const nOn = activeNames().length - (F.q ? 1 : 0);
+    $("#fN").textContent = nOn; $("#fN").hidden = !nOn;
+    $("#sheetDone").textContent = `Show ${list.length.toLocaleString()}`;
     const grid = $("#grid");
     if (reset || !cols.length) {
       const n = Math.max(grid.clientWidth >= 330 ? 2 : 1, Math.min(6, Math.floor(grid.clientWidth / 230)));
@@ -811,9 +814,27 @@
   const confirmLeave = () => { toast("Save or discard your changes first."); renderLibSelect(); return false; };
   window.addEventListener("beforeunload", (e) => { if (pending.size) { e.preventDefault(); e.returnValue = ""; } });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeCard();
+    if (e.key === "Escape") { closeCard(); if (phone.matches && $("#filters").open) openSheet(false); }
     if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) { e.preventDefault(); $("#q").focus(); }
   });
-  if (window.matchMedia("(max-width: 820px)").matches) $("#filters").open = false;
+  // On a phone the filters are a sheet opened from the top bar, and the rarer tools sit behind its "more" button.
+  const phone = window.matchMedia("(max-width: 820px)");
+  let sheetFrom = "";
+  function openSheet(on) {
+    $("#filters").open = on;
+    $("#sheetScrim").hidden = !on;
+    document.documentElement.classList.toggle("sheet-open", on);
+    $("#filtersBtn").setAttribute("aria-expanded", String(on));
+    if (on) { sheetFrom = activeNames().join("|"); $("#filters").scrollTop = 0; topBar.classList.remove("more"); $("#moreBtn").setAttribute("aria-expanded", "false"); }
+    else if (activeNames().join("|") !== sheetFrom) window.scrollTo({ top: 0 });
+  }
+  const fitFilters = () => { $("#q").placeholder = phone.matches ? "Search why, tags, parts" : "Search why, tags, parts, id   ( / )"; if (phone.matches) openSheet(false); else { $("#filters").open = true; $("#sheetScrim").hidden = true; document.documentElement.classList.remove("sheet-open"); } };
+  phone.addEventListener("change", fitFilters);
+  fitFilters();
+  $("#filtersBtn").onclick = () => openSheet(!$("#filters").open);
+  $("#sheetDone").onclick = () => openSheet(false);
+  $("#sheetScrim").onclick = () => openSheet(false);
+  $("#sheetClear").onclick = clearFilters;
+  $("#moreBtn").onclick = (e) => { const on = topBar.classList.toggle("more"); e.currentTarget.setAttribute("aria-expanded", String(on)); };
   load();
 })();
