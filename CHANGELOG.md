@@ -5,6 +5,10 @@ of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the chan
 
 ## Unreleased
 
+- Add a tag: typing a part (hero, nav, footer…) offers it as a part and turns it on, instead of
+  calling it a new word. Words already on other cards are offered too, and only a word no card
+  uses is called new.
+
 ## 0.1.0 — 2026-11-29
 
 The first version of Taste as its own app, with no library inside.
