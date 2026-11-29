@@ -82,7 +82,8 @@ and the folder (`dist`). The page it publishes has no references in it: anyone w
 address sees an empty dashboard until they open their own library file.
 
 **Your library on every device.** Build the site from your library repo instead, with this app
-fetched at build time, and set two environment variables in Netlify: `TASTE_LIBRARY` (the
+fetched at build time at a release tag (`git clone --depth 1 --branch vX.Y.Z …`; see
+[CHANGELOG.md](CHANGELOG.md)), and set two environment variables in Netlify: `TASTE_LIBRARY` (the
 library folder) and `TASTE_PATH` (a secret of 16 or more letters, digits, `-` or `_`). The build
 then also writes your library at `/<TASTE_PATH>/` (Netlify serves it lowercased), rebuilt on every
 push. The front page stays empty, and the site asks search engines not to index it. Edits you
