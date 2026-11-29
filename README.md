@@ -1,12 +1,16 @@
-# Taste
+<div align="center">
+  <img src="logo.png" alt="Long Beard" width="350">
+  <h1>Taste</h1>
+  <p><strong>Your references, tagged the way a designer would.</strong></p>
+</div>
 
-Your own reference library, as JSON, with a dashboard to browse, search, filter and tag it, so
-every reference can be found by kind, format, the parts it shows (hero, nav, footer…) and tag
-in any project. Taste collects and tags references you choose; it does not search the web.
-Long Beard reads its export.
+A beard like this collects references for years: pins, screenshots, a folder called
+`inspo-final-2`. Taste keeps yours in one library you can search by what a page shows (a hero,
+a nav, a footer), how it is laid out and why you kept it, and hands the right ones to your agent.
 
-This repo is the app. It ships with no library: yours lives in a folder of its own, best kept
-in a private repo (see [Where your library lives](#where-your-library-lives)).
+It collects and tags the references you choose; it does not search the web. Long Beard reads its
+export. This repo is the app and ships with no library: yours lives in a folder of its own, best
+kept in a private repo (see [Where your library lives](#where-your-library-lives)).
 
 ## How you use it
 
@@ -76,6 +80,15 @@ through git.
 New site from this repo; `netlify.toml` sets the build (`node bin/dashboard.mjs --static dist`)
 and the folder (`dist`). The page it publishes has no references in it: anyone who opens the
 address sees an empty dashboard until they open their own library file.
+
+**Your library on every device.** Build the site from your library repo instead, with this app
+fetched at build time, and set two environment variables in Netlify: `TASTE_LIBRARY` (the
+library folder) and `TASTE_PATH` (a secret of 16 or more letters, digits, `-` or `_`). The build
+then also writes your library at `/<TASTE_PATH>/` (Netlify serves it lowercased), rebuilt on every
+push. The front page stays empty, and the site asks search engines not to index it. Edits you
+make there are kept in that browser at once; **Export edits** and bring them in with
+`npm run dashboard -- --apply <file>`, and once the rebuilt library holds them the page clears
+them by itself.
 
 ## Who owns what
 

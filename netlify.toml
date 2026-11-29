@@ -12,3 +12,12 @@
   [headers.values]
     X-Frame-Options = "DENY"
     Referrer-Policy = "no-referrer"
+    X-Robots-Tag = "noindex, nofollow"
+
+# The private copy (your library beside the page, at /<TASTE_PATH>/) is written only when the
+# TASTE_PATH environment variable is set in Netlify and this repo holds a library. The library
+# file is never cached stale.
+[[headers]]
+  for = "/*/library.json"
+  [headers.values]
+    Cache-Control = "no-cache"

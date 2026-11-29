@@ -10,7 +10,10 @@
 //                                          "edits" collection was listed into, a listing file, a list of edits,
 //                                          or a static page's Export edits file; websites to add are captured
 //   npm run dashboard -- --static <dir>    the page alone, no library inside, to host anywhere (Netlify):
-//                                          you open a library file in it, and it stays in your browser
+//                                          you open a library file in it, and it stays in your browser;
+//                                          with TASTE_PATH set (a secret, 16+ letters, digits, - or _) and a
+//                                          library here, also a private copy at <dir>/<TASTE_PATH>/ with the
+//                                          library beside it
 //   npm run dashboard -- --file <path>     the library as one file that page opens (pictures by address,
 //                                          live sites' captures inside)
 import { createServer } from "node:http";
@@ -42,7 +45,11 @@ function pageOf(mode, { whole = false } = {}) {
     .replace('<script src="app.js"></script>', () => `<script>window.TASTE_MODE = "${mode}";</script>\n<script>\n${readFileSync(join(APP, "app.js"), "utf8").replace(/<\/script/gi, "<\\/script")}</script>`);
   return whole ? shell(body) : body;
 }
-const shell = (body) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>\n${body}\n</body></html>`;
+// The page's leading title, meta, link and style go in the head (the icon is only read there).
+const shell = (body) => {
+  const head = body.match(/^(?:\s*(?:<title>[^<]*<\/title>|<meta [^>]*>|<link [^>]*>|<style>[\s\S]*?<\/style>))*/)[0];
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">${head}\n</head><body>\n${body.slice(head.length)}\n</body></html>`;
+};
 
 // A live site's capture is the whole page: its card shows the top, 4:5, at twice the grid's width.
 const hasFfmpeg = () => spawnSync("ffmpeg", ["-version"]).status === 0;
@@ -55,18 +62,8 @@ function cardPicture(path, id, ffmpeg) {
 }
 const dataUri = (path) => `data:${TYPES[extname(path).toLowerCase()] || "image/jpeg"};base64,${readFileSync(path).toString("base64")}`;
 
-// ------------------------------------------------------------------------------------ --static
-if (args.includes("--static")) {
-  const out = resolve(flag("static") || "dist");
-  mkdirSync(out, { recursive: true });
-  writeFileSync(join(out, "index.html"), pageOf("static", { whole: true }));
-  console.log(`wrote ${join(out, "index.html")}: the dashboard alone, no library inside. Host the folder anywhere (netlify.toml publishes it).`);
-  process.exit(0);
-}
-
-// ------------------------------------------------------------------------------------ --file
-if (args.includes("--file")) {
-  const file = resolve(flag("file") || "taste-library.json");
+// The library as one view a static page opens: pictures by address, the owner's own pictures inside.
+function fileView() {
   const view = viewOf(loadLibrary(dirOf("")), { name: nameOf("") });
   const picDir = join(dirOf(""), "pictures");
   const own = existsSync(picDir) ? readdirSync(picDir) : [];
@@ -77,6 +74,36 @@ if (args.includes("--file")) {
     const f = own.find((x) => x.replace(/\.\w+$/, "") === r.id);
     if (f) { r.pic = dataUri(cardPicture(join(picDir, f), r.id, ff)); inside++; }
   }
+  return { view, inside };
+}
+
+// ------------------------------------------------------------------------------------ --static
+if (args.includes("--static")) {
+  const out = resolve(flag("static") || "dist");
+  mkdirSync(out, { recursive: true });
+  writeFileSync(join(out, "index.html"), pageOf("static", { whole: true }));
+  writeFileSync(join(out, "robots.txt"), "User-agent: *\nDisallow: /\n");
+  console.log(`wrote ${join(out, "index.html")}: the dashboard alone, no library inside. Host the folder anywhere (netlify.toml publishes it).`);
+  const secret = process.env.TASTE_PATH || "";
+  if (secret && !/^[A-Za-z0-9_-]{16,}$/.test(secret)) {
+    console.error("TASTE_PATH must be 16 or more letters, digits, - or _: no private copy written.");
+    process.exit(1);
+  }
+  if (secret && existsSync(join(dirOf(""), "cards"))) {
+    const dir = join(out, secret);
+    mkdirSync(dir, { recursive: true });
+    const { view } = fileView();
+    writeFileSync(join(dir, "index.html"), pageOf("static", { whole: true }).replace('<script>window.TASTE_MODE = "static";</script>', '<script>window.TASTE_MODE = "static"; window.TASTE_BAKED = true;</script>'));
+    writeFileSync(join(dir, "library.json"), JSON.stringify(view));
+    console.log(`wrote the private copy: ${view.cards.length} references at /<TASTE_PATH>/ (the path is not printed).`);
+  }
+  process.exit(0);
+}
+
+// ------------------------------------------------------------------------------------ --file
+if (args.includes("--file")) {
+  const file = resolve(flag("file") || "taste-library.json");
+  const { view, inside } = fileView();
   writeFileSync(file, JSON.stringify(view));
   console.log(`wrote ${file}: ${view.cards.length} references (${inside} pictures inside, the rest load from their pins), ${(statSync(file).size / 1e6).toFixed(1)} MB. Open it in the hosted dashboard.`);
   process.exit(0);

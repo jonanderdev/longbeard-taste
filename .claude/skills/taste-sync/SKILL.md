@@ -50,7 +50,9 @@ brief and its own rows file, each proposing its own batches. The proposed lines 
 the dashboard; the user keeps or edits them there.
 
 ## 4. Rebuild the dashboard page (cloud), or the library file (hosted)
-For the hosted page: `npm run dashboard -- --file <path>` and tell the user to open it there.
+For the hosted page: its private copy (the library at the site's secret path, set by `TASTE_PATH`
+in Netlify) rebuilds by itself when `library/` reaches main, so merging the PR is the update.
+Without a private copy: `npm run dashboard -- --file <path>` and tell the user to open it there.
 For the Claude page:
 `npm run dashboard -- --build cache/dashboard`, then publish what it prints with the Artifact
 tool: `file_path` its index.html, `files` the JSON files it lists, `capabilities`
