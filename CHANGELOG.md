@@ -10,6 +10,8 @@ of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the chan
   and a Show button that counts the results. The button shows how many filters are on. The
   library, Open a file, sort, quick finds, Add websites and Export sit behind the "···" button.
   Wider windows are unchanged.
+- Buttons, badges and the selection mark are black (white in dark mode) instead of blue, like
+  the rest of the page.
 - Add a tag: typing a part (hero, nav, footer…) offers it as a part and turns it on, instead of
   calling it a new word. Words already on other cards are offered too, and only a word no card
   uses is called new.
