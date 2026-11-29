@@ -58,6 +58,8 @@ owner (Pinterest, URLs, lists).
 `taste_export` / `npm run -s taste -- export --kind site --part hero --out <dir>` writes
 Long Beard's references folder (`board.md`, `profiles.json`, `refs/`). Pass the ids you picked
 (`ids`) for a hand-chosen set, or `project` for what the owner picked for it.
+The owner picks in the dashboard with Select and Copy for Claude: the pasted text lists each
+link with its why and id, and ends with a `Taste ids:` line to pass as `ids`.
 
 ## Rules
 

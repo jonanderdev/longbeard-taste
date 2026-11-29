@@ -4,14 +4,16 @@
 //          the page's own store until an agent brings them in (`npm run dashboard -- --apply`)
 //   static hosted anywhere with no library inside (`npm run dashboard -- --static`, e.g. Netlify):
 //          you open a library file, it stays in this browser (IndexedDB) with your edits, and
-//          Export edits hands them to `npm run dashboard -- --apply`
+//          Export edits hands them to `npm run dashboard -- --apply`. A private copy of it, built
+//          with the library beside it (library.json, at the hosting's secret path), loads that
+//          instead; your edits still stay in this browser until exported
 //   file   a library file opened on a local or cloud page: read and export only
 (function () {
   "use strict";
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const KIND_NAMES = { site: "Website", app: "App", poster: "Poster", print: "Print", packaging: "Packaging", object: "Object", type: "Type", illustration: "Illustration", brand: "Brand" };
-  const STATUS = [["all", "Everything"], ["review", "To review"], ["new", "New"], ["star", "Starred"], ["unsure", "Check these"], ["edited", "Changed, not saved"], ["untagged", "No tags yet"]];
+  const STATUS = [["all", "Everything"], ["review", "To review"], ["new", "New"], ["star", "Starred"], ["unsure", "Check these"], ["edited", "Changed, not in library yet"], ["untagged", "No tags yet"]];
   const PAGE = 90;
   // Quick finds: the searches a project starts from, one tap each. They combine with the filters.
   // Parts (hero, nav, footer…) are what a page or a screen shows, tagged by looking; the words of
@@ -55,6 +57,13 @@
   const LOOK_KEYS = ["tone", "shape", "density", "lead"];
   const blank = () => ({ layout: null, face: null, status: "all", quick: null, kind: null, format: null, part: null, colour: null, tone: null, shape: null, density: null, lead: null, project: null, tags: new Set(), q: "" });
   let F = blank();
+  // Your selection: references picked to hand to Claude, kept in this browser.
+  const ls = { get: (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* kept for this visit */ } } };
+  let picked = new Set(ls.get("taste.selected", []).map(String));
+  let selecting = false;
+  let onlyPicked = false;
+  // Quick finds you hide or make from your filters, kept in this browser.
+  let myQuick = ls.get("taste.quickfinds", { hide: [], own: [] });
   let sort = "new";
   let list = [], shown = 0, cols = [], heights = [];
   let db = null, downloads = null;
@@ -89,7 +98,7 @@
     if (e.tags) { out.tags = e.tags.slice(); out.yours = true; }
     if (e.categories) out.cats = e.categories.slice();
     if (typeof e.star === "boolean") out.star = e.star;
-    if (e.parts) { out.parts = e.parts.slice(); out.parts_yours = true; }
+    if (e.parts) { out.parts = e.parts.slice(); out.parts_yours = true; out.unsure = false; }
     if (e.status) out.status = e.status;
     if (e.projects) out.projects = e.projects.slice();
     if (typeof e.layout === "string") { out.layout = e.layout || null; out.fields_yours = true; }
@@ -107,12 +116,16 @@
       if (r.status !== "removed") rows.set(id, r);
     }
   }
+  // Changed and not in the library yet: unsaved here, or kept in this browser or page.
+  const changed = (id) => pending.has(id) || stored.has(String(id));
   function edit(id, patch) {
     if (!editable()) return toast("This library was opened from a file: it can be read and exported, not edited.");
     const e = { ...(pending.get(id) || { id }), ...patch };
     pending.set(id, e);
     rebuildRows();
     renderAll(patch.status !== undefined);
+    // In a hosted page every change is kept in this browser at once: nothing to press, nothing lost on a reload.
+    if (mode === "static") save({ quiet: true });
   }
 
   // ------------------------------------------------------------------ loading
@@ -137,14 +150,41 @@
     if (mode === "cloud") { loadThumbs(); connectCloud(); }
   }
   async function loadStatic() {
-    const v = await idb.get("library");
     const e = await idb.get("edits");
     stored = new Map((e?.edits || []).map((x) => [String(x.id), x]));
     storedAdds = e?.adds || [];
+    if (window.TASTE_BAKED) {
+      try {
+        const res = await fetch("library.json", { cache: "no-cache" });
+        if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+        const v = await res.json();
+        if (dropApplied(v)) await keepLocal();
+        return useView(v);
+      } catch (err) {
+        $("#grid").innerHTML = `<div class="empty"><b>The library did not load.</b><p class="muted">${esc(err.message || err)}. Reload to try again.</p></div>`;
+        return;
+      }
+    }
+    const v = await idb.get("library");
     if (v?.cards) return useView(v);
     lib = { name: "", cards: [], vocabulary: [], parts: {}, categories: [] };
     renderLibSelect();
     $("#grid").innerHTML = `<div class="empty"><b>Open your library to start.</b><p class="muted">Choose <b>Open a file</b> above and pick a Taste library file (made with <code>npm run dashboard -- --file</code>, or with Export). It stays in this browser, with your edits, until you open another one.</p></div>`;
+  }
+  // A private copy's library is rebuilt after your edits are brought in: the edits kept in this
+  // browser that it already holds are dropped, so they are not waiting twice.
+  const SAME = ["why", "tags", "cats", "star", "parts", "status", "projects", "layout", "face", "move", "yours", "parts_yours", "fields_yours"];
+  function dropApplied(v) {
+    const byId = new Map(v.cards.map((r) => [String(r.id), r]));
+    const norm = (u) => String(u).toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/[#?].*$/, "").replace(/\/+$/, "");
+    const sites = new Set(v.cards.filter((r) => r.site).map((r) => norm(r.site)));
+    const before = stored.size + storedAdds.length;
+    for (const [id, e] of stored) {
+      const r = byId.get(id);
+      if (r && SAME.every((k) => JSON.stringify(applyEdit(r, e)[k]) === JSON.stringify(r[k]))) stored.delete(id);
+    }
+    storedAdds = storedAdds.filter((a) => !sites.has(norm(a.add)));
+    return stored.size + storedAdds.length !== before;
   }
   function useView(v) {
     lib = v;
@@ -185,7 +225,7 @@
   }
 
   // ------------------------------------------------------------------ saving
-  async function save() {
+  async function save({ quiet = false } = {}) {
     const edits = [...pending.values()];
     if (!edits.length) return;
     $("#save").disabled = true;
@@ -197,7 +237,8 @@
         rebuildRows();
         renderNote();
         renderAll(false);
-        toast(kept ? `Kept ${edits.length} edits in this browser. Export edits when you want them in your library.` : "Kept for this visit only: this browser does not let the page store anything.", 7000);
+        if (!kept) toast("Kept for this visit only: this browser does not let the page store anything.", 7000);
+        else if (!quiet) toast(`Kept ${edits.length} edits in this browser. Export edits when you want them in your library.`, 7000);
       } else if (mode === "local") {
         const res = await fetch(`api/edits${location.search}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ edits }) });
         const out = await res.json();
@@ -226,13 +267,14 @@
 
   // ------------------------------------------------------------------ filtering
   function match(r, skip) {
-    if (skip !== "quick" && F.quick && !QUICK.find(([k]) => k === F.quick)[2](r)) return false;
+    if (onlyPicked && skip !== "picked" && !picked.has(String(r.id))) return false;
+    if (skip !== "quick" && F.quick && !(quickList().find(([k]) => k === F.quick)?.[2] || (() => true))(r)) return false;
     // Candidates live only in To review, never mixed into the library.
     if ((F.status === "review") !== (r.status === "review") && skip !== "status") return false;
     if (skip !== "status") {
       if (F.status === "new" && r.status !== "inbox") return false;
       if (F.status === "star" && !r.star) return false;
-      if (F.status === "edited" && !pending.has(r.id)) return false;
+      if (F.status === "edited" && !changed(r.id)) return false;
       if (F.status === "untagged" && r.tags.length) return false;
       if (F.status === "unsure" && !r.unsure) return false;
     }
@@ -276,7 +318,7 @@
       review: all.filter((r) => r.status === "review" && match(r, "status")).length,
       new: lib_.filter((r) => r.status === "inbox" && match(r, "status")).length,
       star: lib_.filter((r) => r.star && match(r, "status")).length,
-      edited: all.filter((r) => pending.has(r.id) && match(r, "status")).length,
+      edited: all.filter((r) => changed(r.id) && match(r, "status")).length,
       untagged: lib_.filter((r) => !r.tags.length && match(r, "status")).length,
       unsure: lib_.filter((r) => r.unsure && match(r, "status")).length,
     };
@@ -320,7 +362,7 @@
   }
   function renderGrid(reset) {
     list = sorted([...rows.values()].filter((r) => match(r)));
-    const active = [F.quick && QUICK.find(([k]) => k === F.quick)[1], F.status !== "all" && STATUS.find(([k]) => k === F.status)[1], F.kind && (KIND_NAMES[F.kind] || F.kind), F.format, F.part && partName(F.part), F.layout, F.face, F.colour, ...LOOK_KEYS.map((k) => F[k] && LOOK_NAMES[F[k]]), F.project && `for ${F.project}`, ...F.tags, F.q && `"${F.q}"`].filter(Boolean);
+    const active = [onlyPicked && "Selected", ...activeNames()].filter(Boolean);
     const pool = [...rows.values()].filter((r) => (F.status === "review") === (r.status === "review")).length;
     $("#count").textContent = `${list.length.toLocaleString()} of ${pool.toLocaleString()}`;
     $("#active").textContent = active.length ? `· ${active.join(" · ")}` : "";
@@ -343,14 +385,20 @@
   function cardHTML(r) {
     const ar = r.w && r.h ? `${r.w}/${r.h}` : "4/5";
     const src = picOf(r);
-    return `<button class="card" data-id="${esc(r.id)}" aria-label="${esc(r.why || r.id)}">
+    const on = picked.has(String(r.id));
+    return `<button class="card${on ? " sel" : ""}" data-id="${esc(r.id)}" aria-label="${esc(r.why || r.id)}">${selecting || on ? `<span class="tick" aria-hidden="true">${on ? "✓" : ""}</span>` : ""}
       <span class="pic" style="--ar:${ar}"><img data-id="${esc(r.id)}" ${src ? `src="${esc(src)}"` : ""} alt="" loading="lazy">${r.anim ? `<span class="motion" data-anim="${esc(r.anim)}"></span>` : ""}</span>
-      <span class="flags">${r.status === "inbox" ? '<span class="newc">New</span>' : ""}${r.status === "review" ? '<span class="newc">To review</span>' : ""}${r.star ? "<span>★</span>" : ""}${r.motion ? "<span>GIF</span>" : ""}${r.site ? "<span>Live</span>" : ""}${pending.has(r.id) ? '<span class="edited">changed</span>' : ""}</span>
+      <span class="flags">${r.status === "inbox" ? '<span class="newc">New</span>' : ""}${r.status === "review" ? '<span class="newc">To review</span>' : ""}${r.star ? "<span>★</span>" : ""}${r.motion ? "<span>GIF</span>" : ""}${r.site ? "<span>Live</span>" : ""}${changed(r.id) ? '<span class="edited">changed</span>' : ""}</span>
       <span class="meta"><span class="why">${esc(r.why || "No why yet")}</span><span class="chips"><span class="chip line">${esc(r.format[0] || KIND_NAMES[r.kind] || "?")}</span>${r.parts.slice(0, 3).map((p) => `<span class="chip">${esc(p)}</span>`).join("")}</span></span>
     </button>`;
   }
   function bindCards() {
-    document.querySelectorAll(".card").forEach((el) => (el.onclick = () => openCard(el.dataset.id)));
+    document.querySelectorAll(".card").forEach((el) => (el.onclick = () => {
+      if (!selecting) return openCard(el.dataset.id);
+      togglePick(el.dataset.id);
+      el.outerHTML = cardHTML(rows.get(el.dataset.id));
+      bindCards();
+    }));
     document.querySelectorAll(".card .motion:not([data-seen])").forEach((m) => { m.dataset.seen = "1"; motionSeen.observe(m); });
   }
   // A moving card plays in the grid while it is on screen, and stops (and lets go of the file) when it leaves.
@@ -381,6 +429,7 @@
   function renderSave() {
     const n = pending.size;
     $("#savebar").hidden = !n;
+    $("#selbar").classList.toggle("up", !!n);
     $("#saveMsg").textContent = `${n} ${n === 1 ? "change" : "changes"} not saved`;
     $("#save").textContent = mode === "cloud" ? "Save in this page" : mode === "static" ? "Keep in this browser" : "Save to library";
   }
@@ -391,7 +440,7 @@
     const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
     const what = [stored.size && n(stored.size, "edit", "edits"), storedAdds.length && n(storedAdds.length, "website to add", "websites to add")].filter(Boolean).join(" and ");
     if (!text && mode === "cloud" && waiting) text = `${what} ${waiting === 1 ? "is" : "are"} saved in this page but not yet in your library. To bring them in, tell Claude: bring in my library edits.`;
-    if (!text && mode === "static" && waiting) text = `${what} ${waiting === 1 ? "is" : "are"} kept in this browser, not yet in your library. Export edits, then bring the file in with npm run dashboard -- --apply.`;
+    if (!text && mode === "static" && waiting) text = `${what} ${waiting === 1 ? "is" : "are"} kept in this browser, not yet in your library. ${window.TASTE_BAKED ? "Export edits and hand the file to Claude; once your library is rebuilt they clear by themselves." : "Export edits, then bring the file in with npm run dashboard -- --apply."}`;
     $("#editsBtn").hidden = !(mode === "static" && waiting);
     if (!text && mode === "file") text = `Opened from a file: ${lib?.name || ""}. Read and export only.`;
     el.textContent = text;
@@ -404,7 +453,7 @@
     for (const l of libraries) if (l.key !== cur) opts.push(`<option value="${esc(l.key)}">${esc(l.name)}</option>`);
     opened.forEach((o, i) => opts.push(`<option value="file:${i}">${esc(o.name)} (file)</option>`));
     sel.innerHTML = opts.join("");
-    sel.hidden = mode === "static" && !lib?.cards.length;
+    sel.hidden = mode === "static" && !lib?.cards.length && !window.TASTE_BAKED;
     if (mode === "file" && opened.length) sel.value = `file:${opened.findIndex((o) => o.view === lib)}`;
   }
   function renderQuick() {
@@ -412,14 +461,98 @@
     el.hidden = !showQuick;
     if (!showQuick) return;
     const pool = [...rows.values()].filter((r) => match(r, "quick"));
-    el.innerHTML = QUICK.map(([k, label, test]) => [k, label, pool.filter(test).length]).filter(([k, , n]) => n || F.quick === k)
-      .map(([k, label, n]) => `<button aria-pressed="${F.quick === k}" data-k="${k}">${esc(label)}<span class="n">${n.toLocaleString()}</span></button>`).join("");
-    el.querySelectorAll("button").forEach((b) => (b.onclick = () => { F.quick = F.quick === b.dataset.k ? null : b.dataset.k; renderAll(true); }));
+    el.innerHTML = quickList().filter(([k]) => !myQuick.hide.includes(k) || F.quick === k).map(([k, label, test]) => [k, label, pool.filter(test).length]).filter(([k, , n]) => n || F.quick === k)
+      .map(([k, label, n]) => `<button aria-pressed="${F.quick === k}" data-k="${esc(k)}">${esc(label)}<span class="n">${n.toLocaleString()}</span></button>`).join("") + '<button class="edit" id="qEdit">Edit</button>';
+    el.querySelectorAll("button[data-k]").forEach((b) => (b.onclick = () => { F.quick = F.quick === b.dataset.k ? null : b.dataset.k; renderAll(true); }));
+    $("#qEdit").onclick = openQuickEdit;
   }
   let showQuick = true;
   try { showQuick = localStorage.getItem("taste.quick") !== "off"; } catch { /* the default */ }
-  function renderAll(reset) { renderQuick(); renderRail(); renderGrid(reset); renderSave(); }
-  function clearFilters() { F = blank(); $("#q").value = ""; renderAll(true); }
+  // Your own quick finds are saved filters: the same test the rail makes, on the filters you saved.
+  // A saved quick find may keep one of the built-in ones on (never another of your own).
+  const thaw = (f) => ({ ...blank(), ...f, quick: QUICK.some(([k]) => k === f.quick) ? f.quick : null, tags: new Set(f.tags || []) });
+  const withF = (f, fn) => { const keep = F, keepOnly = onlyPicked; F = f; onlyPicked = false; try { return fn(); } finally { F = keep; onlyPicked = keepOnly; } };
+  let quickCache = null, quickOf = false;
+  const saveQuick = () => { quickOf = false; ls.set("taste.quickfinds", myQuick); };
+  const quickList = () => {
+    if (!quickOf) { quickOf = true; quickCache = [...QUICK, ...myQuick.own.map((q) => { const f = thaw(q.f); return [q.k, q.label, (r) => withF(f, () => match(r))]; })]; }
+    return quickCache;
+  };
+  const quickName = (k) => quickList().find(([x]) => x === k)?.[1] || k;
+  const activeNames = () => [F.quick && quickName(F.quick), F.status !== "all" && STATUS.find(([k]) => k === F.status)[1], F.kind && (KIND_NAMES[F.kind] || F.kind), F.format, F.part && partName(F.part), F.layout, F.face, F.colour, ...LOOK_KEYS.map((k) => F[k] && LOOK_NAMES[F[k]]), F.project && `for ${F.project}`, ...F.tags, F.q && `"${F.q}"`].filter(Boolean);
+  function openQuickEdit() {
+    const A = $("#card");
+    const builtIn = !F.quick || QUICK.some(([k]) => k === F.quick);
+    const now = builtIn ? activeNames() : [];
+    const draw = () => {
+      A.innerHTML = `
+        <div class="row"><b>Quick finds</b><span class="spacer"></span><button class="btn" id="dClose">Close</button></div>
+        <p class="muted small">Untick the ones you do not use. Your own are your filters saved under a name. They are kept in this browser.</p>
+        <div class="qlist">${quickList().map(([k, label]) => { const own = myQuick.own.some((q) => q.k === k); return `<label><input type="checkbox" data-k="${esc(k)}" ${myQuick.hide.includes(k) ? "" : "checked"}><span>${esc(label)}</span>${own ? '<span class="spacer"></span><button class="link" data-del="' + esc(k) + '">Delete</button>' : ""}</label>`; }).join("")}</div>
+        <div class="field"><label for="qName">Save the filters you have on now${now.length ? `: <span class="muted">${esc(now.join(" · "))}</span>` : ""}</label>
+        ${now.length ? `<div class="row"><input type="text" id="qName" placeholder="A name, like Editorial heroes" autocomplete="off"><button class="btn primary" id="qAdd">Add</button></div>` : '<p class="muted small">Choose some filters first (type, parts, tags, a search…), then come back here.</p>'}</div>`;
+      $("#dClose").onclick = closeCard;
+      A.querySelectorAll("input[data-k]").forEach((c) => (c.onchange = () => { const k = c.dataset.k; myQuick.hide = c.checked ? myQuick.hide.filter((x) => x !== k) : [...myQuick.hide, k]; saveQuick(); renderQuick(); }));
+      A.querySelectorAll("button[data-del]").forEach((b) => (b.onclick = (e) => { e.preventDefault(); const k = b.dataset.del; myQuick.own = myQuick.own.filter((q) => q.k !== k); myQuick.hide = myQuick.hide.filter((x) => x !== k); if (F.quick === k) F.quick = null; saveQuick(); renderAll(true); draw(); }));
+      if ($("#qAdd")) $("#qAdd").onclick = () => {
+        const label = $("#qName").value.trim();
+        if (!label) return toast("Give it a name first.");
+        const { tags, ...rest } = F;
+        myQuick.own.push({ k: `own-${Date.now().toString(36)}`, label, f: { ...rest, tags: [...tags] } });
+        saveQuick();
+        renderQuick();
+        toast(`Added ${label} to your quick finds.`);
+        draw();
+      };
+    };
+    draw();
+    openDrawer();
+  }
+
+  // ------------------------------------------------------------------ your selection
+  const savePicked = () => ls.set("taste.selected", [...picked]);
+  function togglePick(id) {
+    id = String(id);
+    picked.has(id) ? picked.delete(id) : picked.add(id);
+    savePicked();
+    const el = document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
+    if (el) el.classList.toggle("sel", picked.has(id));
+    renderSel();
+  }
+  function renderSel() {
+    const n = picked.size;
+    $("#selBtn").setAttribute("aria-pressed", String(selecting));
+    $("#selBtn").textContent = selecting ? "Done" : n ? `Select (${n})` : "Select";
+    $("#selbar").hidden = !n && !selecting;
+    document.body.classList.toggle("has-sel", !$("#selbar").hidden);
+    $("#selbar").classList.toggle("up", !$("#savebar").hidden);
+    $("#selMsg").textContent = n ? `${n} selected` : "Tap cards to select";
+    for (const b of ["#selShow", "#selClear", "#selCopy", "#selShare"]) $(b).disabled = !n;
+    $("#selShow").setAttribute("aria-pressed", String(onlyPicked));
+    $("#selShare").hidden = !navigator.share;
+  }
+  // What Claude gets: the links and your whys, which any agent can use, and the ids, which an agent
+  // with your Taste library exports as a references folder.
+  function pickedText() {
+    const refs = [...picked].map((id) => base.get(id) || rows.get(id)).filter(Boolean);
+    const lines = refs.map((r) => `- ${r.site || r.link || "(no link)"}${r.why ? ` — ${r.why}` : ""} [${r.id}]`);
+    return [`References I picked from my Taste library (${refs.length}):`, ...lines, "", `Taste ids: ${refs.map((r) => r.id).join(",")}`, `(With Taste: taste_export with these ids, or npm run -s taste -- export --ids ${refs.map((r) => r.id).join(",")} --out <dir>)`].join("\n");
+  }
+  async function copyPicked() {
+    const text = pickedText();
+    try { await navigator.clipboard.writeText(text); toast(`Copied ${picked.size} references. Paste them to Claude.`); }
+    catch {
+      const A = $("#card");
+      A.innerHTML = `<div class="row"><b>Copy these for Claude</b><span class="spacer"></span><button class="btn" id="dClose">Close</button></div><textarea rows="16" readonly id="selText">${esc(text)}</textarea>`;
+      $("#dClose").onclick = closeCard; openDrawer(); $("#selText").select();
+    }
+  }
+  async function sharePicked() {
+    try { await navigator.share({ title: "References for Claude", text: pickedText() }); } catch { /* closed */ }
+  }
+
+  function renderAll(reset) { renderQuick(); renderRail(); renderGrid(reset); renderSave(); renderSel(); }
+  function clearFilters() { F = blank(); onlyPicked = false; $("#q").value = ""; renderAll(true); }
 
   // ------------------------------------------------------------------ one card
   function openCard(id) {
@@ -429,8 +562,9 @@
     const ed = editable();
     A.innerHTML = `
       <div class="row"><span class="muted small">#${esc(r.id)}${r.added ? ` · added ${esc(r.added)}` : ""}</span><span class="spacer"></span>
-        <button class="btn" id="dStar" ${ed ? "" : "disabled"}>${r.star ? "★ Starred" : "☆ Star"}</button><button class="btn" id="dClose">Close</button></div>
+        <button class="btn" id="dPick" aria-pressed="${picked.has(String(r.id))}">${picked.has(String(r.id)) ? "✓ Selected" : "Select"}</button><button class="btn" id="dStar" ${ed ? "" : "disabled"}>${r.star ? "★ Starred" : "☆ Star"}</button><button class="btn" id="dClose">Close</button></div>
       ${r.status === "review" && ed ? `<div class="row"><b>To review.</b><span class="muted small">${esc([r.found?.from && `Found on ${r.found.from}`, r.found?.project && `for ${r.found.project}`].filter(Boolean).join(", ") || "Found by a search")}. Like it to bring it into your library, or no.</span><span class="spacer"></span><button class="btn primary" id="dLike">Like</button><button class="btn bad" id="dNo">No</button></div>${r.found?.why ? `<p class="muted small">Why it was found: ${esc(r.found.why)}</p>` : ""}` : ""}
+      ${r.unsure && ed ? `<div class="row"><b>Check this.</b><span class="muted small">The parts, layout, type and move were proposed by looking, unsure. Fix what is wrong below, or keep them as they are.</span><span class="spacer"></span><button class="btn primary" id="dRight">Looks right</button></div>` : ""}
       ${r.status === "inbox" && ed ? `<div class="row"><b>New.</b><span class="muted small">Keep it in your library, or drop it.</span><span class="spacer"></span><button class="btn primary" id="dKeep">Keep</button><button class="btn bad" id="dDrop">Drop</button></div>` : ""}
       ${r.anim && /\.mp4$/.test(r.anim) ? `<video class="big" src="${esc(r.anim)}" poster="${esc(picOf(r, true))}" autoplay loop muted playsinline></video>` : `<img class="big" src="${esc(r.anim || picOf(r, true))}" alt="">`}
       <div class="row small">${r.site ? `<a href="${esc(r.site)}" target="_blank" rel="noopener">Open the site</a><span class="muted">${esc(r.site.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""))}</span>` : ""}${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">${r.status === "review" ? "Open where it was found" : "Open the pin"}</a>` : ""}${r.motion && !r.anim ? '<span class="muted">Moves on the pin: only a still is kept here.</span>' : ""}</div>
@@ -458,12 +592,15 @@
     if (!ed) return openDrawer();
     $("#dStar").onclick = (e) => { const s = !rows.get(id).star; edit(id, { star: s }); e.target.textContent = s ? "★ Starred" : "☆ Star"; };
     $("#dWhy").oninput = (e) => edit(id, { why: e.target.value });
-    if ($("#dKeep")) $("#dKeep").onclick = () => { const k = rows.get(id); edit(id, { status: "active", tags: k.tags, ...(k.parts.length && !k.parts_yours ? { parts: k.parts } : {}) }); closeCard(); toast("Kept. Save to put it in your library."); };
+    // Looks right: what was proposed becomes yours, so the card leaves Check these.
+    if ($("#dRight")) $("#dRight").onclick = () => { const k = rows.get(id); edit(id, { parts: k.parts, ...Object.fromEntries([["layout", k.layout], ["type", k.face], ["move", k.move]].filter(([, v]) => v)) }); closeCard(); toast(mode === "static" ? "Kept as it is, in this browser." : `Kept as it is. ${mode === "local" ? "Save" : "Save in this page"} to make it stick.`); };
+    if ($("#dKeep")) $("#dKeep").onclick = () => { const k = rows.get(id); edit(id, { status: "active", tags: k.tags, ...(k.parts.length && !k.parts_yours ? { parts: k.parts } : {}) }); closeCard(); toast(mode === "static" ? "Kept, in this browser." : "Kept. Save to put it in your library."); };
     if ($("#dLike")) $("#dLike").onclick = () => { edit(id, { status: "active" }); closeCard(); toast(mode === "local" ? "Liked. Save to bring it in: captured, measured, then tagged by looking." : "Liked. It is brought in when your edits are applied: captured, measured, then tagged."); };
     if ($("#dNo")) $("#dNo").onclick = () => { edit(id, { status: "removed" }); closeCard(); toast("No. Save, and it is never offered again."); };
     if ($("#dLayout")) $("#dLayout").onchange = (e) => edit(id, { layout: e.target.value });
     if ($("#dFace")) $("#dFace").onchange = (e) => edit(id, { type: e.target.value });
     if ($("#dMove")) $("#dMove").onchange = (e) => edit(id, { move: e.target.value });
+    $("#dPick").onclick = (e) => { togglePick(id); const on = picked.has(String(id)); e.currentTarget.textContent = on ? "✓ Selected" : "Select"; e.currentTarget.setAttribute("aria-pressed", String(on)); renderGrid(false); };
     if ($("#dProj")) $("#dProj").onchange = (e) => edit(id, { projects: e.target.value.split(",").map((w) => w.trim()).filter(Boolean) });
     if ($("#dDrop")) $("#dDrop").onclick = () => { edit(id, { status: "removed" }); closeCard(); toast("Dropped. Save to take it out (nothing is deleted)."); };
     if ($("#dRemove")) $("#dRemove").onclick = (e) => { if (e.target.dataset.sure) { edit(id, { status: "removed" }); closeCard(); toast("Removed. Save to take it out (the card is kept, marked removed)."); } else { e.target.dataset.sure = "1"; e.target.textContent = "Click again to remove"; } };
@@ -591,7 +728,7 @@
     $("#card").innerHTML = `
       <div class="row"><b>Edits exported</b><span class="spacer"></span><button class="btn" id="dClose">Close</button></div>
       <p class="small">${edits.length} edits went into <b>${esc(filename)}</b>. Bring them into your library with <code>npm run dashboard -- --apply ${esc(filename)}</code>, or hand the file to Claude.</p>
-      <p class="muted small">Once they are in, open the new library file here and clear these, so they are not applied twice.</p>
+      <p class="muted small">${window.TASTE_BAKED ? "Once they are in and this site is rebuilt, they clear by themselves the next time you open it." : "Once they are in, open the new library file here and clear these, so they are not applied twice."}</p>
       <div class="row"><span class="spacer"></span><button class="btn" id="eClear">They are in my library: clear them</button></div>`;
     $("#dClose").onclick = closeCard;
     $("#eClear").onclick = async () => { stored = new Map(); storedAdds = []; await keepLocal(); rebuildRows(); renderNote(); renderAll(false); closeCard(); toast("Cleared."); };
@@ -604,7 +741,7 @@
       v.vocabulary ||= lib?.vocabulary || []; v.parts ||= lib?.parts || {};
       for (const r of v.cards) r.parts ||= []; v.categories ||= lib?.categories || [];
       v.name ||= file.name;
-      if (mode === "static") {
+      if (mode === "static" && !window.TASTE_BAKED) {
         // The file becomes this browser's library, kept until another one is opened.
         if (pending.size) toast("Your unsaved changes were set aside.");
         const kept = await idb.set("library", v);
@@ -624,6 +761,16 @@
   // ------------------------------------------------------------------ wiring
   $("#q").oninput = (e) => { F.q = e.target.value.trim(); renderAll(true); };
   $("#addBtn").onclick = openAdd;
+  $("#selBtn").onclick = () => { selecting = !selecting; if (!selecting && onlyPicked && !picked.size) onlyPicked = false; renderGrid(false); renderSel(); if (selecting) toast("Tap cards to select them. Done when you have them."); };
+  $("#selShow").onclick = () => { onlyPicked = !onlyPicked; renderAll(true); };
+  $("#selClear").onclick = () => { picked = new Set(); savePicked(); onlyPicked = false; renderAll(false); renderGrid(true); toast("Selection cleared."); };
+  $("#selCopy").onclick = copyPicked;
+  $("#selShare").onclick = sharePicked;
+  // The quick finds and the filters you have on stay in view under the top bar as you scroll.
+  const topBar = $("header.top");
+  const setTop = () => document.documentElement.style.setProperty("--top", getComputedStyle(topBar).position === "sticky" ? `${topBar.getBoundingClientRect().height}px` : "0px");
+  new ResizeObserver(setTop).observe(topBar);
+  window.addEventListener("resize", setTop);
   $("#editsBtn").onclick = exportEdits;
   $("#sort").onchange = (e) => { sort = e.target.value; renderAll(true); };
   $("#clearF").onclick = clearFilters;
