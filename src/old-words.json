@@ -1,0 +1,34 @@
+{
+ "about": "Old tag words → Long Beard's two-layer vocabulary (look: sorted on; about: for search). One old word can give several new ones. Read by src/tagline.mjs, so cards tagged with the old words keep reading right.",
+ "map": {
+  "web-hero": ["format:web-hero"], "web-page": ["format:web-page"], "web-section": ["format:web-section"], "app-screens": ["format:app-screens", "picture:ui"], "dashboard": ["format:dashboard", "picture:ui"],
+  "poster": ["format:poster"], "editorial": ["format:editorial"], "cover": ["format:cover"], "logo-mark": ["format:logo-mark", "picture:icon"], "packaging": ["format:packaging"],
+  "social-post": ["format:social-post"], "brand-system": ["format:brand-system"], "type-specimen": ["format:type-specimen", "picture:lettering"], "palette": ["format:palette"],
+  "pattern-icons": ["format:pattern-icons", "picture:pattern"], "merch-stickers": ["format:merch-stickers"], "deck-slides": ["format:deck-slides"], "print-collateral": ["format:print-collateral"],
+
+  "portfolio": ["domain:portfolio"], "fashion": ["domain:fashion"], "art-museum": ["domain:art-museum"], "food-drink": ["domain:food-drink"], "film": ["domain:film"], "tech-saas": ["domain:tech-saas"],
+  "finance": ["domain:finance"], "travel-outdoors": ["domain:travel-outdoors"], "education": ["domain:education"], "music-events": ["domain:music-events"], "beauty-wellness": ["domain:beauty-wellness"],
+  "interiors-architecture": ["domain:interiors-architecture"], "sport-cycling": ["domain:sport-cycling"], "agency-studio": ["domain:agency-studio"],
+
+  "editorial-grid": ["layout:grid"], "hero-statement": ["layout:left", "scale:large"], "collage": ["layout:collage"], "poster-composition": ["layout:scattered"], "bento-cards": ["layout:grid"],
+  "split-screen": ["layout:split"], "full-bleed": ["layout:full-bleed"], "centered-focus": ["layout:centred"], "arch-frames": ["layout:centred"], "long-scroll": ["layout:grid"], "type-as-layout": ["layout:edge-type", "scale:huge"],
+
+  "serif-display": ["type:serif"], "serif-text": ["type:serif", "scale:quiet"], "grotesk-display": ["type:sans"], "quiet-sans": ["type:sans", "scale:quiet"], "condensed": ["type:condensed"],
+  "expressive-lettering": ["type:display", "picture:lettering"], "script": ["type:script"], "outline-type": ["type:outline"], "mono-technical": ["type:mono"],
+
+  "black-white": ["colour:neutral", "photo:mono"], "warm-neutrals": ["colour:muted"], "one-accent": ["colour:one-accent"], "saturated": ["colour:bright"], "pastel": ["colour:pastel"],
+  "dark-mode": ["colour:dark"], "duotone": ["colour:duotone", "photo:duotone"], "deep-green": ["colour:muted", "hue:green"],
+
+  "red": ["hue:red"], "orange": ["hue:orange"], "lime": ["hue:lime"], "yellow": ["hue:yellow"], "blue": ["hue:blue"], "pink": ["hue:pink"], "purple": ["hue:purple"], "green": ["hue:green"], "teal": ["hue:teal"], "brown-ochre": ["hue:brown-ochre"],
+  "airy": ["density:airy"], "balanced": ["density:balanced"], "dense": ["density:dense"],
+  "kinetic": ["motion:kinetic"], "blur-grain": ["motion:blur-grain", "surface:grain"], "ui-motion": ["motion:ui"], "repetition": ["motion:repetition"],
+  "cinematic": ["mood:cinematic"], "nostalgic": ["mood:nostalgic"], "calm": ["mood:calm"], "playful": ["mood:playful"], "luxe": ["mood:luxe"], "raw": ["mood:raw"], "minimal": ["mood:minimal"], "tech": ["mood:tech"], "bold": ["mood:bold"],
+  "portrait": ["subject:portrait", "picture:photo"], "close-crop": ["subject:close-crop", "picture:photo"], "landscape": ["subject:landscape", "picture:photo"], "still-life": ["subject:still-life", "picture:photo"],
+  "classical-art": ["subject:classical-art", "picture:illustration"], "cutout": ["subject:cutout", "picture:collage"], "illustration": ["picture:illustration"], "3d-render": ["picture:render"],
+  "product": ["picture:product"], "type-only": ["subject:type-only", "picture:lettering"]
+ },
+ "notes": [
+  "editorial is both a FORMAT and a MOOD in the old dictionary; on a card it is read as the format, unless the card already has another format word, then as mood:editorial.",
+  "Long Beard tags by eye (tag.mjs) fill the look fields the old words never said: weight, surface, scale, photo. Where both say something, the eye's look tags win; your old words keep every about field."
+ ]
+}
