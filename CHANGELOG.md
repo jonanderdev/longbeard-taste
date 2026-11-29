@@ -3,7 +3,7 @@
 What a person running Taste can do in each version. A site built from a library repo fetches one
 of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the changes.
 
-## Unreleased
+## 0.3.0 — 2026-11-29
 
 - Ask your agent for new references ("find me footer references", "bakery sites like my starred
   ones") and the new `taste-search` skill looks on design galleries for them. It reads your own
