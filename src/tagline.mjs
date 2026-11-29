@@ -21,7 +21,8 @@ if (lb.dir) {
 }
 export const hasParser = () => !!LB;
 
-const MAP_PATH = at("migrations", "board-tags-v2.json");
+// Old tag words (from before the two-layer vocabulary) and what they read as now.
+const MAP_PATH = at("src", "old-words.json");
 const LEGACY = existsSync(MAP_PATH) ? readJson(MAP_PATH).map : {};
 
 export function readTags(words) {

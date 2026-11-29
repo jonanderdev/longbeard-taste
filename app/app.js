@@ -149,6 +149,7 @@
     useView(lib);
     if (mode === "cloud") { loadThumbs(); connectCloud(); }
   }
+  const OPEN_FIRST = `<div class="empty"><b>Open your library to start.</b><p class="muted">Choose <b>Open a file</b> above and pick a Taste library file (made with <code>npm run dashboard -- --file</code>, or with Export). It stays in this browser, with your edits, until you open another one.</p></div>`;
   async function loadStatic() {
     const e = await idb.get("edits");
     stored = new Map((e?.edits || []).map((x) => [String(x.id), x]));
@@ -169,7 +170,7 @@
     if (v?.cards) return useView(v);
     lib = { name: "", cards: [], vocabulary: [], parts: {}, categories: [] };
     renderLibSelect();
-    $("#grid").innerHTML = `<div class="empty"><b>Open your library to start.</b><p class="muted">Choose <b>Open a file</b> above and pick a Taste library file (made with <code>npm run dashboard -- --file</code>, or with Export). It stays in this browser, with your edits, until you open another one.</p></div>`;
+    $("#grid").innerHTML = OPEN_FIRST;
   }
   // A private copy's library is rebuilt after your edits are brought in: the edits kept in this
   // browser that it already holds are dropped, so they are not waiting twice.
@@ -374,7 +375,8 @@
       cols = [...Array(n)].map(() => { const c = document.createElement("div"); c.className = "col"; grid.append(c); return c; });
       heights = cols.map(() => 0);
       shown = 0;
-      if (!list.length) grid.innerHTML = `<div class="empty">Nothing matches. <button class="link" id="clear2">Clear filters</button></div>`, ($("#clear2").onclick = clearFilters);
+      if (!list.length && mode === "static" && !lib?.cards.length) grid.innerHTML = OPEN_FIRST;
+      else if (!list.length) grid.innerHTML = `<div class="empty">Nothing matches. <button class="link" id="clear2">Clear filters</button></div>`, ($("#clear2").onclick = clearFilters);
       more();
     } else {
       // Same list, cards changed in place: repaint the ones on screen.
