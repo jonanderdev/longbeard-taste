@@ -294,6 +294,17 @@
     }
     return true;
   }
+  // Every word a tag can take: the vocabulary, then the words already on any card in the
+  // library (all of it, whatever the filters show), most used first.
+  function libraryWords(skipId) {
+    const used = new Map();
+    for (const r of rows.values()) if (String(r.id) !== String(skipId)) for (const t of r.tags || []) used.set(t, (used.get(t) || 0) + 1);
+    const inVocab = new Set(lib.vocabulary.map((v) => v.word));
+    const own = [...used].filter(([t]) => !inVocab.has(t)).sort((a, b) => b[1] - a[1])
+      .map(([word, n]) => ({ word, field: "your word", means: `on ${n} card${n === 1 ? "" : "s"}` }));
+    const parts = Object.entries(lib.parts || {}).map(([word, means]) => ({ word, field: "part", means, part: true }));
+    return [...lib.vocabulary, ...own, ...parts];
+  }
   function counts(skip, keyOf) {
     const m = new Map();
     for (const r of rows.values()) if (match(r, skip)) for (const k of [].concat(keyOf(r))) m.set(k, (m.get(k) || 0) + 1);
@@ -581,8 +592,8 @@
       ${r.status !== "inbox" && r.status !== "review" && ed ? `<div class="row"><span class="spacer"></span><button class="link" id="dRemove">Remove from library</button></div>` : ""}`;
     const paintTags = () => {
       const cur = rows.get(id);
-      const known = new Set(lib.vocabulary.map((v) => v.word));
-      $("#dTags").innerHTML = cur.tags.map((t, i) => `<span class="chip ${cur.yours ? "" : "proposed"} ${known.size && !known.has(t) ? "new" : ""}" title="${esc(lib.vocabulary.find((v) => v.word === t)?.means || (known.size ? "not in the vocabulary" : ""))}">${esc(t)}${ed ? `<button class="x" data-i="${i}" aria-label="Remove ${esc(t)}">×</button>` : ""}</span>`).join("") || '<span class="muted small">No tags yet.</span>';
+      const known = new Set(libraryWords(id).map((v) => v.word));
+      $("#dTags").innerHTML = cur.tags.map((t, i) => `<span class="chip ${cur.yours ? "" : "proposed"} ${known.size && !known.has(t) ? "new" : ""}" title="${esc(lib.vocabulary.find((v) => v.word === t)?.means || (known.size ? "your own word, not in the vocabulary" : ""))}">${esc(t)}${ed ? `<button class="x" data-i="${i}" aria-label="Remove ${esc(t)}">×</button>` : ""}</span>`).join("") || '<span class="muted small">No tags yet.</span>';
       $("#dTags").querySelectorAll(".x").forEach((x) => (x.onclick = () => { const t = rows.get(id).tags.slice(); t.splice(+x.dataset.i, 1); edit(id, { tags: t }); paintTags(); }));
       $("#dCats").innerHTML = lib.categories.map((c) => `<button class="chip" aria-pressed="${cur.cats.includes(c)}" data-c="${c}" ${ed ? "" : "disabled"}>${c}</button>`).join("");
       $("#dCats").querySelectorAll("button").forEach((b) => (b.onclick = () => { const cs = rows.get(id).cats.slice(); const i = cs.indexOf(b.dataset.c); i >= 0 ? cs.splice(i, 1) : cs.push(b.dataset.c); edit(id, { categories: cs }); paintTags(); }));
@@ -608,18 +619,25 @@
     if ($("#dRemove")) $("#dRemove").onclick = (e) => { if (e.target.dataset.sure) { edit(id, { status: "removed" }); closeCard(); toast("Removed. Save to take it out (the card is kept, marked removed)."); } else { e.target.dataset.sure = "1"; e.target.textContent = "Click again to remove"; } };
     const inp = $("#dAdd"), sg = $("#dSugg");
     let on = 0, opts = [];
-    const add = (t) => { t = t.trim().toLowerCase(); if (!t) return; const cur = rows.get(id).tags; if (!cur.includes(t)) edit(id, { tags: [...cur, t] }); inp.value = ""; sg.hidden = true; paintTags(); if (lib.vocabulary.length && !lib.vocabulary.some((v) => v.word === t)) toast(`"${t}" is not in the vocabulary. It is kept as you typed it.`); };
-    const paintSugg = () => { sg.innerHTML = opts.map((v, i) => `<button class="${i === on ? "on" : ""}" data-w="${esc(v.word)}"><b>${esc(v.word)}</b><span>${esc(v.field)}${v.means ? `: ${esc(v.means)}` : ""}</span></button>`).join(""); sg.querySelectorAll("button").forEach((b) => (b.onmousedown = (e) => { e.preventDefault(); add(b.dataset.w); })); };
+    const add = (t, part) => { t = t.trim().toLowerCase(); if (!t) return;
+      // A part (hero, nav, footer…) typed here goes on as a part: parts show with the tags on a card.
+      if (part || (lib.parts?.[t] && !lib.vocabulary.some((v) => v.word === t))) { const ps = rows.get(id).parts; if (!ps.includes(t)) edit(id, { parts: [...ps, t] }); inp.value = ""; sg.hidden = true; paintTags(); return; }
+      const cur = rows.get(id).tags; if (!cur.includes(t)) edit(id, { tags: [...cur, t] }); inp.value = ""; sg.hidden = true; paintTags(); if (lib.vocabulary.length && !libraryWords(id).some((v) => v.word === t)) toast(`"${t}" is a new word: no other card uses it. It is kept as you typed it.`); };
+    const paintSugg = () => { sg.innerHTML = opts.map((v, i) => `<button class="${i === on ? "on" : ""}" data-w="${esc(v.word)}" data-part="${v.part ? 1 : 0}"><b>${esc(v.word)}</b><span>${esc(v.field)}${v.means ? `: ${esc(v.means)}` : ""}</span></button>`).join(""); sg.querySelectorAll("button").forEach((b) => (b.onmousedown = (e) => { e.preventDefault(); add(b.dataset.w, b.dataset.part === "1"); })); };
     inp.oninput = () => {
       const v = inp.value.trim().toLowerCase();
       const cur = rows.get(id).tags;
-      opts = v ? lib.vocabulary.filter((x) => (x.word.includes(v) || x.means?.toLowerCase().includes(v)) && !cur.includes(x.word)).slice(0, 10) : [];
-      if (v && !opts.some((x) => x.word === v)) opts.push({ word: v, field: "new word", means: "not in the vocabulary" });
+      const words = libraryWords(id);
+      // The exact word first, then words that start with it, then the rest: a known word is never
+      // pushed out of the list and offered as new.
+      const rank = (x) => (x.word === v ? 0 : x.word.startsWith(v) ? 1 : x.word.includes(v) ? 2 : 3);
+      opts = v ? words.filter((x) => (x.word.includes(v) || x.means?.toLowerCase().includes(v)) && !(x.part ? rows.get(id).parts : cur).includes(x.word)).sort((a, b) => rank(a) - rank(b)).slice(0, 10) : [];
+      if (v && !cur.includes(v) && !words.some((x) => x.word === v)) opts.push({ word: v, field: "new word", means: "used on no card yet" });
       on = 0; sg.hidden = !opts.length; paintSugg();
     };
     inp.onkeydown = (e) => {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); on = (on + (e.key === "ArrowDown" ? 1 : opts.length - 1)) % Math.max(1, opts.length); paintSugg(); }
-      if (e.key === "Enter") { e.preventDefault(); add(opts[on]?.word || inp.value); }
+      if (e.key === "Enter") { e.preventDefault(); add(opts[on]?.word || inp.value, opts[on]?.part); }
       if (e.key === "Escape") { sg.hidden = true; e.stopPropagation(); }
     };
     inp.onblur = () => setTimeout(() => (sg.hidden = true), 100);
