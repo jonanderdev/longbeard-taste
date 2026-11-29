@@ -3,7 +3,7 @@
 What a person running Taste can do in each version. A site built from a library repo fetches one
 of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the changes.
 
-## Unreleased
+## 0.4.0 — 2026-11-29
 
 - A card can carry its own clip: an MP4 in the library's `motion/` folder (`source.motion`), with
   a still in `pictures/`. It plays in the grid while on screen and in the card's detail, marked
