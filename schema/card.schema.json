@@ -305,6 +305,10 @@
      "type": "object",
      "description": "For a clip recorded from a motion tool: the tool, the preset and its settings, as read there"
     },
+    "measured": {
+     "type": "object",
+     "description": "For a clip measured from a video: the timeline, durations, easing curves and distances worked out frame by frame, and what could not be known"
+    },
     "link": {
      "type": "string"
     },
