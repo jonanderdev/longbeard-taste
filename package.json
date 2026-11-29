@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "description": "Your reference library as JSON, with a dashboard to browse, tag and pick from it.",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22"
