@@ -6,7 +6,7 @@
 // The tags land in each card's proposed.eye; your own tags (edited in the dashboard) always win.
 import { at, json, readJson, writeIfChanged, cacheAt, loadConfig } from "../src/util.mjs";
 import { loadLibrary, saveLibrary } from "../src/library.mjs";
-import { locate, run } from "../src/longbeard.mjs";
+import { locate, run } from "../src/scripts.mjs";
 
 const lb = locate();
 if (!lb.dir) {

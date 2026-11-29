@@ -42,9 +42,6 @@
     "find": "node bin/taste.mjs find",
     "mcp": "node bin/mcp.mjs"
   },
-  "dependencies": {
-    "@jonandev/longbeard": "github:jonanderdev/longbeard#main"
-  },
   "bin": {
     "taste-mcp": "bin/mcp.mjs"
   }

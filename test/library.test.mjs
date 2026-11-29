@@ -275,14 +275,11 @@ test("the export is Long Beard's references format: kind, parts, tags, star; a l
   assert.doesNotMatch(board, /pattern:|topic:/);
 });
 
-test("an export passes Long Beard's references checker (skipped where that Long Beard has none yet)", async (t) => {
-  const { existsSync, mkdirSync, writeFileSync: write } = await import("node:fs");
-  const { locate } = await import("../src/longbeard.mjs");
+// test/check-refs.mjs is a copy of the references format's checker (Long Beard's skills/design/scripts/check-refs.mjs).
+test("an export passes the references format's checker", async () => {
+  const { mkdirSync, writeFileSync: write } = await import("node:fs");
   const { exportSlice } = await import("../src/export.mjs");
-  const lb = locate();
-  const checker = lb.dir && join(lb.dir, "skills/design-moodboard/scripts/check-refs.mjs");
-  if (!checker || !existsSync(checker)) return t.skip("this Long Beard has no check-refs.mjs (set LONGBEARD_DIR to a newer checkout)");
-  const { check } = await import(checker);
+  const { check } = await import("./check-refs.mjs");
   const a = derive(card("0001", { mine: { why: "big serif", tags: ["web-page", "serif"], categories: [], star: true, meta: "", parts: ["hero", "nav"] }, profile: { image: { traits: {} } } }));
   a.source.pins = [{ image_url: "https://i.pinimg.com/originals/aa/bb/cc/x.png", url: "https://pin/1" }];
   const dir = mkdtempSync(join(tmpdir(), "taste-refs-"));

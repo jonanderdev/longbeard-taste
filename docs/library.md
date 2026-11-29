@@ -48,14 +48,13 @@ Families (style groups) were dropped: tags and parts find references better. Lib
 before that may carry a `figma` field on older cards, from when they were mirrored on a Figma
 board; nothing reads it now.
 
-## Long Beard's scripts
+## The scripts
 
-Long Beard's scripts come from the GitHub dependency, which follows Long Beard's `main`:
-`measure.mjs`, `capture.mjs`, `contact-sheet.mjs`, and `tag.mjs`'s two-layer vocabulary with
-`parseTagLine` and `formatTagLine`, which read every tags line. `package-lock.json` records the
-exact commit, so `npm ci` installs the same one every time. To take a newer Long Beard, run
-`npm update @jonandev/longbeard` and `npm test`, and commit the lockfile. `LONGBEARD_DIR`
-overrides it with a local checkout.
+`scripts/` holds `measure.mjs`, `capture.mjs`, `contact-sheet.mjs`, and `tag.mjs`'s two-layer
+vocabulary with `parseTagLine` and `formatTagLine`, which read every tags line. They began as
+copies of Long Beard's and are Taste's own now: Taste needs nothing from Long Beard. The export
+follows Long Beard's references format; `test/check-refs.mjs` is a copy of its checker, to update
+when that format changes.
 
 ## Updating the Pinterest export
 

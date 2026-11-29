@@ -10,7 +10,7 @@ import { at, json, loadEnv, loadConfig } from "../src/util.mjs";
 import { loadPins } from "../src/pinterest.mjs";
 import { loadLibrary, saveLibrary } from "../src/library.mjs";
 import { addPins, needsParts, tagsOf } from "../src/cards.mjs";
-import { locate } from "../src/longbeard.mjs";
+import { locate } from "../src/scripts.mjs";
 import { fetchPinImages, sourceOf } from "../src/images.mjs";
 import { measureCards, needsMeasure } from "../src/measure.mjs";
 
