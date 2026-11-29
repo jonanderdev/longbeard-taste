@@ -2,8 +2,28 @@
   "name": "longbeard-taste",
   "private": true,
   "version": "0.1.0",
-  "description": "Your reference library as JSON, with a dashboard to browse, tag and pick from it.",
+  "description": "Your references, tagged the way a designer would: a JSON library with a dashboard and an agent interface.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jonanderdev/longbeard-taste.git"
+  },
+  "homepage": "https://github.com/jonanderdev/longbeard-taste#readme",
+  "bugs": {
+    "url": "https://github.com/jonanderdev/longbeard-taste/issues"
+  },
+  "keywords": [
+    "design",
+    "references",
+    "moodboard",
+    "inspiration",
+    "library",
+    "dashboard",
+    "agents",
+    "mcp",
+    "claude",
+    "long-beard"
+  ],
   "type": "module",
   "engines": {
     "node": ">=22"
