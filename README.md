@@ -35,6 +35,7 @@ npm run dashboard    # then open http://localhost:4321
 - [For agents](docs/agents.md): the MCP server, CLI and skills
 - [Hosting](docs/hosting.md): Netlify, and your library on every device
 - [Your library](docs/library.md): where it lives, who owns what, the data format
+- [Contributing](CONTRIBUTING.md): releases and the CHANGELOG
 
 ## License
 
