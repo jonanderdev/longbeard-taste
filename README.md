@@ -8,8 +8,9 @@ A beard like this collects references for years: pins, screenshots, a folder cal
 `inspo-final-2`. Taste keeps yours in one library you can search by what a page shows (a hero,
 a nav, a footer), how it is laid out and why you kept it, and hands the right ones to your agent.
 
-It collects and tags the references you choose; it does not search the web. Long Beard reads its
-export. This repo is the app and ships with no library: yours lives in a folder of its own, best
+It collects and tags the references you choose. When you want new ones, `taste-search` looks on
+design galleries and puts the best in your To review, so what you keep from a search for one
+project stays in your library for good. Long Beard reads its export. This repo is the app and ships with no library: yours lives in a folder of its own, best
 kept in a private repo (see [docs/library.md](docs/library.md)).
 
 ![The Taste dashboard: filters on the left, part chips on top, a grid of tagged references](docs/screenshot.jpg)
@@ -28,6 +29,9 @@ npm run dashboard    # then open http://localhost:4321
   Edits save into your library folder.
 - **Add references**: **Add websites** in the dashboard, or `npm run add -- <url>`. Pinterest
   boards come in with `/taste-sync` in Claude Code.
+- **Find new ones**: ask your agent ("find me footer references"). The `taste-search` skill reads
+  what you like, searches galleries, looks at each find and puts it in To review. You like or no
+  each one there; it never adds anything itself.
 - **Hand them to your agent**: select cards and **Copy for Claude**, or **Export** a slice.
   Long Beard reads the export.
 

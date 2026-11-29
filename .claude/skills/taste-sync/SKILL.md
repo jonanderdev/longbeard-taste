@@ -10,8 +10,8 @@ The library JSON is the only place the references live: the folder `TASTE_LIBRAR
 export from Pinterest into the Pinterest file (`TASTE_PINTEREST`, or `pinterest` in the
 config) when they have new pins, hand you websites
 or a list of them, and edit in the dashboard (locally `npm run dashboard`; in the cloud, the
-published dashboard page; or the hosted page, whose edits come as an Export edits file). Taste
-does not search the web. You do the rest, in this order, and stop only for the decisions
+published dashboard page; or the hosted page, whose edits come as an Export edits file). A sync
+does not search (that is `taste-search`). You do the rest, in this order, and stop only for the decisions
 under "Ask first".
 
 In a cloud session, set `CHROME_PATH` to a wrapper that adds `--no-sandbox` (CLAUDE.md) so

@@ -3,6 +3,15 @@
 What a person running Taste can do in each version. A site built from a library repo fetches one
 of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the changes.
 
+## Unreleased
+
+- Ask your agent for new references ("find me footer references", "bakery sites like my starred
+  ones") and the new `taste-search` skill looks on design galleries for them. It reads your own
+  cards first, looks at each find full size and puts the best in To review, through the MCP tools
+  or the command line. You like or no each one there, so what you keep joins your library for
+  every project, not only the one you searched for. `sources.md` says how to read each gallery and
+  which ones refuse scripts; `scripts/dribbble-cards.mjs --candidates` reads a Dribbble listing.
+
 ## 0.2.0 — 2026-11-29
 
 - On a phone (or any window up to 820px wide), the search stays at the top as you scroll, beside a

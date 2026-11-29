@@ -18,8 +18,10 @@ Chrome runs as root, so point `CHROME_PATH` at a wrapper that adds `--no-sandbox
 measuring). Pinterest's CDN (i.pinimg.com) needs the project's "Default" environment (open
 network).
 
-Taste collects and tags the user's own references. It does not search the web: lists of URLs
-come from the user (or a search they run elsewhere) and go in with `npm run add -- --from`.
+Taste collects and tags the user's own references. It searches only when asked, with the
+`taste-search` skill: finds go to To review (`taste_inbox`), never into the library, until the user
+likes them. Lists of URLs from the user go in with `npm run add -- --from`. The public galleries
+named in `taste-search/sources.md` are not anyone's data; a user's own finds and picks are.
 
 ## Using the library
 
