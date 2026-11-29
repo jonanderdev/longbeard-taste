@@ -9,8 +9,9 @@ A library of design references the owner chose: sites, apps, posters, brands and
 with a **why** (the move that makes it work), **tags** in Long Beard's vocabulary, the **parts**
 a page or screen shows, a star for favourites, and a picture. It is plain JSON in the library
 folder (`TASTE_LIBRARY`, or `library` in `taste.config.json`), kept apart from the app, usually
-in the owner's own private repo; this repo's tools read and write it. Taste never searches the web: references come from the
-owner (Pinterest, URLs, lists).
+in the owner's own private repo; this repo's tools read and write it. References come from the
+owner (Pinterest, URLs, lists), or from a search they ask for (the `taste-search` skill), which
+only proposes.
 
 ## Three ways in, same calls
 

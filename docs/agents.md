@@ -14,6 +14,6 @@ the same calls (`src/api.mjs`, typed in `src/api.d.ts`; files on disk in `schema
 - **Code**: `import { open } from "./src/api.mjs"` for questions over the whole library.
 
 The `taste` skill (`.claude/skills/taste`) tells an agent how to use them; `taste-sync` keeps
-the library up to date. Cloud agents work on a clone of your library repo beside this one and
+the library up to date; `taste-search` finds new references on galleries and puts them in To review. Cloud agents work on a clone of your library repo beside this one and
 commit what they change there, so your laptop, the dashboard and every agent share one library
 through git.
