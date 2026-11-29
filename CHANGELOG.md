@@ -5,6 +5,11 @@ of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the chan
 
 ## Unreleased
 
+- On a phone (or any window up to 820px wide), the search stays at the top as you scroll, beside a
+  Filters button that opens the filters in a sheet from the bottom, as tappable pills, with Clear
+  and a Show button that counts the results. The button shows how many filters are on. The
+  library, Open a file, sort, quick finds, Add websites and Export sit behind the "···" button.
+  Wider windows are unchanged.
 - Add a tag: typing a part (hero, nav, footer…) offers it as a part and turns it on, instead of
   calling it a new word. Words already on other cards are offered too, and only a word no card
   uses is called new.
