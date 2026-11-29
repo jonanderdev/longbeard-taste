@@ -3,7 +3,7 @@
 What a person running Taste can do in each version. A site built from a library repo fetches one
 of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the changes.
 
-## Unreleased
+## 0.2.0 — 2026-11-29
 
 - On a phone (or any window up to 820px wide), the search stays at the top as you scroll, beside a
   Filters button that opens the filters in a sheet from the bottom, as tappable pills, with Clear
@@ -15,6 +15,8 @@ of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the chan
 - Add a tag: typing a part (hero, nav, footer…) offers it as a part and turns it on, instead of
   calling it a new word. Words already on other cards are offered too, and only a word no card
   uses is called new.
+- Taste no longer installs Long Beard: the measuring, capture and tagging scripts live in
+  `scripts/`. If you run Taste yourself, run `npm install` once after updating.
 
 ## 0.1.0 — 2026-11-29
 
