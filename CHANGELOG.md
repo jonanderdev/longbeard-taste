@@ -1,0 +1,26 @@
+# Changelog
+
+What a person running Taste can do in each version. A site built from a library repo fetches one
+of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the changes.
+
+## Unreleased
+
+## 0.1.0 — 2026-11-29
+
+The first version of Taste as its own app, with no library inside.
+
+- Your library is a folder of its own, best kept in a private repo: point Taste at it with
+  `TASTE_LIBRARY` in `.env` or `library` in `taste.config.json`. A pre-push hook refuses any push
+  of library data to the app repo.
+- The dashboard: search and filter by kind, format, parts (hero, nav, footer…), tags and free
+  words; edit why, tags, parts, categories and star; keep or drop; quick finds; GIFs and moving
+  cards play; switch between libraries.
+- New references: Pinterest syncs and live websites (`npm run add`, or **Add websites** in the
+  dashboard), captured full page and tagged by looking, one card at a time, for you to keep, fix
+  or drop. They land in **To review**.
+- Hosting: `--static` builds an empty page to host anywhere; built from your library repo with
+  `TASTE_PATH` set, your library is served at a secret path. Edits made there are exported and
+  brought in with `npm run dashboard -- --apply <file>`.
+- Select → **Copy for Claude** hands picked references to an agent.
+- For agents: `src/api.mjs`, the `taste_*` MCP tools and a JSON command line, with the `taste` and
+  `taste-sync` skills. `npm run export` writes Long Beard's references format.
