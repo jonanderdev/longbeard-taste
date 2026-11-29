@@ -92,4 +92,4 @@ export function derive(c) {
 // Cards whose parts are worth tagging: web pages and app screens (a poster has no footer).
 export const needsParts = (c) => inLibrary(c) && !partsOf(c).length && !c.mine?.parts && !c.proposed?.parts_by && c.kind?.value && ["site", "app"].includes(c.kind.value);
 
-export const isMotion = (c) => !!(c.mine?.gif !== undefined || /\.gif($|\?)/i.test(c.source?.pins?.[0]?.image_url || "") || tagsOf(c).some((t) => ["kinetic", "ui-motion"].includes(t)));
+export const isMotion = (c) => !!(c.source?.motion || c.mine?.gif !== undefined || /\.gif($|\?)/i.test(c.source?.pins?.[0]?.image_url || "") || tagsOf(c).some((t) => ["kinetic", "ui-motion"].includes(t)));

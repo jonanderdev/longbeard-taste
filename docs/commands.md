@@ -5,7 +5,7 @@
 | `npm run dashboard` | serve the dashboard on this machine; `-- --library <dir>` for another library folder |
 | `npm run dashboard -- --static <dir>` | the page alone, no library inside, to host anywhere (`netlify.toml` runs it) |
 | `npm run dashboard -- --file <path>` | the library as one file for the hosted page (pictures by address, live sites' captures inside) |
-| `npm run dashboard -- --build <dir>` | the dashboard as a folder to publish as a private Claude page, pictures and GIFs included (GIFs as small MP4s when ffmpeg is installed) |
+| `npm run dashboard -- --build <dir>` | the dashboard as a folder to publish as a private Claude page, pictures, GIFs and cards' own clips (library/motion/) included (GIFs as small MP4s when ffmpeg is installed) |
 | `npm run dashboard -- --apply <path>` | bring in edits from the Claude page's store or a hosted page's Export edits; websites to add are captured |
 | `npm run add -- <url> …` | live websites into the library (`--from urls.txt` for a list, `--why "…"`) |
 | `npm run sync` | new pins from the export into the library (New), fetched and measured |

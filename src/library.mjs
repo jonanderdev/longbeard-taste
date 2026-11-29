@@ -2,6 +2,7 @@
 //   library/index.json      one line per card: id, kind, tags, parts, star, status
 //   library/cards/<id>.json the full record
 //   library/pictures/       pictures of cards with no pin (live websites, old board crops)
+//   library/motion/         a card's own clip (source.motion), an MP4 that loops; its still is in pictures/
 //   library/state.json      the next card number and when the last run finished
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";

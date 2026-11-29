@@ -3,6 +3,15 @@
 What a person running Taste can do in each version. A site built from a library repo fetches one
 of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the changes.
 
+## Unreleased
+
+- A card can carry its own clip: an MP4 in the library's `motion/` folder (`source.motion`), with
+  a still in `pictures/`. It plays in the grid while on screen and in the card's detail, marked
+  Clip, and the Motion quick find shows it. The local dashboard serves it, and the cloud page and
+  the private copy on a hosted site carry it. A single library file leaves clips out.
+- A clip can keep how it was made (`source.made_with`, a tool's settings) or what was measured
+  from a video (`source.measured`: timeline, durations, easing curves), for an agent to rebuild it.
+
 ## 0.3.0 — 2026-11-29
 
 - Ask your agent for new references ("find me footer references", "bakery sites like my starred

@@ -29,7 +29,7 @@ const config = loadConfig();
 const args = process.argv.slice(2);
 const flag = (name, fallback = null) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : fallback);
 const APP = at("app");
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".mp4": "video/mp4" };
 
 // The libraries this dashboard can open: the main one, and any listed in the config.
 const home = flag("library", config.library);
@@ -60,16 +60,24 @@ function cardPicture(path, id, ffmpeg) {
   if (!existsSync(small) || statSync(small).mtimeMs < statSync(path).mtimeMs) spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", path, "-vf", "scale=472:-2,crop=472:'min(ih,590)':0:0", "-q:v", "4", small]);
   return existsSync(small) ? small : path;
 }
+// A card's own clip: library/motion/<file>, or null when it is not there.
+const ownClip = (dir, anim) => {
+  const m = String(anim || "").match(/^motion\/([\w.-]+\.mp4)$/);
+  const f = m && join(dir, "motion", m[1]);
+  return f && existsSync(f) ? f : null;
+};
 const dataUri = (path) => `data:${TYPES[extname(path).toLowerCase()] || "image/jpeg"};base64,${readFileSync(path).toString("base64")}`;
 
 // The library as one view a static page opens: pictures by address, the owner's own pictures inside.
-function fileView() {
+function fileView({ clips = false } = {}) {
   const view = viewOf(loadLibrary(dirOf("")), { name: nameOf("") });
   const picDir = join(dirOf(""), "pictures");
   const own = existsSync(picDir) ? readdirSync(picDir) : [];
   const ff = hasFfmpeg();
   let inside = 0;
   for (const r of view.cards) {
+    // A card's own clip travels only beside a baked page; a single file can't carry it.
+    if (!clips && /^motion\//.test(r.anim || "")) r.anim = null;
     if (r.thumb) continue;
     const f = own.find((x) => x.replace(/\.\w+$/, "") === r.id);
     if (f) { r.pic = dataUri(cardPicture(join(picDir, f), r.id, ff)); inside++; }
@@ -92,7 +100,18 @@ if (args.includes("--static")) {
   if (secret && existsSync(join(dirOf(""), "cards"))) {
     const dir = join(out, secret);
     mkdirSync(dir, { recursive: true });
-    const { view } = fileView();
+    const { view } = fileView({ clips: true });
+    // Own clips go beside the page, one file each, played from motion/ like the cloud page.
+    let clips = 0;
+    for (const r of view.cards) {
+      if (!/^motion\//.test(r.anim || "")) continue;
+      const f = ownClip(dirOf(""), r.anim);
+      if (!f) { r.anim = null; continue; }
+      mkdirSync(join(dir, "motion"), { recursive: true });
+      writeFileSync(join(dir, r.anim), readFileSync(f));
+      clips++;
+    }
+    if (clips) console.log(`  with ${clips} clips`);
     writeFileSync(join(dir, "index.html"), pageOf("static", { whole: true }).replace('<script>window.TASTE_MODE = "static";</script>', '<script>window.TASTE_MODE = "static"; window.TASTE_BAKED = true;</script>'));
     writeFileSync(join(dir, "library.json"), JSON.stringify(view));
     console.log(`wrote the private copy: ${view.cards.length} references at /<TASTE_PATH>/ (the path is not printed).`);
@@ -188,6 +207,11 @@ if (args.includes("--build")) {
   mkdirSync(join(out, "motion"), { recursive: true });
   mkdirSync(cacheAt("gifs"), { recursive: true });
   for (const r of view.cards.filter((r) => r.anim)) {
+    if (/^motion\//.test(r.anim)) {
+      const f = ownClip(dirOf(""), r.anim);
+      if (f) { writeFileSync(join(out, r.anim), readFileSync(f)); gifs.push(r.anim); } else { failed.push(`motion ${r.id}: no ${r.anim}`); r.anim = null; }
+      continue;
+    }
     const cached = cacheAt("gifs", `${r.id}.gif`);
     try {
       if (!existsSync(cached)) {
@@ -258,6 +282,17 @@ const server = createServer(async (req, res) => {
       for (const f of r.not_brought_in || []) result.warnings.push(`could not bring in ${f}`);
       console.log(`saved ${result.cards.length} cards${result.added.length ? `, added ${result.added.join(", ")}` : ""}${r.brought_in?.length ? `, brought in ${r.brought_in.join(", ")}` : ""}${result.warnings.length ? `; ${result.warnings.join("; ")}` : ""}`);
       return sendJson(res, 200, { result, view: viewOf(taste.library, { name: nameOf(key) }) });
+    }
+    // A card's own clip, with ranges so the browser can loop and seek it.
+    const clip = url.pathname.startsWith("/motion/") && ownClip(dirOf(key) || "", url.pathname.slice(1));
+    if (clip) {
+      const size = statSync(clip).size;
+      const m = String(req.headers.range || "").match(/^bytes=(\d*)-(\d*)$/);
+      if (!m) { res.writeHead(200, { "content-type": TYPES[".mp4"], "content-length": size, "accept-ranges": "bytes" }); return res.end(readFileSync(clip)); }
+      const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+      const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+      res.writeHead(206, { "content-type": TYPES[".mp4"], "content-length": end - start + 1, "content-range": `bytes ${start}-${end}/${size}`, "accept-ranges": "bytes" });
+      return res.end(readFileSync(clip).subarray(start, end + 1));
     }
     const pic = url.pathname.match(/^\/pictures\/([\w-]+)$/);
     if (pic) {
