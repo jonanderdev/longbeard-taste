@@ -404,7 +404,7 @@
     const on = picked.has(String(r.id));
     return `<button class="card${on ? " sel" : ""}" data-id="${esc(r.id)}" aria-label="${esc(r.why || r.id)}">${selecting || on ? `<span class="tick" aria-hidden="true">${on ? "✓" : ""}</span>` : ""}
       <span class="pic" style="--ar:${ar}"><img data-id="${esc(r.id)}" ${src ? `src="${esc(src)}"` : ""} alt="" loading="lazy">${r.anim ? `<span class="motion" data-anim="${esc(r.anim)}"></span>` : ""}</span>
-      <span class="flags">${r.status === "inbox" ? '<span class="newc">New</span>' : ""}${r.status === "review" ? '<span class="newc">To review</span>' : ""}${r.star ? "<span>★</span>" : ""}${r.motion ? "<span>GIF</span>" : ""}${r.site ? "<span>Live</span>" : ""}${changed(r.id) ? '<span class="edited">changed</span>' : ""}</span>
+      <span class="flags">${r.status === "inbox" ? '<span class="newc">New</span>' : ""}${r.status === "review" ? '<span class="newc">To review</span>' : ""}${r.star ? "<span>★</span>" : ""}${r.motion ? `<span>${r.anim && /\.mp4$/.test(r.anim) ? "Clip" : "GIF"}</span>` : ""}${r.site ? "<span>Live</span>" : ""}${changed(r.id) ? '<span class="edited">changed</span>' : ""}</span>
       <span class="meta"><span class="why">${esc(r.why || "No why yet")}</span><span class="chips"><span class="chip line">${esc(r.format[0] || KIND_NAMES[r.kind] || "?")}</span>${r.parts.slice(0, 3).map((p) => `<span class="chip">${esc(p)}</span>`).join("")}</span></span>
     </button>`;
   }

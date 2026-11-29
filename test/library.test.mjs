@@ -330,3 +330,13 @@ test("the library folder is configurable: TASTE_LIBRARY wins over the config, ex
     for (const [k, v] of [["TASTE_LIBRARY", before.lib], ["TASTE_CONFIG", before.conf]]) if (v === undefined) delete process.env[k]; else process.env[k] = v;
   }
 });
+
+test("a card with its own clip moves, and plays it from the library's motion folder", () => {
+  const c = derive({ id: "0900", status: "active", mine: { why: "", tags: [], categories: [], star: false, meta: "" }, source: { motion: "0900.mp4", made_with: { tool: "example tool", preset: "Row 01" } }, dates: { added: "2026-01-01" } });
+  assert.equal(c.motion, true);
+  const r = rowOf(c);
+  assert.equal(r.anim, "motion/0900.mp4");
+  assert.equal(r.motion, true);
+  const gif = rowOf(derive({ id: "0901", status: "active", mine: { gif_url: "https://example.com/a.gif", tags: [] }, source: {}, dates: {} }));
+  assert.equal(gif.anim, "https://example.com/a.gif");
+});

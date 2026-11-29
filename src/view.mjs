@@ -33,8 +33,9 @@ export function rowOf(c) {
     motion: !!c.motion,
     thumb: thumbOf(pin?.image_url) || cand?.thumb || cand?.image || null,
     big: thumbOf(pin?.image_url, "736x") || cand?.image || cand?.thumb || null,
-    // A GIF plays in the card's detail: its original (the sized copies are stills).
-    anim: [c.mine?.gif_url, pin?.image_url].find((u) => /\.gif($|\?)/i.test(u || "")) || null,
+    // A clip of the card's own, in the library's motion/ folder, plays in the grid and the detail;
+    // else a GIF: its original (the sized copies are stills).
+    anim: c.source?.motion ? `motion/${c.source.motion}` : [c.mine?.gif_url, pin?.image_url].find((u) => /\.gif($|\?)/i.test(u || "")) || null,
     link: pin?.url || c.source?.link || cand?.link || null,
     site: c.source?.site || cand?.site || null,
     projects: c.mine?.projects || [],
