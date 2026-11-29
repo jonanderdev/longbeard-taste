@@ -1,12 +1,14 @@
 ---
 name: taste-sync
-description: Bring the reference library up to date and keep its dashboard current. Adds new Pinterest pins and live websites to the JSON library, tags them (and their parts) by looking, measures, brings in edits saved in the published or hosted dashboard, rebuilds and republishes the dashboard, commits library/. Use when the user says sync, update the library, I exported new pins, add these sites, import this list, bring in my library edits, publish the dashboard, or runs /taste-sync.
+description: Bring the reference library up to date and keep its dashboard current. Adds new Pinterest pins and live websites to the JSON library, tags them (and their parts) by looking, measures, brings in edits saved in the published or hosted dashboard, rebuilds and republishes the dashboard, commits the library in its own repo. Use when the user says sync, update the library, I exported new pins, add these sites, import this list, bring in my library edits, publish the dashboard, or runs /taste-sync.
 ---
 
 # /taste-sync
 
-The library JSON (`library/`) is the only place the references live. The user's jobs:
-export from Pinterest into `sources/pinterest.json` when they have new pins, hand you websites
+The library JSON is the only place the references live: the folder `TASTE_LIBRARY` names (or
+`library` in `taste.config.json`), usually in the user's own private repo. The user's jobs:
+export from Pinterest into the Pinterest file (`TASTE_PINTEREST`, or `pinterest` in the
+config) when they have new pins, hand you websites
 or a list of them, and edit in the dashboard (locally `npm run dashboard`; in the cloud, the
 published dashboard page; or the hosted page, whose edits come as an Export edits file). Taste
 does not search the web. You do the rest, in this order, and stop only for the decisions
@@ -56,8 +58,9 @@ tool: `file_path` its index.html, `files` the JSON files it lists, `capabilities
 stay. On a first publish, save the link in project memory.
 
 ## 5. Save
-`npm test`, then commit `library/` (and anything else the run changed) with a message saying
-what changed, and push to this repo's branch. Never anywhere else.
+`npm test`, then commit the library folder (`TASTE_LIBRARY`, or `library` in
+`taste.config.json`) in its own repo, with a message saying what changed, and push to that
+repo's branch. Library data never goes into the app's repo.
 
 ## 6. Report to the user
 In a few lines: edits brought in, new cards waiting in New, websites added (and any that could

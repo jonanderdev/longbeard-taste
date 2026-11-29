@@ -317,3 +317,19 @@ test("tagging one at a time: look rows set parts and the fixed fields, keep tags
   assert.equal(row.face, "serif");
   assert.equal(row.unsure, true);
 });
+
+test("the library folder is configurable: TASTE_LIBRARY wins over the config, except in a TASTE_CONFIG run", async () => {
+  const { loadConfig, ROOT } = await import("../src/util.mjs");
+  const before = { lib: process.env.TASTE_LIBRARY, conf: process.env.TASTE_CONFIG };
+  try {
+    delete process.env.TASTE_CONFIG;
+    process.env.TASTE_LIBRARY = "../elsewhere/library";
+    assert.equal(loadConfig().library, join(ROOT, "..", "elsewhere", "library"), "relative to the app's folder");
+    process.env.TASTE_LIBRARY = join(tmpdir(), "my-library");
+    assert.equal(loadConfig().library, join(tmpdir(), "my-library"), "absolute as it is");
+    process.env.TASTE_CONFIG = "taste.test.config.json";
+    assert.equal(loadConfig().library, join(ROOT, "cache", "test", "library"), "a test config keeps its own library");
+  } finally {
+    for (const [k, v] of [["TASTE_LIBRARY", before.lib], ["TASTE_CONFIG", before.conf]]) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
+});

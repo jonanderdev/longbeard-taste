@@ -6,3 +6,7 @@ node_modules/
 *.tmp
 review/
 dist/
+# Libraries live in their own (private) repo: never here.
+library/
+sources/
+export/

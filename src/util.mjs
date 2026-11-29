@@ -48,9 +48,18 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const equal = (a, b) => JSON.stringify(stable(a)) === JSON.stringify(stable(b));
 // cache/ (gitignored): pictures, thumbnails, work files. TASTE_CACHE moves it (the tests use a temp one).
 export const cacheAt = (...p) => join(process.env.TASTE_CACHE || at("cache"), ...p);
+// A path from the config or the environment: absolute as it is, relative from this folder.
+export const fromRoot = (p) => resolve(ROOT, p);
 // taste.config.json, or TASTE_CONFIG (a test run uses its own config, library and cache).
+// .env is read first, so TASTE_LIBRARY and TASTE_PINTEREST can live there.
 export function loadConfig() {
+  loadEnv();
   const config = readJson(at(process.env.TASTE_CONFIG || "taste.config.json"));
-  if (config.cache && !process.env.TASTE_CACHE) process.env.TASTE_CACHE = at(config.cache);
+  if (config.cache && !process.env.TASTE_CACHE) process.env.TASTE_CACHE = fromRoot(config.cache);
+  // Your library can live anywhere, e.g. in its own private repo: TASTE_LIBRARY points at its
+  // folder. A TASTE_CONFIG run (the tests, a trial) keeps the library its config names.
+  const env = process.env.TASTE_CONFIG ? {} : process.env;
+  config.library = fromRoot(env.TASTE_LIBRARY || config.library || "library");
+  config.pinterest = fromRoot(env.TASTE_PINTEREST || config.pinterest || "sources/pinterest.json");
   return config;
 }

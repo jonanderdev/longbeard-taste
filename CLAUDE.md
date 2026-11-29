@@ -1,15 +1,16 @@
 # longbeard-taste: notes for agents
 
-Private repo. Never push anywhere but `jonanderdev/longbeard-taste-library` (a pre-push hook
-enforces it).
+This repo is the app only, and it is public. It holds no library: a user's library lives in
+its own folder, usually a private repo of theirs, named by `TASTE_LIBRARY` (in `.env`) or
+`library` in `taste.config.json`. With neither, the app uses an empty `library/` here, which
+is gitignored, and a pre-push hook refuses any push that carries library data.
 
-The library JSON in `library/` is the only place the references live. The user edits it in
-the dashboard (`app/`, served by `npm run dashboard`). The old Figma board
-(`FIGMA_FILE_KEY`) is retired as of 2026-11-28: nothing reads or writes it; it stays
-in Figma as an archive. Never write to it.
+The library JSON is the only place the references live. The user edits it in the dashboard
+(`app/`, served by `npm run dashboard`).
 
-Keep the app's code (`app/`, `bin/`, `src/`) free of the user's data: no reference, author,
-source or link named in code, so the app can go public one day without the library.
+Keep everything committed here free of anyone's data: no reference, author, source or link
+named in code, docs, tests or commit messages. Test fixtures use made-up names and
+`example` addresses.
 
 ## In a cloud session
 
@@ -33,7 +34,7 @@ Follow `.claude/skills/taste-sync/SKILL.md`: bring in edits saved in the publish
 a hosted page's Export edits (`npm run dashboard -- --apply`), `npm run sync` for new pins,
 `npm run add` for websites, tag the untagged and the parts one card at a time (`npm run -s taste -- to-tag`, `look`, `propose`),
 rebuild and republish the dashboard (`npm run dashboard -- --build`), `npm test`, commit
-`library/`.
+the library folder in its own repo (never in this one).
 
 ## Rules
 
@@ -55,4 +56,4 @@ the words Long Beard's two-layer vocabulary.
 ## Trying a change safely
 
 `TASTE_CONFIG=taste.test.config.json` points everything at `cache/test/library` and
-`cache/test/`. Or `npm run dashboard -- --library <a copy of library/>`.
+`cache/test/` (it ignores `TASTE_LIBRARY`). Or `npm run dashboard -- --library <a copy of your library>`.

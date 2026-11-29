@@ -2,7 +2,7 @@
   "name": "longbeard-taste",
   "private": true,
   "version": "0.1.0",
-  "description": "Private: your reference library as JSON, with a dashboard to browse, tag and pick from it.",
+  "description": "Your reference library as JSON, with a dashboard to browse, tag and pick from it.",
   "type": "module",
   "engines": {
     "node": ">=22"

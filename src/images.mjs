@@ -5,7 +5,7 @@
 // A card is measured from its pin's original when it has one; otherwise from its own picture.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
-import { at, cacheAt, json, readJson, writeIfChanged } from "./util.mjs";
+import { at, cacheAt, json, loadConfig, readJson, writeIfChanged } from "./util.mjs";
 
 const TYPES = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp" };
 export const UPLOAD_LIMIT = 10 * 1024 * 1024;
@@ -52,7 +52,7 @@ const find = (dir, base) => {
 
 // The library's own pictures folder: the configured library (TASTE_CONFIG moves it for tests).
 let PICS = null;
-const pictures = () => (PICS ||= at(readJson(at(process.env.TASTE_CONFIG || "taste.config.json"), {}).library || "library", "pictures"));
+const pictures = () => (PICS ||= join(loadConfig().library, "pictures"));
 
 export const sourceOf = (c) => (c.source?.site ? "site" : c.source?.pins?.length && c.picture_from !== "figma" ? "pinterest" : "figma");
 

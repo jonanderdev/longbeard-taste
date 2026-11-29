@@ -7,8 +7,9 @@ description: Use the owner's reference library (Taste) for design work. Find ref
 
 A library of design references the owner chose: sites, apps, posters, brands and more, each
 with a **why** (the move that makes it work), **tags** in Long Beard's vocabulary, the **parts**
-a page or screen shows, a star for favourites, and a picture. It is plain JSON in `library/`;
-this repo's tools read and write it. Taste never searches the web: references come from the
+a page or screen shows, a star for favourites, and a picture. It is plain JSON in the library
+folder (`TASTE_LIBRARY`, or `library` in `taste.config.json`), kept apart from the app, usually
+in the owner's own private repo; this repo's tools read and write it. Taste never searches the web: references come from the
 owner (Pinterest, URLs, lists).
 
 ## Three ways in, same calls
@@ -63,5 +64,6 @@ Long Beard's references folder (`board.md`, `profiles.json`, `refs/`). Pass the 
 - `taste_edit` changes the owner's own lines (why, tags, parts, star, keep/drop): only when they
   asked for that change. Everything you see by looking goes through `propose`.
 - Nothing is deleted. Dropping is `status: "removed"`, and only the owner drops.
-- After adding, proposing or editing in a repo session: `npm test`, commit `library/`, push to
-  this repo only.
+- After adding, proposing or editing in a repo session: `npm test`, then commit the library
+  folder (`TASTE_LIBRARY`, or `library` in `taste.config.json`) in its own repo and push there.
+  Never commit library data to the app's repo.

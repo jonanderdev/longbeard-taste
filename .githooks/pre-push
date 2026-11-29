@@ -1,9 +1,17 @@
 #!/bin/sh
-# Refuse to push anywhere but the private longbeard-taste-library repo. npm install turns this on
-# (git config core.hooksPath .githooks). Nothing in this repo is ever pushed to a public remote.
-url="$2"
-case "$url" in
-  *github.com/jonanderdev/longbeard-taste-library|*github.com/jonanderdev/longbeard-taste-library.git|*github.com:jonanderdev/longbeard-taste-library.git|*/git/jonanderdev/longbeard-taste-library|*/git/jonanderdev/longbeard-taste-library.git) exit 0 ;;
-esac
-echo "pre-push: $url is not the private jonanderdev/longbeard-taste-library repo; refusing." >&2
-exit 1
+# Refuse a push that carries library data. This repo is the app only; a library (cards,
+# pictures, Pinterest exports, exports for projects) lives in its own private repo, named by
+# TASTE_LIBRARY. npm install turns this on (git config core.hooksPath .githooks).
+zero=0000000000000000000000000000000000000000
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue
+  if [ "$remote_sha" = "$zero" ]; then range="$local_sha"; else range="$remote_sha..$local_sha"; fi
+  hit=$(git log --format= --name-only "$range" -- library sources export | sort -u | head -5)
+  if [ -n "$hit" ]; then
+    echo "pre-push: $local_ref carries library data, refusing:" >&2
+    echo "$hit" >&2
+    echo "Keep your library in its own repo and point TASTE_LIBRARY at it." >&2
+    exit 1
+  fi
+done
+exit 0

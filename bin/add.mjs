@@ -31,7 +31,7 @@ if (!list.length) {
   console.error('usage: npm run add -- <url> [<url> …] [--why "what it is for"] | npm run add -- --from urls.txt');
   process.exit(2);
 }
-const lib = loadLibrary(at(config.library || "library"));
+const lib = loadLibrary(config.library);
 const r = await addSites(lib, list, { log: (s) => console.error(s) });
 const lb = locate();
 if (lb.dir && r.added.length) measureCards(r.added.map((id) => lib.cards.get(id)), lb, { log: (s) => console.error(s) });

@@ -20,7 +20,7 @@ import { open } from "../src/api.mjs";
 import { spawnSync } from "node:child_process";
 
 const config = loadConfig();
-const lib = loadLibrary(at(config.library || "library"));
+const lib = loadLibrary(config.library);
 const argv = process.argv.slice(2);
 const partsMode = argv.includes("--parts");
 const arg = argv.filter((a) => a !== "--parts")[0];

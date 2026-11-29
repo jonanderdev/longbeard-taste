@@ -29,8 +29,8 @@ const APP = at("app");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
 
 // The libraries this dashboard can open: the main one, and any listed in the config.
-const home = flag("library", config.library || "library");
-const libraries = { "": { name: home === (config.library || "library") ? "My library" : basename(home), dir: home } };
+const home = flag("library", config.library);
+const libraries = { "": { name: home === config.library ? "My library" : basename(home), dir: home } };
 for (const [name, dir] of Object.entries(config.dashboard?.libraries || {})) libraries[name] = { name, dir };
 const dirOf = (key) => { const l = libraries[key || ""]; return l ? (isAbsolute(l.dir) ? l.dir : at(l.dir)) : null; };
 const nameOf = (key) => libraries[key || ""]?.name || "Library";
@@ -213,7 +213,8 @@ const server = createServer(async (req, res) => {
     if (url.pathname === "/api/libraries") return sendJson(res, 200, Object.entries(libraries).map(([k, l]) => ({ key: k, name: l.name })));
     if (url.pathname === "/api/library") {
       const dir = dirOf(key);
-      if (!dir || !existsSync(dir)) return sendJson(res, 404, { error: `no library ${key || "(main)"}` });
+      // Your own library opens even before it exists (empty until the first save); a listed one must exist.
+      if (!dir || (key && !existsSync(dir))) return sendJson(res, 404, { error: `no library ${key}` });
       return sendJson(res, 200, viewOf(loadLibrary(dir), { name: nameOf(key) }));
     }
     if (url.pathname === "/api/edits" && req.method === "POST") {

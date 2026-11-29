@@ -1,16 +1,19 @@
-# longbeard-taste
+# Taste
 
-Private. Your own reference library, as JSON, with a dashboard to browse, search, filter and
-tag it, so every reference can be found by kind, format, the parts it shows (hero, nav,
-footer…) and tag in any project. Taste collects and tags references you choose; it does not
-search the web. Long Beard reads its export. Nothing here goes into Long Beard's public repo.
+Your own reference library, as JSON, with a dashboard to browse, search, filter and tag it, so
+every reference can be found by kind, format, the parts it shows (hero, nav, footer…) and tag
+in any project. Taste collects and tags references you choose; it does not search the web.
+Long Beard reads its export.
+
+This repo is the app. It ships with no library: yours lives in a folder of its own, best kept
+in a private repo (see [Where your library lives](#where-your-library-lives)).
 
 ## How you use it
 
 1. **The dashboard.**
    - On a laptop: `npm run dashboard`, then open http://localhost:4321. Edits (why, tags,
-     parts, what it is for, star, keep or drop) are saved straight into `library/`; commit them
-     when you like.
+     parts, what it is for, star, keep or drop) are saved straight into your library folder;
+     commit them there when you like.
    - Hosted (Netlify, or any static host): the page holds no library. Open your library file in
      it (`npm run dashboard -- --file taste-library.json` makes one). It stays in that browser,
      and so do your edits, until you **Export edits** and bring them in with
@@ -19,7 +22,7 @@ search the web. Long Beard reads its export. Nothing here goes into Long Beard's
      make there are kept in the page until you say "bring in my library edits".
 2. **New references.**
    - Pinterest: run `tools/pinterest-export.js` in the browser console on your board, save the
-     file as `sources/pinterest.json`, then `/taste-sync` in Claude Code.
+     file as your Pinterest file (`TASTE_PINTEREST`, default `sources/pinterest.json`), then `/taste-sync` in Claude Code.
    - Live websites: **Add websites** in the dashboard (one address per line), or
      `npm run add -- <url> …`, or `npm run add -- --from urls.txt` for a list (a why after a tab).
      Each site is captured full page and becomes a card that opens the site.
@@ -64,8 +67,9 @@ the same calls (`src/api.mjs`, typed in `src/api.d.ts`; files on disk in `schema
 - **Code**: `import { open } from "./src/api.mjs"` for questions over the whole library.
 
 The `taste` skill (`.claude/skills/taste`) tells an agent how to use them; `taste-sync` keeps
-the library up to date. Cloud agents work on a clone of the repo and commit what they change,
-so your laptop, the dashboard and every agent share one library through git.
+the library up to date. Cloud agents work on a clone of your library repo beside this one and
+commit what they change there, so your laptop, the dashboard and every agent share one library
+through git.
 
 ## Hosting the dashboard on Netlify
 
@@ -85,6 +89,22 @@ address sees an empty dashboard until they open their own library file.
 Nothing is deleted. A card you drop or remove stays, marked `removed`, and its pin or site is
 not added again.
 
+## Where your library lives
+
+The library is a plain folder (`index.json`, `state.json`, `cards/`, `pictures/`). Keep it in a
+private repo of its own, next to this one, and point Taste at it:
+
+```bash
+# .env (gitignored)
+TASTE_LIBRARY=../my-taste/library
+TASTE_PINTEREST=../my-taste/sources/pinterest.json   # optional, for Pinterest syncs
+```
+
+Or set `library` and `pinterest` in `taste.config.json`. Paths are absolute, or relative to
+this repo. With neither, Taste uses `library/` here, which starts empty and is gitignored
+(as are `sources/` and `export/`), and the pre-push hook refuses any push that carries them.
+A folder that does not exist yet is created on the first save.
+
 ## Data
 
 - `library/index.json`: one line per card (id, kind, tags, parts, star, status).
@@ -101,21 +121,15 @@ Parts (`src/vocab.mjs`): hero, nav, footer, index, article, product, pricing, ab
 gallery, form, cta, features, testimonial, onboarding, settings, dashboard, mobile. Tagged by
 looking on web pages, sections and app screens; a web hero shows a hero.
 
-Families (style groups) were dropped on 2026-11-28: tags and parts find references better.
-Until then the library was also mirrored on a Figma board; that board is retired and stays in
-Figma as an archive. The `figma` field on older cards records where each card was.
-
-## Before this repo goes public
-
-`library/`, `export/`, `sources/` and the git history hold your references. The app (`app/`,
-`bin/`, `src/`) names none of them. To publish the app, move the library to a private repo of
-its own and start the public one from a fresh history.
+Families (style groups) were dropped: tags and parts find references better. Libraries made
+before that may carry a `figma` field on older cards, from when they were mirrored on a Figma
+board; nothing reads it now.
 
 ## Setup
 
 ```bash
-npm install          # also sets git hooks: pushes go only to this private repo
-cp .env.example .env # optional LONGBEARD_DIR, CHROME_PATH
+npm install          # also sets git hooks: a push carrying library data is refused
+cp .env.example .env # TASTE_LIBRARY, and optional TASTE_PINTEREST, LONGBEARD_DIR, CHROME_PATH
 ```
 
 Long Beard's scripts come from the GitHub dependency, which follows Long Beard's `main`:
@@ -128,4 +142,4 @@ overrides it with a local checkout.
 ## Updating the Pinterest export
 
 Open the board on pinterest.com, paste `tools/pinterest-export.js` into the DevTools
-console, and move the downloaded `pinterest.json` to `sources/pinterest.json`.
+console, and move the downloaded `pinterest.json` to your Pinterest file (`TASTE_PINTEREST`).

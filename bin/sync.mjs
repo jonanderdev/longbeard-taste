@@ -21,12 +21,12 @@ const log = args.has("--quiet") ? () => {} : (s) => console.error(s);
 const could_not = [];
 const now = new Date();
 
-const pinsPath = at(config.pinterest);
+const pinsPath = config.pinterest;
 const pins = loadPins(pinsPath);
 if (!existsSync(pinsPath)) could_not.push(`no Pinterest export at ${config.pinterest}: no new pins were looked for`);
 for (const p of pins.problems) could_not.push(p);
 
-const library = loadLibrary(at(config.library || "library"));
+const library = loadLibrary(config.library);
 const before = new Map([...library.cards].map(([id, c]) => [id, json(c)]));
 const { cards, changes, state } = addPins({ library, pins, now });
 library.cards = cards;

@@ -14,7 +14,7 @@ if (!lb.dir) {
   process.exit(1);
 }
 const config = loadConfig();
-const lib = loadLibrary(at(config.library || "library"));
+const lib = loadLibrary(config.library);
 const store = cacheAt("tag", "profiles.json");
 const arg = process.argv[2];
 const untagged = [...lib.cards.values()].filter((c) => c.status !== "removed" && c.profile?.image && !c.mine?.tags?.length);

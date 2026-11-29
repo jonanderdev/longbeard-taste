@@ -22,7 +22,7 @@ if (!out) {
   process.exit(2);
 }
 const config = loadConfig();
-const lib = loadLibrary(at(config.library || "library"));
+const lib = loadLibrary(config.library);
 const dir = resolve(out);
 const filter = { kind: flag("kind"), part: flag("part"), tag: flag("tag"), star: args.includes("--star"), archived: args.includes("--archived") };
 const r = exportSlice(lib, filter, { dir, urls: args.includes("--urls"), root: flag("root") ? resolve(flag("root")) : null });

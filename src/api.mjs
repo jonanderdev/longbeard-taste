@@ -38,7 +38,7 @@ const MIME = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
 
 export function libraryDir(dir) {
   if (dir) return isAbsolute(dir) ? dir : join(process.cwd(), dir);
-  return at(loadConfig().library || "library");
+  return loadConfig().library;
 }
 
 // One reference, compact: what an agent needs to choose, nothing it has to skip over.
