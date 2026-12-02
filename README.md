@@ -1,6 +1,6 @@
 <div align="center">
   <img src="logo.svg" alt="Long Beard" width="150" height="300">
-  <h1>Taste</h1>
+  <h1>Longberd Taste</h1>
   <p><strong>Your references, tagged the way a designer would.</strong></p>
 </div>
 
