@@ -3,6 +3,12 @@
 What a person running Taste can do in each version. A site built from a library repo fetches one
 of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the changes.
 
+## Unreleased
+
+- A picked site leads with the parts it is good at: `crops` cuts them from its full page (a hero,
+  a gallery, a post, a footer), one card per site, kept in `source.states` by part and shown before
+  the phone, menu and scroll views. The report leads with the first one.
+
 ## 0.6.1 — 2026-12-02
 
 - The hosted MCP has a rate limit: more than 300 requests a minute from one address are turned
