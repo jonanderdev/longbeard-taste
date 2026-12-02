@@ -3,6 +3,11 @@
 What a person running Taste can do in each version. A site built from a library repo fetches one
 of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the changes.
 
+## 0.6.1 — 2026-12-02
+
+- The hosted MCP has a rate limit: more than 300 requests a minute from one address are turned
+  away by Netlify (429) before the function runs, so a flood costs nothing.
+
 ## 0.6.0 — 2026-12-02
 
 - A hosted site can serve the MCP read tools (find, get, similar) at `/<TASTE_PATH>/mcp`, so

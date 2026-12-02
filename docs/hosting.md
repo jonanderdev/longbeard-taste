@@ -35,7 +35,8 @@ The same site can serve the read tools (`taste_find`, `taste_get`, `taste_simila
 options: Claude in the browser or the app, a cloud session, any MCP client. It reads the library
 the site was built with, and changes nothing. The address is the key: anything else answers 404,
 the site sends `noindex` and its `robots.txt` keeps crawlers out, but anyone who has the address
-can read the library, so share it like a password.
+can read the library, so share it like a password. More than 300 requests a minute from one address are turned away
+(429) before the function runs, so a flood costs nothing.
 
 In the library repo's `netlify.toml`, point Netlify at the app's function and bundle the
 library's cards and pictures with it (clips are too big, and are given as links to the site):
