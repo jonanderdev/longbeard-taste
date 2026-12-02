@@ -27,3 +27,31 @@ push. The front page stays empty, and the site asks search engines not to index 
 make there are kept in that browser at once; **Export edits** and bring them in with
 `npm run dashboard -- --apply <file>`, and once the rebuilt library holds them the page clears
 them by itself.
+
+## Your library for any agent (hosted MCP)
+
+The same site can serve the read tools (`taste_find`, `taste_get`, `taste_similar`) over HTTP at
+`/<TASTE_PATH>/mcp`, so an agent that is not on your laptop can browse your library and give you
+options: Claude in the browser or the app, a cloud session, any MCP client. It reads the library
+the site was built with, and changes nothing. The address is the key: anything else answers 404,
+the site sends `noindex` and its `robots.txt` keeps crawlers out, but anyone who has the address
+can read the library, so share it like a password.
+
+In the library repo's `netlify.toml`, point Netlify at the app's function and bundle the
+library's cards and pictures with it (clips are too big, and are given as links to the site):
+
+```toml
+[functions]
+  directory = ".taste-app/netlify/functions"
+  node_bundler = "esbuild"
+  included_files = ["library/cards/**", "library/pictures/**", "library/index.json", "library/state.json"]
+```
+
+Then connect it, with the address in lowercase:
+
+- Claude Code: `claude mcp add --scope user --transport http taste https://<site>/<taste_path>/mcp`
+- Claude (web, desktop, phone): Settings, Connectors, Add custom connector, with that address.
+- Other clients: a remote (Streamable HTTP) MCP server at that address, no sign-in.
+
+The site's MCP has no curation tools: tag, propose and edit with the local server (`npm run mcp --
+--curate`) or in the dashboard.

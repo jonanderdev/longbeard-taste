@@ -5,6 +5,10 @@ of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the chan
 
 ## Unreleased
 
+- A hosted site can serve the MCP read tools (find, get, similar) at `/<TASTE_PATH>/mcp`, so
+  Claude on the web, the app, a cloud session or any MCP client can browse your library by
+  address. The library repo's `netlify.toml` needs a `[functions]` block (docs/hosting.md). Clips
+  come back as links to the site, since the function has no ffmpeg.
 - The daily run's PR links its picture page first, for GitHub's phone app.
 - Under each picture in the PR: where it was found and its signal, why, the proposed tags, and
   the parts (a pick) or the part it was found for (To review).
