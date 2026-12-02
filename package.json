@@ -1,7 +1,7 @@
 {
   "name": "longbeard-taste",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Your references, tagged the way a designer would: a JSON library with a dashboard and an agent interface.",
   "license": "MIT",
   "repository": {
@@ -40,7 +40,8 @@
     "add": "node bin/add.mjs",
     "taste": "node bin/taste.mjs",
     "find": "node bin/taste.mjs find",
-    "mcp": "node bin/mcp.mjs"
+    "mcp": "node bin/mcp.mjs",
+    "collect": "node bin/collect.mjs"
   },
   "bin": {
     "taste-mcp": "bin/mcp.mjs"

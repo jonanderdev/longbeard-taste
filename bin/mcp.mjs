@@ -34,6 +34,7 @@ const FILTER = {
   star: { type: "boolean", description: "Only starred (the owner's favourites)" },
   motion: { type: "boolean", description: "Only moving references (GIFs)" },
   site: { type: "boolean", description: "Only live websites" },
+  picked: { type: "boolean", description: "true: only Agent picked (put in by the daily run, not yet kept by the owner); false: leave them out" },
   status: { type: "string", enum: ["active", "inbox", "review"], description: "inbox: new pins, not yet kept by the owner; review: candidates from a search, waiting in To review" },
   colour: { type: "string", description: "Measured colour, its ground or an accent: white, cream, grey, black, red, orange, yellow, green, teal, blue, purple, pink, brown; several as a,b" },
   ground: { type: "string", description: "Measured background colour only (same words as colour)" },

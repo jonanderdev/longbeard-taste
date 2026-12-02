@@ -18,8 +18,8 @@
 //                                          live sites' captures inside)
 import { createServer } from "node:http";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { basename, extname, isAbsolute, join, resolve } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, extname, isAbsolute, join, resolve } from "node:path";
 import { at, cacheAt, loadConfig, writeIfChanged } from "../src/util.mjs";
 import { loadLibrary } from "../src/library.mjs";
 import { viewOf } from "../src/view.mjs";
@@ -66,6 +66,27 @@ const ownClip = (dir, anim) => {
   const f = m && join(dir, "motion", m[1]);
   return f && existsSync(f) ? f : null;
 };
+// An Agent picked card's other states (phone, menu open: pictures/; a scroll clip: motion/) go
+// beside a baked page, one file each, loaded when the card opens. Pictures are made small.
+function copyStates(view, out, ff) {
+  let n = 0;
+  const lib = dirOf("");
+  for (const r of view.cards) {
+    if (!r.states?.length) continue;
+    r.states = r.states.filter(({ file }) => {
+      const clip = /\.mp4$/i.test(file);
+      const src = join(lib, clip ? "motion" : "pictures", file);
+      if (!existsSync(src)) return false;
+      const dest = join(out, clip ? "motion" : "states", file);
+      mkdirSync(dirname(dest), { recursive: true });
+      if (!clip && ff) spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", src, "-vf", "scale=480:-2,crop=480:'min(ih,1400)':0:0", "-q:v", "4", dest]);
+      if (!existsSync(dest)) writeFileSync(dest, readFileSync(src));
+      n++;
+      return true;
+    });
+  }
+  return n;
+}
 const dataUri = (path) => `data:${TYPES[extname(path).toLowerCase()] || "image/jpeg"};base64,${readFileSync(path).toString("base64")}`;
 
 // The library as one view a static page opens: pictures by address, the owner's own pictures inside.
@@ -78,6 +99,7 @@ function fileView({ clips = false } = {}) {
   for (const r of view.cards) {
     // A card's own clip travels only beside a baked page; a single file can't carry it.
     if (!clips && /^motion\//.test(r.anim || "")) r.anim = null;
+    if (!clips) delete r.states;
     if (r.thumb) continue;
     const f = own.find((x) => x.replace(/\.\w+$/, "") === r.id);
     if (f) { r.pic = dataUri(cardPicture(join(picDir, f), r.id, ff)); inside++; }
@@ -112,6 +134,22 @@ if (args.includes("--static")) {
       clips++;
     }
     if (clips) console.log(`  with ${clips} clips`);
+    const states = copyStates(view, dir, hasFfmpeg());
+    if (states) console.log(`  with ${states} pictures and clips of picked sites' states`);
+    // Daily runs' report pictures, so a pull request can show them on any GitHub app (a private
+    // repo's own pictures don't load in every one).
+    const reports = join(dirOf(""), "reports");
+    let shots = 0;
+    if (existsSync(reports)) for (const run of readdirSync(reports)) {
+      const from = join(reports, run);
+      if (!statSync(from).isDirectory()) continue;
+      for (const f of readdirSync(from).filter((x) => /\.jpe?g$/i.test(x))) {
+        mkdirSync(join(dir, "reports", run), { recursive: true });
+        copyFileSync(join(from, f), join(dir, "reports", run, f));
+        shots++;
+      }
+    }
+    if (shots) console.log(`  with ${shots} report pictures`);
     writeFileSync(join(dir, "index.html"), pageOf("static", { whole: true }).replace('<script>window.TASTE_MODE = "static";</script>', '<script>window.TASTE_MODE = "static"; window.TASTE_BAKED = true;</script>'));
     writeFileSync(join(dir, "library.json"), JSON.stringify(view));
     console.log(`wrote the private copy: ${view.cards.length} references at /<TASTE_PATH>/ (the path is not printed).`);
@@ -239,12 +277,15 @@ if (args.includes("--build")) {
       r.anim = null;
     }
   }
+  const stateFiles = [];
+  copyStates(view, out, ff);
+  for (const r of view.cards) for (const s of r.states || []) stateFiles.push(/\.mp4$/i.test(s.file) ? `motion/${s.file}` : `states/${s.file}`);
   view.thumbs = chunks.length;
   for (const r of view.cards) delete r.big;
   writeFileSync(join(out, "library.json"), JSON.stringify(view));
   // One page, its CSS and JS inline; the platform adds the document around it.
   writeFileSync(join(out, "index.html"), pageOf("cloud"));
-  const files = ["library.json", ...chunks.map((_, i) => `thumbs-${i}.json`), ...gifs];
+  const files = ["library.json", ...chunks.map((_, i) => `thumbs-${i}.json`), ...gifs, ...stateFiles];
   console.log(`built ${out}: ${view.cards.length} references, ${Object.values(Object.assign({}, ...chunks)).length} pictures in ${chunks.length} files, ${gifs.length} moving${failed.length ? `, ${failed.length} pictures failed (${failed.slice(0, 5).join("; ")})` : ""}`);
   console.log(`Publish it as a private Claude page: file_path ${join(out, "index.html")}, files ${JSON.stringify(Object.fromEntries(files.map((f) => [f, join(out, f)])))}, capabilities {"db": {}, "downloads": true}.`);
   process.exit(0);
