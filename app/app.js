@@ -121,6 +121,21 @@
       if (r.status !== "removed") rows.set(id, r);
     }
   }
+  // One change to many cards at once (the selection's Edit and Remove): one render, one save.
+  function editMany(ids, patchOf) {
+    if (!editable()) return toast("This library was opened from a file: it can be read and exported, not edited.");
+    let status = false;
+    for (const id of ids) {
+      const r = rows.get(id);
+      const patch = r && patchOf(r);
+      if (!patch) continue;
+      if (patch.status !== undefined) status = true;
+      pending.set(id, { ...(pending.get(id) || { id }), ...patch });
+    }
+    rebuildRows();
+    renderAll(status);
+    if (mode === "static") save({ quiet: true });
+  }
   // Changed and not in the library yet: unsaved here, or kept in this browser or page.
   const changed = (id) => pending.has(id) || stored.has(String(id));
   function edit(id, patch) {
@@ -416,9 +431,16 @@
     </button>`;
   }
   function bindCards() {
-    document.querySelectorAll(".card").forEach((el) => (el.onclick = () => {
+    document.querySelectorAll(".card").forEach((el) => (el.onclick = (ev) => {
       if (!selecting) return openCard(el.dataset.id);
+      // Shift-click picks every card shown between the last one picked and this one.
+      const i = list.findIndex((r) => String(r.id) === el.dataset.id), j = list.findIndex((r) => String(r.id) === lastPick);
+      if (ev.shiftKey && i >= 0 && j >= 0) {
+        for (const r of list.slice(Math.min(i, j), Math.max(i, j) + 1)) picked.add(String(r.id));
+        savePicked(); lastPick = el.dataset.id; renderGrid(false); renderSel(); return;
+      }
       togglePick(el.dataset.id);
+      if (picked.has(el.dataset.id)) lastPick = el.dataset.id;
       el.outerHTML = cardHTML(rows.get(el.dataset.id));
       bindCards();
     }));
@@ -542,15 +564,20 @@
     if (el) el.classList.toggle("sel", picked.has(id));
     renderSel();
   }
+  let lastPick = null;
   function renderSel() {
     const n = picked.size;
+    const ed = editable();
+    $("#selAll").hidden = !selecting || !list.length;
+    $("#selAll").textContent = `Select all ${list.length.toLocaleString()} shown`;
+    $("#selEdit").hidden = !ed;
     $("#selBtn").setAttribute("aria-pressed", String(selecting));
     $("#selBtn").textContent = selecting ? "Done" : n ? `Select (${n})` : "Select";
     $("#selbar").hidden = !n && !selecting;
     document.body.classList.toggle("has-sel", !$("#selbar").hidden);
     $("#selbar").classList.toggle("up", !$("#savebar").hidden);
     $("#selMsg").textContent = n ? `${n} selected` : "Tap cards to select";
-    for (const b of ["#selShow", "#selClear", "#selCopy", "#selShare"]) $(b).disabled = !n;
+    for (const b of ["#selShow", "#selClear", "#selCopy", "#selShare", "#selEdit"]) $(b).disabled = !n;
     $("#selShow").setAttribute("aria-pressed", String(onlyPicked));
     $("#selShare").hidden = !navigator.share;
   }
@@ -572,6 +599,60 @@
   }
   async function sharePicked() {
     try { await navigator.share({ title: "References for Claude", text: pickedText() }); } catch { /* closed */ }
+  }
+
+  // ------------------------------------------------------------------ edit the selection
+  // The cards picked, edited together: star, tags, parts, projects, keep the new ones, or remove.
+  // A tag or part on some of them shows how many; pressing it puts it on all, × takes it off all.
+  function openBulk() {
+    const A = $("#card");
+    const sel = () => [...picked].filter((id) => rows.has(id));
+    const paint = () => {
+      const ids = sel(), rs = ids.map((id) => rows.get(id)), n = rs.length;
+      if (!n) { closeCard(); return; }
+      const tally = (key) => { const m = new Map(); for (const r of rs) for (const w of r[key] || []) m.set(w, (m.get(w) || 0) + 1); return m; };
+      const tags = [...tally("tags")].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+      const parts = tally("parts"), projs = tally("projects");
+      const fresh = rs.filter((r) => r.status === "inbox" || r.status === "review" || r.picked).length;
+      const stars = rs.filter((r) => r.star).length;
+      const of = (k) => (k === n ? "" : `<span class="n">${k}/${n}</span>`);
+      A.innerHTML = `
+        <div class="row"><b>Edit ${n} ${n === 1 ? "reference" : "references"}</b><span class="spacer"></span><button class="btn" id="bClose">Close</button></div>
+        <p class="muted small">Each change goes on every selected card. A word on only some of them shows how many: press it to put it on all, × to take it off all.</p>
+        ${fresh ? `<div class="row"><b>${fresh} new, picked or to review.</b><span class="spacer"></span><button class="btn primary" id="bKeep">Keep ${fresh === 1 ? "it" : "them"}</button></div>` : ""}
+        <div class="field"><span class="lab">Star <span class="muted">${stars}/${n} starred</span></span><div class="row"><button class="btn" id="bStar" ${stars === n ? "disabled" : ""}>★ Star all</button><button class="btn" id="bUnstar" ${stars ? "" : "disabled"}>☆ Unstar all</button></div></div>
+        <div class="field"><span class="lab">Tags</span><div class="chips" id="bTags">${tags.map(([t, k]) => `<span class="chip"><button class="chip-on" data-t="${esc(t)}" ${k === n ? "disabled" : ""} title="${k === n ? "On all" : "Put on all"}">${esc(t)}</button>${of(k)}<button class="x" data-t="${esc(t)}" aria-label="Take ${esc(t)} off all">×</button></span>`).join("") || '<span class="muted small">No tags yet.</span>'}</div></div>
+        <div class="field"><label for="bAdd">Add a tag to all</label><input type="text" id="bAdd" list="bWords" placeholder="Type a word, then Enter" autocomplete="off"><datalist id="bWords">${libraryWords().filter((v) => !v.part).map((v) => `<option value="${esc(v.word)}">`).join("")}</datalist></div>
+        <div class="field"><span class="lab">Parts they show</span><div class="chips" id="bParts">${Object.entries(lib.parts || {}).map(([p, what]) => { const k = parts.get(p) || 0; return `<button class="chip" aria-pressed="${k === n ? "true" : k ? "mixed" : "false"}" data-p="${esc(p)}" title="${esc(what)}">${esc(p)}${k && k < n ? ` <span class="n">${k}/${n}</span>` : ""}</button>`; }).join("")}</div></div>
+        <div class="field"><label for="bProj">Add to a project</label><input type="text" id="bProj" placeholder="Project name, then Enter" autocomplete="off">${projs.size ? `<div class="chips" style="margin-top:6px">${[...projs].map(([p, k]) => `<span class="chip">${esc(p)}${of(k)}<button class="x" data-p="${esc(p)}" aria-label="Take ${esc(p)} off all">×</button></span>`).join("")}</div>` : ""}</div>
+        <div class="row"><span class="spacer"></span><button class="btn bad" id="bRemove">Remove ${n} from library</button></div>
+        <p class="muted small">${mode === "static" ? "Changes are kept in this browser as you make them." : "Save when you are done; Discard undoes them all."} Removed cards are kept, marked removed, and never offered again.</p>`;
+      const ids_ = sel();
+      const tagsAll = (fn) => { editMany(ids_, (r) => { const t = fn(r.tags.slice()); return t ? { tags: t } : null; }); paint(); };
+      $("#bClose").onclick = closeCard;
+      $("#bStar").onclick = () => { editMany(ids_, (r) => (r.star ? null : { star: true })); paint(); };
+      $("#bUnstar").onclick = () => { editMany(ids_, (r) => (r.star ? { star: false } : null)); paint(); };
+      if ($("#bKeep")) $("#bKeep").onclick = () => { const k = rs.filter((r) => r.status === "inbox" || r.status === "review" || r.picked).length; editMany(ids_, (r) => (r.status === "inbox" ? { status: "active", tags: r.tags, ...(r.parts.length && !r.parts_yours ? { parts: r.parts } : {}) } : r.status === "review" || r.picked ? { status: "active" } : null)); paint(); toast(`Kept ${k}.${mode === "static" ? "" : " Save to put them in your library."}`); };
+      A.querySelectorAll("#bTags .chip-on").forEach((b) => (b.onclick = () => tagsAll((t) => (t.includes(b.dataset.t) ? null : [...t, b.dataset.t]))));
+      A.querySelectorAll("#bTags .x").forEach((b) => (b.onclick = () => tagsAll((t) => (t.includes(b.dataset.t) ? t.filter((w) => w !== b.dataset.t) : null))));
+      $("#bAdd").onkeydown = (e) => { if (e.key !== "Enter") return; e.preventDefault(); const w = e.target.value.trim().toLowerCase(); if (!w) return;
+        // A part typed here goes on as a part, as on one card.
+        if (lib.parts?.[w] && !lib.vocabulary.some((v) => v.word === w)) editMany(ids_, (r) => (r.parts.includes(w) ? null : { parts: [...r.parts, w] }));
+        else tagsAll((t) => (t.includes(w) ? null : [...t, w]));
+        paint(); $("#bAdd").focus(); };
+      A.querySelectorAll("#bParts button").forEach((b) => (b.onclick = () => { const p = b.dataset.p, all = b.getAttribute("aria-pressed") === "true"; editMany(ids_, (r) => (all ? { parts: r.parts.filter((x) => x !== p) } : r.parts.includes(p) ? null : { parts: [...r.parts, p] })); paint(); }));
+      $("#bProj").onkeydown = (e) => { if (e.key !== "Enter") return; e.preventDefault(); const p = e.target.value.trim(); if (!p) return; editMany(ids_, (r) => ((r.projects || []).includes(p) ? null : { projects: [...(r.projects || []), p] })); paint(); };
+      A.querySelectorAll("[data-p].x").forEach((b) => (b.onclick = () => { editMany(ids_, (r) => ((r.projects || []).includes(b.dataset.p) ? { projects: r.projects.filter((x) => x !== b.dataset.p) } : null)); paint(); }));
+      $("#bRemove").onclick = (e) => {
+        if (!e.currentTarget.dataset.sure) { e.currentTarget.dataset.sure = "1"; e.currentTarget.textContent = `Click again to remove ${n}`; return; }
+        editMany(ids_, () => ({ status: "removed" }));
+        for (const id of ids_) picked.delete(id);
+        savePicked(); onlyPicked = false; closeCard(); renderAll(true);
+        toast(mode === "static" ? `Removed ${n}, in this browser (the cards are kept, marked removed).` : `Removed ${n}. Save to take them out (the cards are kept, marked removed).`, 6000);
+      };
+    };
+    paint();
+    openDrawer();
   }
 
   function renderAll(reset) { renderQuick(); renderRail(); renderGrid(reset); renderSave(); renderSel(); }
@@ -795,10 +876,12 @@
   // ------------------------------------------------------------------ wiring
   $("#q").oninput = (e) => { F.q = e.target.value.trim(); renderAll(true); };
   $("#addBtn").onclick = openAdd;
-  $("#selBtn").onclick = () => { selecting = !selecting; if (!selecting && onlyPicked && !picked.size) onlyPicked = false; renderGrid(false); renderSel(); if (selecting) toast("Tap cards to select them. Done when you have them."); };
+  $("#selBtn").onclick = () => { selecting = !selecting; if (!selecting && onlyPicked && !picked.size) onlyPicked = false; renderGrid(false); renderSel(); if (selecting) toast(phone.matches ? "Tap cards to select them. Then Edit, or Copy for Claude." : "Click cards to select them; shift-click picks a run. Then Edit, or Copy for Claude."); };
   $("#selShow").onclick = () => { onlyPicked = !onlyPicked; renderAll(true); };
   $("#selClear").onclick = () => { picked = new Set(); savePicked(); onlyPicked = false; renderAll(false); renderGrid(true); toast("Selection cleared."); };
   $("#selCopy").onclick = copyPicked;
+  $("#selEdit").onclick = openBulk;
+  $("#selAll").onclick = () => { for (const r of list) picked.add(String(r.id)); savePicked(); renderGrid(false); renderSel(); };
   $("#selShare").onclick = sharePicked;
   // The quick finds and the filters you have on stay in view under the top bar as you scroll.
   const topBar = $("header.top");

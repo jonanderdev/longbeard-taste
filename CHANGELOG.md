@@ -8,6 +8,10 @@ of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the chan
 - The daily run's PR links its picture page first, for GitHub's phone app.
 - Under each picture in the PR: where it was found and its signal, why, the proposed tags, and
   the parts (a pick) or the part it was found for (To review).
+- Edit several cards at once: Select cards (Select all shown, or shift-click a run), then Edit to
+  star or unstar them, add or take off tags, parts and projects, or remove them
+  (marked removed, never deleted), and keep the new, picked or to-review ones. A word on only some
+  of them shows how many.
 - The MCP server serves three tools by default, the ones an agent building something needs:
   `taste_find`, `taste_get` and the new `taste_similar`. The curation tools (info, vocabulary,
   to_tag, look, propose, add, edit, inbox, export) come with `--curate` (or `TASTE_CURATE=1`);

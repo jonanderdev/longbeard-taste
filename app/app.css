@@ -167,6 +167,12 @@ body.has-sel main{padding-bottom:180px}
   html.sheet-open{overflow:hidden}
 }
 
+/* Editing the selection: a chip that is a word plus its count and a remove button */
+.chip .chip-on{border:0;background:none;padding:0;font:inherit;color:inherit}
+.chip .chip-on:disabled{cursor:default}
+.chip .n{font:10.5px var(--mono);color:var(--muted);margin-left:5px}
+button.chip[aria-pressed="mixed"]{border-style:dashed;border-color:var(--ink)}
+
 /* An Agent picked card's other states, small, side by side under the picture. */
 .states { display: flex; flex-shrink: 0; gap: 8px; overflow-x: auto; margin: 8px 0; }
 .states figure { margin: 0; flex: 0 0 auto; width: 132px; }
