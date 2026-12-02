@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="logo.png" alt="Long Beard" width="350">
+  <img src="logo.svg" alt="Long Beard" width="138" height="288">
   <h1>Taste</h1>
   <p><strong>Your references, tagged the way a designer would.</strong></p>
 </div>
