@@ -362,7 +362,7 @@ export function open(dir) {
     async report({ run, dir, url = null, fetchImpl }) {
       const picks = all().filter((c) => c.source?.picked?.run === run && c.status !== "removed");
       const review = all().filter((c) => c.status === "review" && c.source?.candidate?.project === run);
-      const thumbs = await saveThumbs(review, cacheAt("report", run), { fetchImpl });
+      const thumbs = await saveThumbs(review, dir, { fetchImpl });
       return runReport(lib, { run, picks, review, dir, url, thumbs });
     },
 

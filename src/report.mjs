@@ -15,6 +15,9 @@ function crop(src, dest, width, height) {
   const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", src, "-vf", `scale=${width}:-2,crop=${width}:'min(ih,${height})':0:0`, "-q:v", "5", dest]);
   return r.status === 0 && existsSync(dest) ? dest : null;
 }
+// Three cells a row, for a Markdown table. Pictures in a PR are only ever the library's own crops
+// (others' image links are not shown by every GitHub app).
+const rows3 = (cells) => { const out = []; for (let i = 0; i < cells.length; i += 3) out.push(`| ${[...cells.slice(i, i + 3), "", ""].slice(0, 3).join(" | ")} |`); return out; };
 const uri = (f) => `data:image/jpeg;base64,${readFileSync(f).toString("base64")}`;
 
 // cards: the run's picks (and, optionally, what it sent to To review). dir: where crops go.
@@ -57,7 +60,7 @@ ${review.length ? `<h2>To review: ${review.length}</h2><div class="rev">${review
     "| | |",
     "|---|---|",
     ...shots.map(({ c, main }) => `| ${main ? `<a href="${c.source.site}"><img src="${url(main)}" width="320"></a>` : ""} | **[${(c.source.picked?.title || host(c.source.site)).replace(/\|/g, "/")}](${c.source.site})**<br>${line(c)}<br>${(c.source.picked?.why || "").replace(/\|/g, "/")} |`),
-    ...(review.length ? ["", `**To review: ${review.length}**`, "", review.map((c) => { const k = c.source?.candidate || {}; return k.thumb ? `<a href="${k.site || k.link}"><img src="${k.thumb}" width="150" title="${(k.title || "").replace(/"/g, "'")}"></a>` : `[${k.title || host(k.site || k.link)}](${k.site || k.link})`; }).join(" ")] : []),
+    ...(review.length ? ["", `**To review: ${review.length}**`, "", "| | | |", "|---|---|---|", ...rows3(review.map((c) => { const k = c.source?.candidate || {}; const to = k.site || k.link; const name = `[${(k.title || host(to)).replace(/\|/g, "/")}](${to})`; return thumbs[c.id] ? `<a href="${to}"><img src="${url(thumbs[c.id])}" width="200"></a><br>${name}` : name; }))] : []),
   ].join("\n") : null;
   return { html, markdown: md, picks: shots.length };
 }
