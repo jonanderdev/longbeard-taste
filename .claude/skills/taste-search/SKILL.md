@@ -61,6 +61,8 @@ run asks them nothing and reports with pictures, never a list of links.
    score, many likes, or featured by two sources) and it fits; or an editor's pick on a curated
    gallery that clearly matches their starred cards (the owner said yes to these on 2026-12-02).
    A loose fit: To review. Neither: dropped. A weak day means fewer picks, never a lower bar.
+   A part gallery's find (it carries `part`: footer, hero; a 404 page) is judged by that part,
+   not the whole page, and keeps the part on its row.
 6. **Pick.** Write `picks.json` (`[{ site, link, from, signal, title, why }]`; the why is the
    move in their words, not praise; `menu` is the menu button's CSS when you saw it) and run
    `npm run -s taste -- pick picks.json --run daily-<date>`. Each pick is captured full page, on

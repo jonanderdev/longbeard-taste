@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { blueskyRows, collect, feedItems, liveLink, metaOf, scoreOf, siteFromImage, sitemapItems, strongOf } from "../src/collect.mjs";
+import { blueskyRows, collect, feedItems, linkItems, liveLink, metaOf, scoreOf, siteFromImage, sitemapItems, strongOf } from "../src/collect.mjs";
 import { isPick, pickSites } from "../src/picks.mjs";
 import { matches } from "../src/export.mjs";
 import { applyEdits } from "../src/edits.mjs";
@@ -112,4 +112,13 @@ test("a pick goes straight in, marked, with its states; keeping makes it yours; 
   const again = await pickSites(lib, [{ site: "https://pick.example" }], { shoot, clip, now: NOW });
   assert.equal(again.picked.length, 0);
   assert.match(again.known[0], /removed/);
+});
+
+test("a listing page gives its item links once each, in page order, and a source's part rides on its rows", async () => {
+  const html = `<a href="/hero/one">1</a><a href="/hero/two?x=1">2</a><a href="/hero/one">1 again</a><a href="/hero/">all</a><a href="https://other.example/hero/x">off</a>`;
+  assert.deepEqual(linkItems(html, { match: "/hero/", base: "https://heroes.example/" }).map((r) => r.link), ["https://heroes.example/hero/one", "https://heroes.example/hero/two"]);
+  const fetchImpl = async (u) => ({ ok: true, status: 200, text: async () => (u === "https://heroes.example/" ? html : `<meta property="og:title" content="A hero"><a href="https://live.example/?via=heroes">live</a>`) });
+  const r = await collect([{ name: "Heroes", type: "links", url: "https://heroes.example/", match: "/hero/", page: true, site: "page", signal: "editor", part: "hero" }], { fetchImpl, now: new Date("2026-12-02T08:00:00Z") });
+  assert.equal(r.candidates[0].part, "hero");
+  assert.equal(r.candidates[0].site, "https://live.example/");
 });
