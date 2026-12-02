@@ -3,6 +3,10 @@
 What a person running Taste can do in each version. A site built from a library repo fetches one
 of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the changes.
 
+## Unreleased
+
+- The daily run's PR links its picture page first, for GitHub's phone app.
+
 ## 0.5.0 — 2026-12-02
 
 - **Agent picked.** A daily run can put new sites that a jury or an audience already rated (an
