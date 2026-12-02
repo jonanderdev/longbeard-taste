@@ -66,14 +66,16 @@ run asks them nothing and reports with pictures, never a list of links.
    `npm run -s taste -- pick picks.json --run daily-<date>`. Each pick is captured full page, on
    a phone, with its menu open on a phone, and as a scroll clip, then measured. Then tag each one
    by looking (`to-tag`, `look`, `propose --what tags`, then `--what look` for parts): proposals,
-   never their lines. The rest: `taste inbox review.json --project daily-<date>`.
+   never their lines. The rest: `taste inbox review.json --project daily-<date>`, then propose
+   tags for each of them too, from the full-size look you made when deciding (`propose --what
+   tags`), so the PR shows under every picture why it was found and what it is.
 7. **Remember what was screened**: `npm run -s taste -- screened candidates.json`.
 8. **Report with pictures.** `npm run -s taste -- report --run daily-<date> --dir
    <library>/reports/daily-<date> --html report.html`. Commit the library (reports included) on a
-   branch and open the PR. Its pictures come from the PR's own site preview, where the private copy
-   carries `reports/` (a private repo's pictures don't load in every GitHub app): make the PR's
-   Markdown with `--md pr.md --base <preview>/<TASTE_PATH>/reports/daily-<date>` and set it as the
-   PR body. Without a hosted site, use the repo's `raw/<commit>/library/reports/daily-<date>`.
+   branch, then make the PR's Markdown with `--md pr.md --base
+   https://github.com/<owner>/<library repo>/raw/<commit>/library/reports/daily-<date>` and open the
+   PR with it. GitHub's phone app doesn't show a private repo's pictures, so put a link to the
+   published page above the grid.
    Publish `report.html` as a page and lead the reply with it.
 
 Their keeps and removals are the feedback: a source whose picks they keep removing gets fewer

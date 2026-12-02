@@ -36,6 +36,10 @@ export function runReport(lib, { run, picks = [], review = [], dir, url = null, 
     shots.push(s);
   }
   const NAMES = { phone: "phone", menu: "menu open" };
+  // Under each picture in the PR: why it was found, the tags and parts seen by looking.
+  const cell = (t) => String(t || "").replace(/\|/g, "/").replace(/\n/g, " ");
+  const tagLine = (c) => { const t = c.proposed?.board?.tags || c.proposed?.tags; const all = Array.isArray(t) ? t : Object.entries(t || {}).flatMap(([g, v]) => (v || []).filter((x) => x !== "none").map((x) => `${g}: ${x}`)); return all.length ? `Tags: ${cell(all.join(", "))}` : ""; };
+  const partLine = (c) => { const p = c.proposed?.parts; return Array.isArray(p) && p.length ? `Parts: ${cell(p.join(", "))}` : ""; };
   const line = (c) => [c.source?.picked?.from, signalText(c.source?.picked?.signal)].filter(Boolean).join(" · ");
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agent picked ${esc(run.replace(/^daily-/, ""))}</title><style>
 :root{--bg:#f3f3f1;--ink:#141414;--muted:#6b6b68;--line:#dcdcd8;--panel:#fff}
@@ -59,8 +63,8 @@ ${review.length ? `<h2>To review: ${review.length}</h2><div class="rev">${review
     "",
     "| | |",
     "|---|---|",
-    ...shots.map(({ c, main }) => `| ${main ? `<a href="${c.source.site}"><img src="${url(main)}" width="320"></a>` : ""} | **[${(c.source.picked?.title || host(c.source.site)).replace(/\|/g, "/")}](${c.source.site})**<br>${line(c)}<br>${(c.source.picked?.why || "").replace(/\|/g, "/")} |`),
-    ...(review.length ? ["", `**To review: ${review.length}**`, "", "| | | |", "|---|---|---|", ...rows3(review.map((c) => { const k = c.source?.candidate || {}; const to = k.site || k.link; const name = `[${(k.title || host(to)).replace(/\|/g, "/")}](${to})`; return thumbs[c.id] ? `<a href="${to}"><img src="${url(thumbs[c.id])}" width="200"></a><br>${name}` : name; }))] : []),
+    ...shots.map(({ c, main }) => `| ${main ? `<a href="${c.source.site}"><img src="${url(main)}" width="320"></a>` : ""} | ${[`**[${cell(c.source.picked?.title || host(c.source.site))}](${c.source.site})**`, cell(line(c)), c.source.picked?.why && `*${cell(c.source.picked.why)}*`, tagLine(c), partLine(c)].filter(Boolean).join("<br>")} |`),
+    ...(review.length ? ["", `**To review: ${review.length}**`, "", "| | | |", "|---|---|---|", ...rows3(review.map((c) => { const k = c.source?.candidate || {}; const to = k.site || k.link; const text = [`[${cell(k.title || host(to))}](${to})`, cell([k.from, signalText(k.signal)].filter(Boolean).join(" · ")), k.why && `*${cell(k.why)}*`, tagLine(c), k.part && `Part: ${cell(k.part)}`].filter(Boolean).join("<br>"); return thumbs[c.id] ? `<a href="${to}"><img src="${url(thumbs[c.id])}" width="200"></a><br>${text}` : text; }))] : []),
   ].join("\n") : null;
   return { html, markdown: md, picks: shots.length };
 }
