@@ -6,6 +6,8 @@ of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the chan
 ## Unreleased
 
 - The daily run's PR links its picture page first, for GitHub's phone app.
+- Under each picture in the PR: where it was found and its signal, why, the proposed tags, and
+  the parts (a pick) or the part it was found for (To review).
 
 ## 0.5.0 — 2026-12-02
 
