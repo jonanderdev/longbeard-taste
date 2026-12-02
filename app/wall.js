@@ -79,12 +79,25 @@ function Brick({ r }) {
   };
   const label = r.why || r.found?.title || KIND_NAMES[r.kind] || `Card ${r.id}`;
   const long = !lead.part && shape > TALLEST;
-  return html`<a class=${cx("brick", long && "long")} data-part=${lead.part} ref=${ref} href=${`#card/${encodeURIComponent(r.id)}`} data-id=${r.id} style=${`aspect-ratio: 1 / ${shownShape(shape, lead.part)}`} aria-label=${label}>
+  // A To review or Agent picked card has no star until it is kept.
+  const starrable = r.status !== "review" && !r.picked;
+  const star = (e) => { e.preventDefault(); e.stopPropagation(); edit(r.id, { star: !r.star }); };
+  return html`<div class=${cx("brick", long && "long", r.star && "starred")} data-part=${lead.part} data-changed=${isChanged(r.id) || null} ref=${ref} data-id=${r.id} style=${`aspect-ratio: 1 / ${shownShape(shape, lead.part)}`}>
     ${src && html`<img class="pic" src=${src} alt="" loading="lazy" decoding="async" onLoad=${onLoad} />`}
     ${clip && playing && (/\.mp4($|\?)/i.test(r.anim) ? html`<video class="pic" src=${r.anim} autoplay loop muted playsinline aria-hidden="true"></video>` : html`<img class="pic" src=${r.anim} alt="" />`)}
     <span class="edge"></span>
+    <a class="open" href=${`#card/${encodeURIComponent(r.id)}`} aria-label=${label}></a>
     <${Badges} r=${r} />
-  </a>`;
+    <${Caption} r=${r} name=${label} />
+    ${starrable && html`<button class="circle star" aria-pressed=${r.star} aria-label=${r.star ? "Starred" : "Star"} onClick=${star}><${Icon} name="star" filled=${r.star} /></button>`}
+  </div>`;
+}
+
+// On hover or focus: the name, then the kind and two of its parts.
+function Caption({ r, name }) {
+  const parts = r.parts.slice(0, 2).map(partName).join(", ");
+  const meta = [KIND_NAMES[r.kind], parts].filter(Boolean).join(" · ");
+  return html`<span class="caption" aria-hidden="true"><span class="name">${name}</span>${meta && html`<span class="meta">${meta}</span>`}</span>`;
 }
 
 function Wall({ list, listKey }) {
@@ -120,14 +133,4 @@ function Message({ title, line, action, black, onAction, role }) {
     <p>${line}</p>
     ${action && html`<button class=${cx("pill", black ? "black" : "outline")} onClick=${onAction}>${action}</button>`}
   </div>`;
-}
-
-// The line above the wall: how many show, and what this mode has to say.
-function CountLine({ n }) {
-  const note = noteText();
-  let text;
-  if (S.phase === "loading") text = html`Loading your references…`;
-  else if (S.phase === "error") text = html`Not loaded`;
-  else text = html`<b>${fmt(n)}</b> ${n === 1 ? "reference" : "references"}`;
-  return html`<div class="countline"><span class="count">${text}</span>${note && S.phase === "ready" && html`<span class="note"> · ${note}</span>`}</div>`;
 }

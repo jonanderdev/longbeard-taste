@@ -40,7 +40,7 @@ const nameOf = (key) => libraries[key || ""]?.name || "Library";
 
 // The app's script: the standalone Preact + htm file, then the app's files joined in this order
 // into one scope (no modules, no build step). Served as app.js, and inlined in every other mode.
-const APP_FILES = ["ui.js", "store.js", "filters.js", "icons.js", "wall.js", "bars.js", "card.js", "panels.js", "main.js"];
+const APP_FILES = ["ui.js", "store.js", "filters.js", "icons.js", "wall.js", "bars.js", "row.js", "card.js", "panels.js", "main.js"];
 const appScript = () => `${readFileSync(join(APP, "preact-htm.js"), "utf8")}\n;(function () {\n"use strict";\n${APP_FILES.map((f) => `// ----- app/${f}\n${readFileSync(join(APP, f), "utf8")}`).join("\n")}\n})();\n`;
 
 // One page with its CSS and JS inline, for a mode that is not served by this script.

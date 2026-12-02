@@ -11,4 +11,5 @@ const ICONS = {
   filter: html`<path d="M4 7h16M7 12h10M10 17h4" />`,
   close: html`<path d="M6 6l12 12M18 6L6 18" />`,
 };
-const Icon = ({ name, size = 16 }) => html`<svg class="icon" width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+// filled: a star that is on.
+const Icon = ({ name, size = 16, filled }) => html`<svg class="icon" width=${size} height=${size} viewBox="0 0 24 24" fill=${filled ? "currentColor" : "none"} stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;

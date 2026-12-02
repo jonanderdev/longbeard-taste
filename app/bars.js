@@ -63,6 +63,35 @@ function TopBar({ list, counts: n }) {
   </header>`;
 }
 
+// The bars step aside past 220px of scroll down and come back on any scroll up; with reduced
+// motion, or while a panel is open, they stay put.
+const AWAY_AFTER = 220;
+function useBarsAway() {
+  const [away, set] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    const f = () => {
+      const y = window.scrollY;
+      if (calm.matches || S.panel) set(false);
+      else if (y < last) set(false);
+      else if (y > last && y > AWAY_AFTER) set(true);
+      last = y;
+    };
+    window.addEventListener("scroll", f, { passive: true });
+    return () => window.removeEventListener("scroll", f);
+  }, []);
+  return away && !S.panel;
+}
+
+// The top bar and the filter row, as one block that sticks to the top.
+function Bars({ list, counts }) {
+  const away = useBarsAway();
+  return html`<div class="bars" data-away=${away || null}>
+    <${TopBar} list=${list} counts=${counts} />
+    <${FilterRow} />
+  </div>`;
+}
+
 function Toast() {
   if (!S.toast) return null;
   return html`<div class="toast" role="status" key=${S.toast.at}>${S.toast.text}</div>`;

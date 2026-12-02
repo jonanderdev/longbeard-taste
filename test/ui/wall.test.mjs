@@ -100,7 +100,7 @@ describe("the wall", { skip, timeout: 120000 }, () => {
     assert.ok(await page.$("header.top .logo svg.mark"));
     assert.ok(await page.getByRole("button", { name: "Add websites" }).isVisible());
     assert.ok(await page.getByRole("button", { name: "Export" }).isVisible());
-    assert.ok(await page.getByRole("button", { name: "More" }).isVisible());
+    assert.ok(await page.getByRole("button", { name: "More", exact: true }).isVisible());
     await page.keyboard.press("/");
     assert.equal(await page.evaluate(() => document.activeElement.type), "search");
     await page.keyboard.type("bakery");

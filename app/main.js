@@ -19,7 +19,7 @@ function App() {
   else if (S.phase === "open") body = html`<${Message} title="Open your library to start" line="Pick a Taste library file. It stays in this browser, with your edits." action="Open a file" black onAction=${pickFile} />`;
   else if (!list.length) body = html`<${Message} ...${emptyMessage()} />`;
   else body = html`<${Wall} list=${list} listKey=${listKey} />`;
-  return html`<${TopBar} list=${list} counts=${counts} />
+  return html`<${Bars} list=${list} counts=${counts} />
     <main class="page" data-phase=${S.phase} data-mode=${S.mode} aria-busy=${S.phase === "loading"}>
       <${CountLine} n=${list.length} />
       ${body}
