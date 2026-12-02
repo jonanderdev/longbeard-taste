@@ -1,0 +1,69 @@
+// The top bar: the mark, the three tabs with their counts, search, Add websites, Export and the
+// "···" menu. On a phone: the mark, search and the round "···" on top, the tabs under them.
+function Tabs({ counts }) {
+  return html`<nav class="tabs" aria-label="Show">
+    ${TABS.map(([k, label]) => html`<button class="tab" key=${k} data-tab=${k} aria-current=${S.F.tab === k ? "page" : null} onClick=${() => setFilter({ tab: k })}>
+      <span>${label}</span>${counts && html`<span class="n">${fmt(counts[k])}</span>`}
+    </button>`)}
+  </nav>`;
+}
+
+function Search({ phone }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    // "/" puts you in the search, from anywhere but a field.
+    const f = (e) => { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !document.activeElement?.isContentEditable) { e.preventDefault(); ref.current?.focus(); } };
+    document.addEventListener("keydown", f);
+    return () => document.removeEventListener("keydown", f);
+  }, []);
+  return html`<label class="search">
+    <${Icon} name="search" size=${17} />
+    <input ref=${ref} type="search" value=${S.F.q} placeholder=${phone ? "Search your references" : "Try 'serif hero with one accent'"} aria-label="Search why, tags, parts and id" autocomplete="off" spellcheck="false"
+      onInput=${(e) => setFilter({ q: e.currentTarget.value })} />
+    ${!phone && html`<kbd>/</kbd>`}
+  </label>`;
+}
+
+// Open a file: one hidden picker for the page; the empty state and the "···" menu press it.
+const pickFile = () => document.getElementById("open-file")?.click();
+function FilePicker() {
+  return html`<input id="open-file" type="file" accept=".json,application/json" hidden aria-label="Open a library file"
+    onChange=${(e) => { const f = e.currentTarget.files[0]; if (f) openFile(f); e.currentTarget.value = ""; }} />`;
+}
+
+function TopBar({ list, counts: n }) {
+  const phone = useMedia(PHONE);
+  const ready = S.phase === "ready";
+  // The tabs show their counts once a library is in.
+  const counts = ready ? n : null;
+  const menu = html`<button class=${cx("round", phone ? "chip" : "outline")} aria-label="More" aria-haspopup="true" aria-expanded=${S.panel === "menu"} onClick=${() => { S.panel = S.panel === "menu" ? null : "menu"; changed(); }}><${Icon} name="more" /></button>`;
+  if (phone) return html`<header class="top phone">
+    <div class="bar">
+      <a class="logo" href="#" aria-label="Taste"><${Mark} /></a>
+      <${Search} phone />
+      ${menu}
+    </div>
+    <${Tabs} counts=${counts} />
+    <${FilePicker} />
+  </header>`;
+  return html`<header class="top">
+    <div class="bar">
+      <div class="left">
+        <a class="logo" href="#"><${Mark} /><span>Taste</span></a>
+        <${Tabs} counts=${counts} />
+      </div>
+      <${Search} />
+      <div class="right">
+        <button class="pill ghost" onClick=${() => { S.panel = "add"; changed(); }}>Add websites</button>
+        <button class="pill black" aria-disabled=${!ready} onClick=${() => ready && exportView(list)}>Export</button>
+        ${menu}
+      </div>
+    </div>
+    <${FilePicker} />
+  </header>`;
+}
+
+function Toast() {
+  if (!S.toast) return null;
+  return html`<div class="toast" role="status" key=${S.toast.at}>${S.toast.text}</div>`;
+}

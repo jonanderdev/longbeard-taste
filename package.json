@@ -33,6 +33,8 @@
     "fetch": "node bin/fetch.mjs",
     "tag": "node bin/tag.mjs",
     "test": "node --test test/*.test.mjs",
+    "test:ui": "node --test --test-concurrency=1 test/ui/*.test.mjs",
+    "test:fixture": "node test/fixtures/library.mjs",
     "prepare": "git config core.hooksPath .githooks || true",
     "tag-board": "node bin/tag-board.mjs",
     "export": "node bin/export.mjs",

@@ -57,8 +57,9 @@ export function rowOf(c) {
     unsure: unsureOf(c),
     // Agent picked, not yet looked at by the owner: where it came from, its signal, the agent's why.
     ...(isPick(c) ? { picked: { from: c.source.picked.from || null, signal: signalText(c.source.picked.signal), why: c.source.picked.why || null, link: c.source.picked.link || null } } : {}),
-    // Its other states: the page on a phone, its menu open, a scroll through it (file names).
-    ...(c.source?.states ? { states: ["phone", "menu", "scroll"].filter((k) => c.source.states[k]).map((k) => ({ k, file: c.source.states[k] })) } : {}),
+    // Its other states: the page on a phone, its menu open, a scroll through it, and crops of its
+    // parts (hero, nav…: a part's name as the key), file names.
+    ...(c.source?.states ? { states: ["phone", "menu", "scroll", ...Object.keys(PARTS)].filter((k) => c.source.states[k]).map((k) => ({ k, file: c.source.states[k] })) } : {}),
     ...(cand ? { found: { title: cand.title || null, from: cand.from || null, project: cand.project || null, why: cand.why || null } } : {}),
     w: pin?.width || null,
     h: pin?.height || null,

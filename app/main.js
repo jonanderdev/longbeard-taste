@@ -1,0 +1,35 @@
+// The App: the bars, then the wall or its Empty / Loading / Error message, the panels and the toast.
+// Routing is the hash: #card/<id> opens a card (card.js), anything else is the wall.
+function emptyMessage() {
+  if (filtersOn()) return { title: "Nothing matches", line: `No card in ${TABS.find(([k]) => k === S.F.tab)[1]} has all of that.`, action: "Show everything", onAction: clearFilters };
+  if (S.F.tab === "review") return { title: "Nothing to review", line: "Finds from a search wait here until you like them.", action: "Show the library", onAction: () => setFilter({ tab: "library" }) };
+  if (S.F.tab === "picked") return { title: "Nothing picked yet", line: "The daily run's picks show here, each one click to keep or remove.", action: "Show the library", onAction: () => setFilter({ tab: "library" }) };
+  if (!editable()) return { title: "No references here", line: "This file holds no cards to show.", action: "Open another file", onAction: pickFile };
+  return { title: "Your library is empty", line: "Add websites, or sync your pins, and they show here.", action: "Add websites", onAction: () => { S.panel = "add"; changed(); } };
+}
+
+function App() {
+  useStore();
+  const list = useMemo(shownList, [S.rows, S.F, S.sort, S.mode]);
+  const counts = useMemo(tabCounts, [S.rows]);
+  const listKey = `${S.F.tab}|${S.F.q}|${S.sort}|${S.lib?.name}|${S.mode}`;
+  let body;
+  if (S.phase === "loading") body = html`<${Skeleton} />`;
+  else if (S.phase === "error") body = html`<${Message} role="alert" title="Your library didn't load" line="Check the connection, then try again. Nothing you changed is lost." action="Try again" black onAction=${load} />`;
+  else if (S.phase === "open") body = html`<${Message} title="Open your library to start" line="Pick a Taste library file. It stays in this browser, with your edits." action="Open a file" black onAction=${pickFile} />`;
+  else if (!list.length) body = html`<${Message} ...${emptyMessage()} />`;
+  else body = html`<${Wall} list=${list} listKey=${listKey} />`;
+  return html`<${TopBar} list=${list} counts=${counts} />
+    <main class="page" data-phase=${S.phase} data-mode=${S.mode} aria-busy=${S.phase === "loading"}>
+      <${CountLine} n=${list.length} />
+      ${body}
+    </main>
+    <${CardPage} />
+    <${Panels} />
+    <${Toast} />`;
+}
+
+window.addEventListener("beforeunload", (e) => { if (S.pending.size) { e.preventDefault(); e.returnValue = ""; } });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && S.panel) { S.panel = null; changed(); } });
+render(html`<${App} />`, document.getElementById("app"));
+load();

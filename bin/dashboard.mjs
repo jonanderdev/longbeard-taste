@@ -38,11 +38,16 @@ for (const [name, dir] of Object.entries(config.dashboard?.libraries || {})) lib
 const dirOf = (key) => { const l = libraries[key || ""]; return l ? (isAbsolute(l.dir) ? l.dir : at(l.dir)) : null; };
 const nameOf = (key) => libraries[key || ""]?.name || "Library";
 
+// The app's script: the standalone Preact + htm file, then the app's files joined in this order
+// into one scope (no modules, no build step). Served as app.js, and inlined in every other mode.
+const APP_FILES = ["ui.js", "store.js", "filters.js", "icons.js", "wall.js", "bars.js", "card.js", "panels.js", "main.js"];
+const appScript = () => `${readFileSync(join(APP, "preact-htm.js"), "utf8")}\n;(function () {\n"use strict";\n${APP_FILES.map((f) => `// ----- app/${f}\n${readFileSync(join(APP, f), "utf8")}`).join("\n")}\n})();\n`;
+
 // One page with its CSS and JS inline, for a mode that is not served by this script.
 function pageOf(mode, { whole = false } = {}) {
   const body = readFileSync(join(APP, "index.html"), "utf8")
     .replace('<link rel="stylesheet" href="app.css">', () => `<style>\n${readFileSync(join(APP, "app.css"), "utf8")}</style>`)
-    .replace('<script src="app.js"></script>', () => `<script>window.TASTE_MODE = "${mode}";</script>\n<script>\n${readFileSync(join(APP, "app.js"), "utf8").replace(/<\/script/gi, "<\\/script")}</script>`);
+    .replace('<script src="app.js"></script>', () => `<script>window.TASTE_MODE = "${mode}";</script>\n<script>\n${appScript().replace(/<\/script/gi, "<\\/script")}</script>`);
   return whole ? shell(body) : body;
 }
 // The page's leading title, meta, link and style go in the head (the icon is only read there).
@@ -301,7 +306,8 @@ const server = createServer(async (req, res) => {
   const key = url.searchParams.get("lib") || "";
   try {
     if (url.pathname === "/" || url.pathname === "/index.html") return send(res, 200, TYPES[".html"], shell(readFileSync(join(APP, "index.html"), "utf8")));
-    if (url.pathname === "/app.js" || url.pathname === "/app.css") return send(res, 200, TYPES[extname(url.pathname)], readFileSync(join(APP, url.pathname.slice(1))));
+    if (url.pathname === "/app.js") return send(res, 200, TYPES[".js"], appScript());
+    if (url.pathname === "/app.css") return send(res, 200, TYPES[".css"], readFileSync(join(APP, "app.css")));
     if (url.pathname === "/api/libraries") return sendJson(res, 200, Object.entries(libraries).map(([k, l]) => ({ key: k, name: l.name })));
     if (url.pathname === "/api/library") {
       const dir = dirOf(key);
