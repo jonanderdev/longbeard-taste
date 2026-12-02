@@ -34,4 +34,6 @@ export async function answer(req, { site = process.env.URL } = {}) {
 }
 
 export default (req) => answer(req);
-export const config = { path: "/:secret/mcp" };
+// Netlify turns away more than 300 requests a minute from one address before the function runs,
+// so a flood costs nothing; one agent working, even hard, stays far below it.
+export const config = { path: "/:secret/mcp", rateLimit: { windowLimit: 300, windowSize: 60, aggregateBy: ["ip", "domain"] } };
