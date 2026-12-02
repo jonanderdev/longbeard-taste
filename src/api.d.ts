@@ -103,6 +103,8 @@ export interface Taste {
   screened(links: string[]): { screened: number };
   /** Agent picked: live sites straight into the library, marked, with phone, menu-open and scroll states. Only finds with a public signal that fit. */
   pick(rows: { site: string; link?: string; from?: string; signal?: Signal; why?: string; title?: string; menu?: string; states?: false }[], opts?: { run?: string }): Promise<{ picked: string[]; known: string[]; failed: string[]; states: Record<string, string[]>; cards: Ref[] }>;
+  /** A run's picks and To review finds as pictures: an HTML page (pictures inside) and Markdown for the PR. */
+  report(opts: { run: string; dir: string; url?: (file: string) => string }): Promise<{ html: string; markdown: string | null; picks: number }>;
   /** The owner's edits, as the dashboard makes them (schema/taste-edits.schema.json). Only on their word. */
   edit(edits: object[]): Promise<{ edited: string[]; skipped: string[]; warnings: string[]; added?: string[]; failed?: string[]; brought_in?: string[]; not_brought_in?: string[] }>;
   /** A slice for Long Beard: profiles.json's refs and board.md. */

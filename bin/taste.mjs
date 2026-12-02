@@ -79,7 +79,7 @@ try {
   } else if (cmd === "report") {
     const dir = resolve(opts.dir || "report");
     const base = opts.base ? String(opts.base).replace(/\/$/, "") : null;
-    const r = taste.report({ run: opts.run, dir, url: base ? (f) => `${base}/${f.split("/").pop()}` : null });
+    const r = await taste.report({ run: opts.run, dir, url: base ? (f) => `${base}/${f.split("/").pop()}` : null });
     if (opts.html) writeFileSync(opts.html, r.html);
     if (opts.md && r.markdown) writeFileSync(opts.md, `${r.markdown}\n`);
     out({ picks: r.picks, html: opts.html || null, md: (opts.md && r.markdown && opts.md) || null, dir });

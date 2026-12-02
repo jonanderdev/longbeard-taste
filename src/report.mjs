@@ -2,7 +2,7 @@
 //   an HTML page (pictures inside, each linking to its live site, its states beside it), and
 //   Markdown for the pull request (small crops committed beside the library, by address).
 // The crops are made with ffmpeg: the top of each page at 640 px wide, the states at 240.
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { signalText } from "./view.mjs";
@@ -18,7 +18,7 @@ function crop(src, dest, width, height) {
 const uri = (f) => `data:image/jpeg;base64,${readFileSync(f).toString("base64")}`;
 
 // cards: the run's picks (and, optionally, what it sent to To review). dir: where crops go.
-export function runReport(lib, { run, picks = [], review = [], dir, url = null }) {
+export function runReport(lib, { run, picks = [], review = [], dir, url = null, thumbs = {} }) {
   mkdirSync(dir, { recursive: true });
   const pictures = join(lib.dir, "pictures");
   const shots = [];
@@ -48,7 +48,7 @@ main{max-width:1200px;margin:0 auto;padding:24px 16px 64px}h1{font-size:22px;mar
 h2{font-size:16px;margin:40px 0 12px}.rev{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}.rev a{color:inherit;text-decoration:none;font-size:13px}.rev img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
 </style></head><body><main><h1>Agent picked: ${shots.length}</h1><p class="sub">${esc(run)}. In your library now, under Agent picked: keep or remove each one there.${review.length ? ` ${review.length} more wait in To review.` : ""}</p>
 <div class="grid">${shots.map(({ c, main, states }) => `<article class="pick"><a class="main" href="${esc(c.source.site)}" target="_blank" rel="noopener">${main ? `<img src="${uri(main)}" alt="">` : ""}</a>${states.length ? `<div class="row">${states.map((s) => `<img src="${uri(s.f)}" alt="${esc(NAMES[s.k])}" title="${esc(NAMES[s.k])}">`).join("")}</div>` : ""}<div class="txt"><b><a href="${esc(c.source.site)}" target="_blank" rel="noopener">${esc(c.source.picked?.title || host(c.source.site))}</a></b><span class="meta">${esc(host(c.source.site))} · ${esc(line(c))}${c.source.picked?.link ? ` · <a href="${esc(c.source.picked.link)}" target="_blank" rel="noopener">where</a>` : ""}</span>${c.source.picked?.why ? `<div class="why">${esc(c.source.picked.why)}</div>` : ""}</div></article>`).join("")}</div>
-${review.length ? `<h2>To review: ${review.length}</h2><div class="rev">${review.map((c) => { const k = c.source?.candidate || {}; return `<a href="${esc(k.site || k.link)}" target="_blank" rel="noopener">${k.thumb ? `<img src="${esc(k.thumb)}" alt="" loading="lazy">` : ""}<div>${esc(k.title || host(k.site || k.link))}</div><div class="meta">${esc(k.from || "")}</div></a>`; }).join("")}</div>` : ""}
+${review.length ? `<h2>To review: ${review.length}</h2><div class="rev">${review.map((c) => { const k = c.source?.candidate || {}; return `<a href="${esc(k.site || k.link)}" target="_blank" rel="noopener">${thumbs[c.id] ? `<img src="${uri(thumbs[c.id])}" alt="">` : ""}<div>${esc(k.title || host(k.site || k.link))}</div><div class="meta">${esc(k.from || "")}</div></a>`; }).join("")}</div>` : ""}
 </main></body></html>`;
   // Markdown for the pull request: url(file) is where a crop is served once committed.
   const md = url ? [
@@ -60,4 +60,23 @@ ${review.length ? `<h2>To review: ${review.length}</h2><div class="rev">${review
     ...(review.length ? ["", `**To review: ${review.length}**`, "", review.map((c) => { const k = c.source?.candidate || {}; return k.thumb ? `<a href="${k.site || k.link}"><img src="${k.thumb}" width="150" title="${(k.title || "").replace(/"/g, "'")}"></a>` : `[${k.title || host(k.site || k.link)}](${k.site || k.link})`; }).join(" ")] : []),
   ].join("\n") : null;
   return { html, markdown: md, picks: shots.length };
+}
+
+// To review thumbnails saved beside the crops, so the page carries them (a page can't load other sites' pictures).
+export async function saveThumbs(review, dir, { fetchImpl = fetch } = {}) {
+  const out = {};
+  mkdirSync(dir, { recursive: true });
+  for (const c of review) {
+    const u = c.source?.candidate?.thumb;
+    if (!u) continue;
+    const raw = join(dir, `review-${c.id}.src`);
+    try {
+      const res = await fetchImpl(u, { headers: { "user-agent": "Mozilla/5.0 (compatible; taste-report/0.1)" } });
+      if (!res.ok) continue;
+      writeFileSync(raw, Buffer.from(await res.arrayBuffer()));
+      const small = crop(raw, join(dir, `review-${c.id}.jpg`), 320, 240);
+      if (small) out[c.id] = small;
+    } catch { /* left out */ } finally { rmSync(raw, { force: true }); }
+  }
+  return out;
 }

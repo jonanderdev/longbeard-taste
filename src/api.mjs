@@ -28,7 +28,7 @@ import { addSites, captureWithLongBeard } from "./sites.mjs";
 import { addCandidates, bringIn, knownLinks } from "./inbox.mjs";
 import { collect as collectNew } from "./collect.mjs";
 import { isPick, pickSites } from "./picks.mjs";
-import { runReport } from "./report.mjs";
+import { runReport, saveThumbs } from "./report.mjs";
 import { siteKey } from "./sites.mjs";
 import { exportSlice, matches } from "./export.mjs";
 import { LOOKS, COLOURS, looksFor } from "./looks.mjs";
@@ -359,10 +359,11 @@ export function open(dir) {
 
     // A run's picks (and its To review finds) as pictures: an HTML page, and Markdown for the PR.
     // dir: where the small crops go; url(file): where a crop is served once committed.
-    report({ run, dir, url = null }) {
+    async report({ run, dir, url = null, fetchImpl }) {
       const picks = all().filter((c) => c.source?.picked?.run === run && c.status !== "removed");
       const review = all().filter((c) => c.status === "review" && c.source?.candidate?.project === run);
-      return runReport(lib, { run, picks, review, dir, url });
+      const thumbs = await saveThumbs(review, cacheAt("report", run), { fetchImpl });
+      return runReport(lib, { run, picks, review, dir, url, thumbs });
     },
 
     // A slice for Long Beard: { refs, board }. With dir, pictures that have no address are copied
