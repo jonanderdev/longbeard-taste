@@ -3,7 +3,7 @@
 What a person running Taste can do in each version. A site built from a library repo fetches one
 of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the changes.
 
-## Unreleased
+## 0.6.0 — 2026-12-02
 
 - A hosted site can serve the MCP read tools (find, get, similar) at `/<TASTE_PATH>/mcp`, so
   Claude on the web, the app, a cloud session or any MCP client can browse your library by
