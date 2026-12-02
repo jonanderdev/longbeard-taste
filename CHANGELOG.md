@@ -16,7 +16,8 @@ of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the chan
   (`taste-search/feeds.json`, and your own `follow.json` of Bluesky accounts and studio feeds),
   with each source's signal, and leaves out what you have or an earlier run screened.
 - `npm run -s taste -- report` shows a run's picks as pictures: a page, and a grid for the pull
-  request.
+  request. A hosted site's private copy carries the reports' pictures, so the grid loads in any
+  GitHub app.
 - Dribbble search is out of `taste-search`: its robots.txt disallows the listings it read.
 
 ## 0.4.0 — 2026-11-29
