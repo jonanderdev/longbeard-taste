@@ -2,6 +2,7 @@
 // shape is served by the local server and written into a published bundle.
 import { fieldOf, partsOf, tagsOf, unsureOf } from "./cards.mjs";
 import { looksFor, SWATCH } from "./looks.mjs";
+import { isPick } from "./picks.mjs";
 import { vocabulary } from "./tagline.mjs";
 import { CATEGORIES, LAYOUTS, PARTS, TYPES } from "./vocab.mjs";
 
@@ -10,6 +11,15 @@ export const thumbOf = (url, size = "236x") => {
   const m = String(url || "").match(/^https:\/\/i\.pinimg\.com\/originals\/(.+)\.\w+$/);
   return m ? `https://i.pinimg.com/${size}/${m[1]}.jpg` : null;
 };
+
+// A source's signal in a few words: "award", "score 7.9 (design 8.1)", "214 likes".
+export function signalText(s) {
+  if (!s) return null;
+  if (s.type === "award") return "award";
+  if (s.type === "score") return s.score != null ? `score ${s.score}${s.design != null ? ` (design ${s.design})` : ""}` : "scored";
+  if (s.type === "likes") return `${s.likes || 0} likes`;
+  return s.type || null;
+}
 
 export function rowOf(c) {
   const pin = c.source?.pins?.find((p) => p.image_url) || null;
@@ -45,6 +55,10 @@ export function rowOf(c) {
     fields_yours: !!(c.mine?.layout || c.mine?.type || c.mine?.move),
     move: fieldOf(c, "move"),
     unsure: unsureOf(c),
+    // Agent picked, not yet looked at by the owner: where it came from, its signal, the agent's why.
+    ...(isPick(c) ? { picked: { from: c.source.picked.from || null, signal: signalText(c.source.picked.signal), why: c.source.picked.why || null, link: c.source.picked.link || null } } : {}),
+    // Its other states: the page on a phone, its menu open, a scroll through it (file names).
+    ...(c.source?.states ? { states: ["phone", "menu", "scroll"].filter((k) => c.source.states[k]).map((k) => ({ k, file: c.source.states[k] })) } : {}),
     ...(cand ? { found: { title: cand.title || null, from: cand.from || null, project: cand.project || null, why: cand.why || null } } : {}),
     w: pin?.width || null,
     h: pin?.height || null,

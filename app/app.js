@@ -13,7 +13,7 @@
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const KIND_NAMES = { site: "Website", app: "App", poster: "Poster", print: "Print", packaging: "Packaging", object: "Object", type: "Type", illustration: "Illustration", brand: "Brand" };
-  const STATUS = [["all", "Everything"], ["review", "To review"], ["new", "New"], ["star", "Starred"], ["unsure", "Check these"], ["edited", "Changed, not in library yet"], ["untagged", "No tags yet"]];
+  const STATUS = [["all", "Everything"], ["review", "To review"], ["picked", "Agent picked"], ["new", "New"], ["star", "Starred"], ["unsure", "Check these"], ["edited", "Changed, not in library yet"], ["untagged", "No tags yet"]];
   const PAGE = 90;
   // Quick finds: the searches a project starts from, one tap each. They combine with the filters.
   // Parts (hero, nav, footer…) are what a page or a screen shows, tagged by looking; the words of
@@ -74,6 +74,9 @@
   function toast(m, ms = 4200) { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), ms); }
   const partName = (p) => (p === "none" ? "No parts yet" : p);
   const editable = () => mode !== "file";
+  // An Agent picked card's other states: its pictures sit in pictures/ (served) or states/ (baked).
+  const STATE_NAMES = { phone: "On a phone", menu: "Menu open", scroll: "Scrolling" };
+  const stateSrc = (file) => (mode === "local" ? `pictures/${encodeURIComponent(file.replace(/\.\w+$/, ""))}` : `states/${encodeURIComponent(file)}`);
   const picOf = (r, big) => (r.pic ? r.pic : mode === "cloud" ? thumbs[r.id] || "" : r.thumb ? (big && r.big) || r.thumb : mode === "static" || mode === "file" ? "" : `pictures/${encodeURIComponent(r.id)}`);
 
   // This browser's own store (static mode): the library file you opened and your edits, kept
@@ -94,6 +97,8 @@
 
   function applyEdit(r, e) {
     const out = { ...r };
+    // Any edit makes a card the owner's: an Agent picked card is then kept, no longer a pick.
+    delete out.picked;
     if (typeof e.why === "string") out.why = e.why;
     if (e.tags) { out.tags = e.tags.slice(); out.yours = true; }
     if (e.categories) out.cats = e.categories.slice();
@@ -274,6 +279,7 @@
     if ((F.status === "review") !== (r.status === "review") && skip !== "status") return false;
     if (skip !== "status") {
       if (F.status === "new" && r.status !== "inbox") return false;
+      if (F.status === "picked" && !r.picked) return false;
       if (F.status === "star" && !r.star) return false;
       if (F.status === "edited" && !changed(r.id)) return false;
       if (F.status === "untagged" && r.tags.length) return false;
@@ -329,6 +335,7 @@
       all: lib_.filter((r) => match(r, "status")).length,
       review: all.filter((r) => r.status === "review" && match(r, "status")).length,
       new: lib_.filter((r) => r.status === "inbox" && match(r, "status")).length,
+      picked: lib_.filter((r) => r.picked && match(r, "status")).length,
       star: lib_.filter((r) => r.star && match(r, "status")).length,
       edited: all.filter((r) => changed(r.id) && match(r, "status")).length,
       untagged: lib_.filter((r) => !r.tags.length && match(r, "status")).length,
@@ -404,7 +411,7 @@
     const on = picked.has(String(r.id));
     return `<button class="card${on ? " sel" : ""}" data-id="${esc(r.id)}" aria-label="${esc(r.why || r.id)}">${selecting || on ? `<span class="tick" aria-hidden="true">${on ? "✓" : ""}</span>` : ""}
       <span class="pic" style="--ar:${ar}"><img data-id="${esc(r.id)}" ${src ? `src="${esc(src)}"` : ""} alt="" loading="lazy">${r.anim ? `<span class="motion" data-anim="${esc(r.anim)}"></span>` : ""}</span>
-      <span class="flags">${r.status === "inbox" ? '<span class="newc">New</span>' : ""}${r.status === "review" ? '<span class="newc">To review</span>' : ""}${r.star ? "<span>★</span>" : ""}${r.motion ? `<span>${r.anim && /\.mp4$/.test(r.anim) ? "Clip" : "GIF"}</span>` : ""}${r.site ? "<span>Live</span>" : ""}${changed(r.id) ? '<span class="edited">changed</span>' : ""}</span>
+      <span class="flags">${r.status === "inbox" ? '<span class="newc">New</span>' : ""}${r.status === "review" ? '<span class="newc">To review</span>' : ""}${r.picked ? '<span class="newc">Picked</span>' : ""}${r.star ? "<span>★</span>" : ""}${r.motion ? `<span>${r.anim && /\.mp4$/.test(r.anim) ? "Clip" : "GIF"}</span>` : ""}${r.site ? "<span>Live</span>" : ""}${changed(r.id) ? '<span class="edited">changed</span>' : ""}</span>
       <span class="meta"><span class="why">${esc(r.why || "No why yet")}</span><span class="chips"><span class="chip line">${esc(r.format[0] || KIND_NAMES[r.kind] || "?")}</span>${r.parts.slice(0, 3).map((p) => `<span class="chip">${esc(p)}</span>`).join("")}</span></span>
     </button>`;
   }
@@ -581,8 +588,10 @@
         <button class="btn" id="dPick" aria-pressed="${picked.has(String(r.id))}">${picked.has(String(r.id)) ? "✓ Selected" : "Select"}</button><button class="btn" id="dStar" ${ed ? "" : "disabled"}>${r.star ? "★ Starred" : "☆ Star"}</button><button class="btn" id="dClose">Close</button></div>
       ${r.status === "review" && ed ? `<div class="row"><b>To review.</b><span class="muted small">${esc([r.found?.from && `Found on ${r.found.from}`, r.found?.project && `for ${r.found.project}`].filter(Boolean).join(", ") || "Found by a search")}. Like it to bring it into your library, or no.</span><span class="spacer"></span><button class="btn primary" id="dLike">Like</button><button class="btn bad" id="dNo">No</button></div>${r.found?.why ? `<p class="muted small">Why it was found: ${esc(r.found.why)}</p>` : ""}` : ""}
       ${r.unsure && ed ? `<div class="row"><b>Check this.</b><span class="muted small">The parts, layout, type and move were proposed by looking, unsure. Fix what is wrong below, or keep them as they are.</span><span class="spacer"></span><button class="btn primary" id="dRight">Looks right</button></div>` : ""}
+      ${r.picked && ed ? `<div class="row"><b>Agent picked.</b><span class="muted small">${esc([r.picked.from && `Found on ${r.picked.from}`, r.picked.signal].filter(Boolean).join(", ") || "Found by an agent")}. Keep it to make it yours, or remove it.</span><span class="spacer"></span><button class="btn primary" id="dKeepPick">Keep</button><button class="btn bad" id="dRemovePick">Remove</button></div>${r.picked.why ? `<p class="muted small">Why it was picked: ${esc(r.picked.why)}</p>` : ""}` : ""}
       ${r.status === "inbox" && ed ? `<div class="row"><b>New.</b><span class="muted small">Keep it in your library, or drop it.</span><span class="spacer"></span><button class="btn primary" id="dKeep">Keep</button><button class="btn bad" id="dDrop">Drop</button></div>` : ""}
       ${r.anim && /\.mp4$/.test(r.anim) ? `<video class="big" src="${esc(r.anim)}" poster="${esc(picOf(r, true))}" autoplay loop muted playsinline></video>` : `<img class="big" src="${esc(r.anim || picOf(r, true))}" alt="">`}
+      ${r.states?.length ? `<div class="states">${r.states.map((st) => /\.mp4$/i.test(st.file) ? `<figure><video src="${esc(`motion/${st.file}`)}" autoplay loop muted playsinline></video><figcaption>${esc(STATE_NAMES[st.k] || st.k)}</figcaption></figure>` : `<figure><img src="${esc(stateSrc(st.file))}" alt="" loading="lazy"><figcaption>${esc(STATE_NAMES[st.k] || st.k)}</figcaption></figure>`).join("")}</div>` : ""}
       <div class="row small">${r.site ? `<a href="${esc(r.site)}" target="_blank" rel="noopener">Open the site</a><span class="muted">${esc(r.site.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""))}</span>` : ""}${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">${r.status === "review" ? "Open where it was found" : "Open the pin"}</a>` : ""}${r.motion && !r.anim ? '<span class="muted">Moves on the pin: only a still is kept here.</span>' : ""}</div>
       <div class="field"><label for="dWhy">Why</label><textarea id="dWhy" rows="2" ${ed ? "" : "readonly"} placeholder="The move that makes it work">${esc(r.why)}</textarea></div>
       <div class="field"><span class="lab">Tags ${r.yours ? "" : '<span class="muted">(proposed by looking: edit or keep to make them yours)</span>'}</span><div class="chips" id="dTags"></div></div>
@@ -611,6 +620,8 @@
     // Looks right: what was proposed becomes yours, so the card leaves Check these.
     if ($("#dRight")) $("#dRight").onclick = () => { const k = rows.get(id); edit(id, { parts: k.parts, ...Object.fromEntries([["layout", k.layout], ["type", k.face], ["move", k.move]].filter(([, v]) => v)) }); closeCard(); toast(mode === "static" ? "Kept as it is, in this browser." : `Kept as it is. ${mode === "local" ? "Save" : "Save in this page"} to make it stick.`); };
     if ($("#dKeep")) $("#dKeep").onclick = () => { const k = rows.get(id); edit(id, { status: "active", tags: k.tags, ...(k.parts.length && !k.parts_yours ? { parts: k.parts } : {}) }); closeCard(); toast(mode === "static" ? "Kept, in this browser." : "Kept. Save to put it in your library."); };
+    if ($("#dKeepPick")) $("#dKeepPick").onclick = () => { edit(id, { status: "active" }); closeCard(); toast(mode === "local" ? "Kept. It is yours now." : "Kept. Save in this page to make it stick."); };
+    if ($("#dRemovePick")) $("#dRemovePick").onclick = () => { edit(id, { status: "removed" }); closeCard(); toast("Removed. It stays out, and is never picked again."); };
     if ($("#dLike")) $("#dLike").onclick = () => { edit(id, { status: "active" }); closeCard(); toast(mode === "local" ? "Liked. Save to bring it in: captured, measured, then tagged by looking." : "Liked. It is brought in when your edits are applied: captured, measured, then tagged."); };
     if ($("#dNo")) $("#dNo").onclick = () => { edit(id, { status: "removed" }); closeCard(); toast("No. Save, and it is never offered again."); };
     if ($("#dLayout")) $("#dLayout").onchange = (e) => edit(id, { layout: e.target.value });

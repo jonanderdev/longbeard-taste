@@ -18,7 +18,7 @@ only proposes.
 - **MCP tools** (`taste_*`), when this repo is open: `.mcp.json` starts `bin/mcp.mjs`. Best
   when you need to *see* pictures: results come back as images.
 - **CLI**, JSON on stdout: `npm run -s taste -- <command>` (`info`, `vocabulary`, `find`, `get`,
-  `to-tag`, `look`, `propose`, `add`, `inbox`, `edit`, `export`); `npm run -s find -- --part nav --q serif`.
+  `to-tag`, `look`, `propose`, `add`, `inbox`, `pick`, `screened`, `report`, `edit`, `export`; `pick` is only for the daily run in `taste-search`); `npm run -s find -- --part nav --q serif`.
 - **Code**, for bulk questions over the whole library (counting, grouping, comparing): a short
   script against `src/api.mjs` (types in `src/api.d.ts`) instead of many tool calls:
   `node --input-type=module -e 'const {open}=await import("./src/api.mjs"); const t=open(); …'`.

@@ -40,7 +40,8 @@
     "add": "node bin/add.mjs",
     "taste": "node bin/taste.mjs",
     "find": "node bin/taste.mjs find",
-    "mcp": "node bin/mcp.mjs"
+    "mcp": "node bin/mcp.mjs",
+    "collect": "node bin/collect.mjs"
   },
   "bin": {
     "taste-mcp": "bin/mcp.mjs"

@@ -30,6 +30,9 @@ export function matches(c, f = {}) {
   if (f.star && !c.mine?.star) return false;
   if (f.motion && !c.motion) return false;
   if (f.site && !c.source?.site) return false;
+  // Agent picked: put in by an agent, not yet kept by the owner (picked: false leaves them out).
+  if (f.picked === true && !(c.source?.picked && !c.mine)) return false;
+  if (f.picked === false && c.source?.picked && !c.mine) return false;
   if (f.project && !(c.mine?.projects || []).includes(f.project)) return false;
   if (f.layout && !list(f.layout).includes(fieldOf(c, "layout"))) return false;
   if (f.type && !list(f.type).includes(fieldOf(c, "type"))) return false;
