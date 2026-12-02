@@ -375,3 +375,24 @@ test("how a reference works: measured values in a short shape, and what was not 
   const clip = howOf({ id: "3", source: { motion: "3.mp4", made_with: { easing: "power4.inOut", loop_seconds: 8, settings: { Lanes: 2 } } } });
   assert.deepEqual(clip.clip, { file: "motion/3.mp4", loop_seconds: 8, easing: "power4.inOut", settings: { Lanes: 2 } });
 });
+
+test("the hosted MCP answers only at its secret address, with the read tools", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "taste-hosted-"));
+  saveLibrary({ ...libOf([derive(card("0001"))]), dir });
+  process.env.TASTE_PATH = "Secret-Path-For-Tests_01";
+  process.env.TASTE_MCP_LIBRARY = dir;
+  const { answer } = await import("../netlify/functions/mcp.mjs");
+  const post = (path, body) => answer(new Request(`https://site.example${path}`, { method: "POST", body: JSON.stringify(body) }), { site: "https://site.example" });
+  const list = await post("/secret-path-for-tests_01/mcp", { jsonrpc: "2.0", id: 1, method: "tools/list" });
+  assert.equal(list.status, 200);
+  assert.deepEqual((await list.json()).result.tools.map((t) => t.name), ["taste_find", "taste_get", "taste_similar"]);
+  const batch = await post("/Secret-Path-For-Tests_01/mcp", [{ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "taste_find", arguments: { ask: "serif" } } }, { jsonrpc: "2.0", method: "notifications/initialized" }]);
+  const replies = await batch.json();
+  assert.equal(replies.length, 1, "a notification gets no reply");
+  assert.equal(JSON.parse(replies[0].result.content[0].text).cards[0].id, "0001");
+  assert.equal((await post("/not-the-secret-path-at-all/mcp", { jsonrpc: "2.0", id: 3, method: "tools/list" })).status, 404);
+  assert.equal((await post("/secret-path-for-tests_01/mcp", [{ jsonrpc: "2.0", method: "notifications/initialized" }])).status, 202);
+  assert.equal((await answer(new Request("https://site.example/secret-path-for-tests_01/mcp"))).status, 405);
+  const curate = await post("/secret-path-for-tests_01/mcp", { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "taste_edit", arguments: { edits: [] } } });
+  assert.ok((await curate.json()).result.isError, "no curation over the web");
+});

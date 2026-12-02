@@ -15,6 +15,9 @@ the same calls (`src/api.mjs`, typed in `src/api.d.ts`; files on disk in `schema
   In another project: `claude mcp add taste -- node /path/to/bin/mcp.mjs --library /path/to/library`
   (add `--curate` for every tool), or command `node`, args `["/path/to/bin/mcp.mjs", "--library",
   "/path/to/library"]` in any MCP client.
+- **Hosted MCP**, over HTTP: a site built from your library repo can serve the read tools at
+  `/<TASTE_PATH>/mcp`, for Claude on the web or the app, cloud sessions and any MCP client
+  ([hosting](hosting.md)).
 - **CLI**, JSON out: `npm run -s taste -- find --part nav --q "serif"`, `get <id>`, `to-tag`,
   `propose`, `add`, `edit`, `export`; `npm run -s find -- …` for short.
 - **Code**: `import { open } from "./src/api.mjs"` for questions over the whole library.
