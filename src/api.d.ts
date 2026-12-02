@@ -15,6 +15,8 @@ export interface Filter {
   star?: boolean;
   motion?: boolean;
   site?: boolean;
+  /** Agent picked, not yet kept by the owner (false leaves them out). */
+  picked?: boolean;
   status?: "active" | "inbox" | "review";
   archived?: boolean;
   /** Measured from the picture: a ground or accent colour, or only one of them. */
@@ -56,6 +58,10 @@ export interface Ref {
   site?: string;
   /** The pin's page. */
   pin?: string;
+  /** Agent picked, not yet kept by the owner: where it was found, its signal, the agent's why. */
+  picked?: { from?: string; link?: string; signal?: Signal; why?: string; title?: string; run?: string; date: string };
+  /** Its other states: file names in pictures/ (phone, menu) and motion/ (scroll). */
+  states?: { phone?: string; menu?: string; scroll?: string };
   /** An https address, or library:pictures/<id> for a live site's capture. */
   picture: string | null;
   added: string | null;
@@ -91,11 +97,21 @@ export interface Taste {
   inbox(rows: Candidate[], opts?: { project?: string }): { added: string[]; known: string[]; failed: string[]; waiting: number };
   /** Live websites, captured full page and measured. */
   add(sites: (string | { url: string; why?: string })[]): Promise<{ added: string[]; known: string[]; failed: string[]; cards: Ref[] }>;
+  /** New work from the sources that allow it (feeds, sitemaps, public social feeds), for an agent to look at. */
+  collect(sources: Source[], opts?: { follow?: { bluesky?: string[]; feeds?: string[] }; since?: number; minLikes?: number }): Promise<{ candidates: Found[]; report: Record<string, { found?: number; error?: string }> }>;
+  /** Links a run looked at, so later runs skip them (kept 120 days). */
+  screened(links: string[]): { screened: number };
+  /** Agent picked: live sites straight into the library, marked, with phone, menu-open and scroll states. Only finds with a public signal that fit. */
+  pick(rows: { site: string; link?: string; from?: string; signal?: Signal; why?: string; title?: string; menu?: string; states?: false }[], opts?: { run?: string }): Promise<{ picked: string[]; known: string[]; failed: string[]; states: Record<string, string[]>; cards: Ref[] }>;
   /** The owner's edits, as the dashboard makes them (schema/taste-edits.schema.json). Only on their word. */
   edit(edits: object[]): Promise<{ edited: string[]; skipped: string[]; warnings: string[]; added?: string[]; failed?: string[]; brought_in?: string[]; not_brought_in?: string[] }>;
   /** A slice for Long Beard: profiles.json's refs and board.md. */
   export(filter?: Filter, opts?: { dir?: string; root?: string }): { refs: Record<string, object>; board: string; copied: number; skipped: string[] };
 }
+
+export type Signal = { type: "award" | "score" | "editor" | "likes" | "studio"; score?: number; design?: number; likes?: number; reposts?: number; top?: boolean };
+export type Source = { name: string; type: "rss" | "sitemap"; url: string; match?: string; page?: boolean; site?: "description" | "page" | "image"; signal: "award" | "score" | "editor"; min?: { score?: number; design?: number }; since?: number; limit?: number; pace?: number };
+export type Found = { link: string; site?: string; title?: string; thumb?: string; from: string; date?: string; signal: Signal; also?: string[]; strong: boolean; about?: string; by?: string };
 
 /** The library in taste.config.json, or the folder given. */
 export function open(dir?: string): Taste;

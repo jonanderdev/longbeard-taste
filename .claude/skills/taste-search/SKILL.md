@@ -1,6 +1,6 @@
 ---
 name: taste-search
-description: Search design galleries for new references and put the best into the owner's To review, so they grow their own library. Use when they ask to find, search or look for references ("find me footer references", "search for bakery sites", "new posters like my starred ones"), when the library is thin on what a project needs, or on a weekly run.
+description: Search design galleries for new references and put the best into the owner's To review, so they grow their own library; on the daily run, put the best rated new sites straight in as Agent picked. Use when they ask to find, search or look for references ("find me footer references", "search for bakery sites", "new posters like my starred ones"), when the library is thin on what a project needs, or on the daily run.
 ---
 
 # Taste search
@@ -20,8 +20,7 @@ the same calls, as in the `taste` skill. Read that skill first.
 2. **Search where it fits.** [sources.md](sources.md) says which gallery has what (live sites,
    apps, a footer, a call to action, posters, type in use), how to read its cards, its quality
    floor, and which sites refuse scripts. A site that refuses scripts is never worked around.
-   Dribbble: `node scripts/dribbble-cards.mjs "<listing url>" --candidates`. Prefer real, live
-   work from the last few months.
+   Prefer real, live work from the last few months.
 3. **Look at every candidate before keeping it.** Open it full size. Keep the 10 to 30 that fit
    what they like best, plus a few deliberate stretches they don't have yet (their why starts
    with "stretch:"). Drop templates, marketplace mockups, AI-generated work and anything generic.
@@ -35,4 +34,45 @@ the same calls, as in the `taste` skill. Read that skill first.
    how many found, how many went to To review, the three strongest with links, which sources gave
    nothing, and what could not be reached.
 
-Never like, add or tag a find for them, and never search their private pages or sign in anywhere.
+Never like, add or tag a find for them outside the daily run below, and never search their private
+pages or sign in anywhere.
+
+## The daily run
+
+The owner said yes (2026-12-02) to one exception: new sites that a jury or an audience has
+already rated, and that fit their taste, go straight into the library as **Agent picked**, marked,
+never starred, each one click to keep or remove. Everything else still waits in To review. The
+run asks them nothing and reports with pictures, never a list of links.
+
+1. **Know what they like**, as in step 1, from their starred and newest cards. Look at about a
+   dozen at full size and write the taste note in a few lines.
+2. **Collect.** `npm run -s collect -- --out candidates.json`. It reads only the feeds, sitemaps
+   and public social feeds in [feeds.json](feeds.json) and the owner's `follow.json` (in their
+   library folder: Bluesky handles, studio feeds), keeps work from the last few days, and leaves
+   out what the library has (removed included) and what earlier runs screened. Each candidate
+   has its `signal` (an award, a jury score, likes) and `strong` when the signal is public.
+3. **Find the live site** where the source does not give it (`site` missing): the item's title and
+   studio say where; open your guess and keep it only when it is that work. Never through an
+   archive or a reader service.
+4. **Look at every candidate**, its live site captured or its picture, at full size, against the
+   taste note. Drop templates, AI-made work, a dead, parked or gated site, a component demo that
+   is not a site, and work older than about 90 days.
+5. **Decide.** Strong (award, top score, many likes, or featured by two sources) and it fits:
+   Agent picked, at most 10 a day, the strongest first. It fits but has no public signal: To
+   review. Neither: dropped. A weak day means fewer picks, never a lower bar.
+6. **Pick.** Write `picks.json` (`[{ site, link, from, signal, title, why }]`; the why is the
+   move in their words, not praise; `menu` is the menu button's CSS when you saw it) and run
+   `npm run -s taste -- pick picks.json --run daily-<date>`. Each pick is captured full page, on
+   a phone, with its menu open on a phone, and as a scroll clip, then measured. Then tag each one
+   by looking (`to-tag`, `look`, `propose --what tags`, then `--what look` for parts): proposals,
+   never their lines. The rest: `taste inbox review.json --project daily-<date>`.
+7. **Remember what was screened**: `npm run -s taste -- screened candidates.json`.
+8. **Report with pictures.** `npm run -s taste -- report --run daily-<date> --dir
+   <library>/reports/daily-<date> --html report.html`. Commit the library (reports included) on a
+   branch, then make the PR's Markdown with `--md pr.md --base
+   https://github.com/<owner>/<library repo>/raw/<commit>/library/reports/daily-<date>` and open the
+   PR with it. Publish `report.html` as a page and lead the reply with it.
+
+Their keeps and removals are the feedback: a source whose picks they keep removing gets fewer
+slots next time. Count them (`find --picked`, and `status: removed` cards with `source.picked`),
+never add a rule for one run.

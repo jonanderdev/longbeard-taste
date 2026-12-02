@@ -1,0 +1,12 @@
+{
+ "about": "The daily collection's sources: feeds and sitemaps these galleries publish for readers, each checked for robots.txt on the date given. See sources.md for what each is and how to judge it. A source that starts answering with a bot check is skipped by collect, never worked around.",
+ "sources": [
+  { "name": "Awwwards", "type": "rss", "url": "https://feeds.feedburner.com/awwwards-sites-of-the-day", "signal": "award", "checked": "2026-12-02" },
+  { "name": "FWA", "type": "sitemap", "url": "https://thefwa.com/sitemap.xml", "match": "/w/", "page": true, "signal": "award", "checked": "2026-12-02" },
+  { "name": "CSSWinner", "type": "rss", "url": "https://www.csswinner.com/feed", "site": "page", "signal": "score", "since": 30, "limit": 15, "min": { "score": 7.8, "design": 8 }, "checked": "2026-12-02" },
+  { "name": "Internet Gems", "type": "rss", "url": "https://www.ilovecreatives.com/internet-gem-websites?format=rss", "site": "description", "signal": "editor", "checked": "2026-12-02" },
+  { "name": "Codrops", "type": "rss", "url": "https://tympanus.net/codrops/feed/", "page": true, "signal": "editor", "checked": "2026-12-02" },
+  { "name": "Recent", "type": "sitemap", "url": "https://recent.design/sitemap.xml", "match": "/i/", "page": true, "site": "page", "signal": "editor", "limit": 15, "pace": 1000, "checked": "2026-12-02" },
+  { "name": "Minimal Gallery", "type": "rss", "url": "https://minimal.gallery/feed/", "site": "image", "signal": "editor", "checked": "2026-12-02", "note": "answered with a bot check on 2026-12-02: collect skips it until it answers" }
+ ]
+}

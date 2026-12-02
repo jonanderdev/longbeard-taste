@@ -15,6 +15,11 @@
 //   add <url> [<url> …] [--why "…"]
 //   inbox <candidates.tsv|.json> [--project <name>]   candidates found elsewhere, into To review
 //        (Long Beard's candidates.tsv: title, thumbnail, link, source, meta, and optionally a live site to capture)
+//   pick <picks.json> [--run daily-<date>]   Agent picked: live sites straight in, marked, with phone,
+//        menu-open and scroll states ([{ site, link?, from, signal?, why?, title?, menu? }])
+//   report --run daily-<date> --dir <crops dir> [--html report.html] [--md pr.md --base <url prefix of dir>]
+//        the run's picks as pictures: a page, and Markdown for the pull request
+//   screened <links.json>                  remember links a run looked at, so later runs skip them
 //   edit --json '{"edits":[{"id":"0421","star":true}]}'                       (or --edits edits.json)
 //   export [filters as for find] [--out <dir>]                              ({ refs, board }, or files in --out)
 // --library <dir> for another library folder. npm run find -- … is find.
@@ -43,7 +48,7 @@ const out = (x) => process.stdout.write(`${JSON.stringify(x, null, 1)}\n`);
 const filterOf = () => {
   const f = { ...extra };
   for (const k of ["q", "kind", "part", "tag", "format", "status", "sort", "ids", "colour", "ground", "accent", "tone", "shape", "density", "lead", "project", "layout", "type"]) if (opts[k] !== undefined) f[k] = opts[k];
-  for (const k of ["star", "motion", "site", "archived"]) if (opts[k]) f[k] = true;
+  for (const k of ["star", "motion", "site", "archived", "picked"]) if (opts[k]) f[k] = true;
   for (const k of ["limit", "offset"]) if (opts[k] !== undefined) f[k] = Number(opts[k]);
   return f;
 };
@@ -68,6 +73,19 @@ try {
   } else if (cmd === "inbox") {
     const rows = rest.length ? candidatesOf(readFileSync(rest[0], "utf8")) : extra.candidates || [];
     out(taste.inbox(rows, { project: opts.project || extra.project || null }));
+  } else if (cmd === "pick") {
+    const rows = rest.length ? JSON.parse(readFileSync(rest[0], "utf8")) : extra.rows || [];
+    out(await taste.pick(Array.isArray(rows) ? rows : rows.rows || [], { run: opts.run || extra.run || null, log: (s) => console.error(s) }));
+  } else if (cmd === "report") {
+    const dir = resolve(opts.dir || "report");
+    const base = opts.base ? String(opts.base).replace(/\/$/, "") : null;
+    const r = taste.report({ run: opts.run, dir, url: base ? (f) => `${base}/${f.split("/").pop()}` : null });
+    if (opts.html) writeFileSync(opts.html, r.html);
+    if (opts.md && r.markdown) writeFileSync(opts.md, `${r.markdown}\n`);
+    out({ picks: r.picks, html: opts.html || null, md: (opts.md && r.markdown && opts.md) || null, dir });
+  } else if (cmd === "screened") {
+    const links = rest.length ? JSON.parse(readFileSync(rest[0], "utf8")) : extra.links || [];
+    out(taste.screened((Array.isArray(links) ? links : links.candidates || []).flatMap((x) => (typeof x === "string" ? [x] : [x.link, x.site].filter(Boolean)))));
   } else if (cmd === "edit") out(await taste.edit(fileOf("edits")?.edits || fileOf("edits") || extra.edits || [], { log: (s) => console.error(s) }));
   else if (cmd === "export") {
     const { q, limit, offset, sort, ...f } = filterOf();

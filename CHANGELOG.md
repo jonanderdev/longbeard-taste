@@ -3,6 +3,22 @@
 What a person running Taste can do in each version. A site built from a library repo fetches one
 of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the changes.
 
+## 0.5.0 — unreleased
+
+- **Agent picked.** A daily run can put new sites that a jury or an audience already rated (an
+  award, a jury score, likes) straight into your library, marked, when they fit your taste. They
+  show under Agent picked and carry a Picked flag; each one is Keep (it becomes yours) or Remove
+  (it stays out and is never picked again). Everything else an agent finds still waits in To
+  review. `npm run -s taste -- pick` and `find --picked`.
+- A picked site comes with its other states: the page on a phone, its menu open on a phone, and a
+  clip scrolling through it, side by side in the card's detail (`source.states`).
+- `npm run collect` reads new work from feeds, sitemaps and public social feeds that allow it
+  (`taste-search/feeds.json`, and your own `follow.json` of Bluesky accounts and studio feeds),
+  with each source's signal, and leaves out what you have or an earlier run screened.
+- `npm run -s taste -- report` shows a run's picks as pictures: a page, and a grid for the pull
+  request.
+- Dribbble search is out of `taste-search`: its robots.txt disallows the listings it read.
+
 ## 0.4.0 — 2026-11-29
 
 - A card can carry its own clip: an MP4 in the library's `motion/` folder (`source.motion`), with
