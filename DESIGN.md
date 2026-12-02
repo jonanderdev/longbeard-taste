@@ -192,6 +192,7 @@ Contrast (scripts/contrast.mjs, at AA):
 - Search: mat field, 44 high, an icon, a key hint.
 - Filter row: the fixed pills (Website, App, Motion, Poster, Hero, Nav, Menu, Footer, Gallery, Starred) scroll sideways and slide under a clear edge at the end of the row: a 1px color/line-strong hairline with a 24px shadow cast left (black 0, 8% at 60%, 20% at the edge), so a cut pill reads as going under, not broken; More filters sits outside the scroll, icon only on a phone.
 - Brick: a picture or clip at its own shape on the mat. The picture overscans the brick by 2px on every side and an inset hairline (ink at 7%) draws the edge, so a picture's own border never meets the rounded corner. Hover: caption card at the bottom (name in type/small, kind and parts in type/count), star circle. Selected: a 3px ink ring and the picture eases to 94% with an 8 radius. A picture still loading shows the bare mat.
+- Lead picture: a card leads with what the page is good at. With part crops (hero, menu, gallery, footer…), the wall shows the lead crop (hero first) at its own shape, and the card page shows it on the mat with a strip of the other crops, the phone and menu states, and the full page last, to switch between. Without crops, a picture taller than 2:1 shows its top at 1:2. A full page is never shrunk to fit a mat.
 - Select circle: white circle with a ring, top right of a brick. Desktop: on hover or focus. Phone: hidden; a long press (450ms) selects and starts selecting, then a tap selects. Pressed: ink with a white check.
 - Selection bar: black pill at the bottom: count, Select all shown, Edit, Remove, Copy for Claude, close.
 - Edit several: a 440 drawer from the right over a shaded wall (black at 18%). Star all / Unstar all; tags with how many carry each (k/n), × takes one off all; Add a tag to all; parts as small pills, on (all), dashed ink outline (some), rest (none); projects; Keep them for new, picked or to-review cards; Remove N from library at the foot, asking twice.
@@ -249,6 +250,7 @@ Contrast (scripts/contrast.mjs, at AA):
 - 2026-12-02: the Cover is the mark, the name and one grey line; the identity board lives on its own Identity page — Jon.
 - 2026-12-02: every frame on Screens — Library marked Ready; the filter-row edge shadow made stronger first — Jon.
 - 2026-12-02: the pieces the first frames lacked (menu, save bar, More filters, Add websites, review card page, PICKED badge) drawn as Draft frames from the Plan grilling — Jon's answers; Export stays one press, no panel.
+- 2026-12-02: cards lead with their part crops (hero, menu, gallery…), the full page last in the strip — Jon: a full page squeezed into the mat was an unreadable strip, and the interesting parts are what he wants.
 
 ## Do not
 - A brand accent colour, gradients, or coloured tags.
