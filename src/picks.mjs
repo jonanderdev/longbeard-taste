@@ -8,7 +8,7 @@
 // are proposals until the owner keeps it (mine is then theirs) or removes it (status "removed",
 // kept, never offered again). Its other states sit beside it: source.states = { phone, menu,
 // scroll }, file names in pictures/ and motion/.
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { derive } from "./cards.mjs";
@@ -41,6 +41,13 @@ export function captureStates() {
     const r = run(lb, "capture", args, { timeout: 3 * 60 * 1000 });
     return r.status === 0 && existsSync(file) ? null : (r.stderr || r.stdout || `exit ${r.status}`).trim().split("\n").slice(-1).join(" ");
   };
+}
+
+// Two screenshots of the same screen: the same bytes, or JPEG sizes within half a percent.
+export function sameScreen(a, b) {
+  if (!a || !b || !existsSync(a) || !existsSync(b)) return true;
+  const x = readFileSync(a), y = readFileSync(b);
+  return x.equals(y) || Math.abs(x.length - y.length) / Math.max(x.length, y.length) < 0.005;
 }
 
 // Frames → a small looping MP4 (ffmpeg), the way the library keeps its clips.
@@ -86,9 +93,18 @@ export async function pickSites(library, rows, { run: runName = null, shoot = nu
     const phone = join(pictures, `${id}-phone.jpg`);
     if (!(await capture(r.site, phone, { width: 390 }))) states.phone = `${id}-phone.jpg`;
     rmSync(join(pictures, `${id}-phone-full.jpg`), { force: true });
+    // Two frames, before and after the press: a press that changes nothing on screen (a gate, a
+    // cookie button, the wrong button) is not a menu, and the next button is tried.
     const menu = join(pictures, `${id}-menu.jpg`);
     for (const sel of r.menu ? [r.menu] : MENU_BUTTONS) {
-      if (!(await capture(r.site, menu, { width: 390, click: sel }))) { states.menu = `${id}-menu.jpg`; break; }
+      const two = cacheAt("picks", `${id}-menu`);
+      rmSync(two, { recursive: true, force: true });
+      const err = await capture(r.site, two, { width: 390, click: sel, frames: 2, every: 1500 });
+      const [before, after] = existsSync(two) ? readdirSync(two).filter((f) => /\.jpe?g$/i.test(f)).sort().map((f) => join(two, f)) : [];
+      const changed = !err && after && !sameScreen(before, after);
+      if (changed) copyFileSync(after, menu);
+      rmSync(two, { recursive: true, force: true });
+      if (changed) { states.menu = `${id}-menu.jpg`; break; }
     }
     const frames = cacheAt("picks", `${id}-scroll`);
     rmSync(frames, { recursive: true, force: true });

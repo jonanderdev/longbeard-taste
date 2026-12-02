@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { blueskyRows, collect, feedItems, liveLink, metaOf, scoreOf, siteFromImage, sitemapItems, strongOf } from "../src/collect.mjs";
@@ -67,11 +67,31 @@ test("Bluesky posts that link a site carry their likes", () => {
   assert.equal(strongOf(rows[0]), true);
 });
 
+test("a press that changes nothing on screen is not a menu", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "taste-lib-"));
+  const lib = { dir, cards: new Map(), state: { schema: 1, next: null } };
+  const shoot = async (url, file, how) => {
+    if (how.click) { mkdirSync(file, { recursive: true }); writeFileSync(join(file, "01-00000ms.jpg"), "gate"); writeFileSync(join(file, "02-01500ms.jpg"), "gate"); return null; }
+    if (how.frames) return "no frames";
+    writeFileSync(file, "jpg");
+    return null;
+  };
+  const r = await pickSites(lib, [{ site: "https://gate.example/" }], { shoot, now: NOW });
+  assert.deepEqual(r.states["0001"], ["phone"]);
+});
+
 test("a pick goes straight in, marked, with its states; keeping makes it yours; removed is never picked again", async () => {
   const dir = mkdtempSync(join(tmpdir(), "taste-lib-"));
   const lib = { dir, cards: new Map(), state: { schema: 1, next: null } };
   const shot = [];
-  const shoot = async (url, file, how) => { shot.push(how); if (how.click && !how.click.startsWith("button[aria")) return "no visible element"; if (how.frames) return null; writeFileSync(file, "jpg"); return null; };
+  const shoot = async (url, file, how) => {
+    shot.push(how);
+    if (how.click && !how.click.startsWith("button[aria")) return "no visible element";
+    if (how.click) { mkdirSync(file, { recursive: true }); writeFileSync(join(file, "01-00000ms.jpg"), "closed"); writeFileSync(join(file, "02-01500ms.jpg"), "menu open, a longer screen"); return null; }
+    if (how.frames) return null;
+    writeFileSync(file, "jpg");
+    return null;
+  };
   const clip = (frames, file) => { writeFileSync(file, "mp4"); return null; };
   const r = await pickSites(lib, [{ site: "https://pick.example/", link: "https://awards.example/w/pick", from: "Awards", signal: { type: "award" }, why: "type set huge over a grid" }], { run: "daily-2026-12-02", shoot, clip, now: NOW });
   assert.deepEqual(r.picked, ["0001"]);
