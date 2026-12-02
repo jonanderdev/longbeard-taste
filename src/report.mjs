@@ -34,9 +34,10 @@ export function runReport(lib, { run, picks = [], review = [], dir, url = null }
   }
   const NAMES = { phone: "phone", menu: "menu open" };
   const line = (c) => [c.source?.picked?.from, signalText(c.source?.picked?.signal)].filter(Boolean).join(" · ");
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agent picked ${esc(run)}</title><style>
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agent picked ${esc(run.replace(/^daily-/, ""))}</title><style>
 :root{--bg:#f3f3f1;--ink:#141414;--muted:#6b6b68;--line:#dcdcd8;--panel:#fff}
-@media (prefers-color-scheme:dark){:root{--bg:#111112;--ink:#ececea;--muted:#9a9a96;--line:#2e2e31;--panel:#1b1b1d}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111112;--ink:#ececea;--muted:#9a9a96;--line:#2e2e31;--panel:#1b1b1d}}
+:root[data-theme="dark"]{--bg:#111112;--ink:#ececea;--muted:#9a9a96;--line:#2e2e31;--panel:#1b1b1d}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
 main{max-width:1200px;margin:0 auto;padding:24px 16px 64px}h1{font-size:22px;margin:0 0 4px}p.sub{color:var(--muted);margin:0 0 24px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:20px}
