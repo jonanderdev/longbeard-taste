@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { blueskyRows, collect, feedItems, linkItems, liveLink, metaOf, scoreOf, siteFromImage, sitemapItems, strongOf } from "../src/collect.mjs";
-import { isPick, pickSites } from "../src/picks.mjs";
+import { cropParts, isPick, pickSites } from "../src/picks.mjs";
 import { matches } from "../src/export.mjs";
 import { applyEdits } from "../src/edits.mjs";
 import { rowOf } from "../src/view.mjs";
@@ -121,4 +121,23 @@ test("a listing page gives its item links once each, in page order, and a source
   const r = await collect([{ name: "Heroes", type: "links", url: "https://heroes.example/", match: "/hero/", page: true, site: "page", signal: "editor", part: "hero" }], { fetchImpl, now: new Date("2026-12-02T08:00:00Z") });
   assert.equal(r.candidates[0].part, "hero");
   assert.equal(r.candidates[0].site, "https://live.example/");
+});
+
+test("a pick keeps the parts it is good at as crops on its one card, in page order, before its states", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "taste-lib-"));
+  const lib = { dir, cards: new Map(), state: { schema: 1, next: null } };
+  const shoot = async (url, file, how) => { if (how.frames || how.click) return "no"; writeFileSync(file, "jpg"); return null; };
+  await pickSites(lib, [{ site: "https://parts.example/" }], { shoot, now: NOW });
+  const cut = (src, dest) => { writeFileSync(dest, "crop"); return null; };
+  const parts = { hero: "", gallery: "", footer: "", mobile: "" };
+  let r = cropParts(lib, "0001", [{ part: "footer", top: 90, bottom: 100 }, { part: "hero", top: 0, bottom: 12 }, { part: "mobile", top: 0, bottom: 5 }, { part: "hero", top: 40, bottom: 30 }], { parts, cut });
+  assert.deepEqual(r.cropped, ["footer", "hero"]);
+  assert.equal(r.problems.length, 2);
+  r = cropParts(lib, "0001", [{ part: "gallery", top: 40, bottom: 60 }], { parts, cut });
+  const c = lib.cards.get("0001");
+  assert.deepEqual(Object.keys(c.source.states), ["hero", "gallery", "footer", "phone"]);
+  assert.equal(c.source.states.gallery, "0001-gallery.jpg");
+  assert.deepEqual(c.proposed.parts, ["footer", "hero", "gallery"]);
+  assert.equal(lib.cards.size, 1);
+  assert.deepEqual(rowOf(c, {}).states.map((s) => s.k), ["hero", "gallery", "footer", "phone"]);
 });

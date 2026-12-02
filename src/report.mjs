@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
-import { signalText } from "./view.mjs";
+import { signalText, stateList } from "./view.mjs";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const host = (u) => String(u || "").replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
@@ -26,16 +26,19 @@ export function runReport(lib, { run, picks = [], review = [], dir, url = null, 
   const pictures = join(lib.dir, "pictures");
   const shots = [];
   for (const c of picks) {
-    const main = join(pictures, `${c.id}.jpg`);
-    const s = { c, main: existsSync(main) ? crop(main, join(dir, `${c.id}.jpg`), 640, 800) : null, states: [] };
-    for (const k of ["phone", "menu"]) {
-      const f = c.source?.states?.[k] && join(pictures, c.source.states[k]);
+    // The lead picture is the first part the page is good at (its crop), else the page's top.
+    const st = c.source?.states || {};
+    const parts = stateList(c.source).map((x) => x.k).filter((k) => !["phone", "menu", "scroll"].includes(k) && /\.jpe?g$/i.test(st[k]));
+    const lead = parts[0] && existsSync(join(pictures, st[parts[0]])) ? join(pictures, st[parts[0]]) : join(pictures, `${c.id}.jpg`);
+    const s = { c, main: existsSync(lead) ? crop(lead, join(dir, `${c.id}.jpg`), 640, 800) : null, states: [] };
+    for (const k of [...parts.slice(1), "phone", "menu"]) {
+      const f = st[k] && join(pictures, st[k]);
       const small = f && existsSync(f) && crop(f, join(dir, `${c.id}-${k}.jpg`), 240, 480);
       if (small) s.states.push({ k, f: small });
     }
     shots.push(s);
   }
-  const NAMES = { phone: "phone", menu: "menu open" };
+  const NAMES = new Proxy({ phone: "phone", menu: "menu open" }, { get: (o, k) => o[k] || k });
   // Under each picture in the PR: why it was found, the tags and parts seen by looking.
   const cell = (t) => String(t || "").replace(/\|/g, "/").replace(/\n/g, " ");
   const tagLine = (c) => { const t = c.proposed?.board?.tags || c.proposed?.tags; const all = Array.isArray(t) ? t : Object.entries(t || {}).flatMap(([g, v]) => (v || []).filter((x) => x !== "none").map((x) => `${g}: ${x}`)); return all.length ? `Tags: ${cell(all.join(", "))}` : ""; };

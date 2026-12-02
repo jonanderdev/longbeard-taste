@@ -68,7 +68,11 @@ run asks them nothing and reports with pictures, never a list of links.
    `npm run -s taste -- pick picks.json --run daily-<date>`. Each pick is captured full page, on
    a phone, with its menu open on a phone, and as a scroll clip, then measured. Then tag each one
    by looking (`to-tag`, `look`, `propose --what tags`, then `--what look` for parts): proposals,
-   never their lines. The rest: `taste inbox review.json --project daily-<date>`, then propose
+   never their lines. Then cut the parts each page is good at, so its card leads with them and not
+   the whole scroll: from `look <id>` (each slice gives its top, in percent of the page), pick 1 to
+   4 parts that are worth keeping (a hero, a gallery, a post, a footer; never every part), and run
+   `npm run -s taste -- crops crops.json` with `[{ id, part, top, bottom }]`. One card per site,
+   whatever its parts. Look at each crop: it should hold that part whole and little else. The rest: `taste inbox review.json --project daily-<date>`, then propose
    tags for each of them too, from the full-size look you made when deciding (`propose --what
    tags`), so the PR shows under every picture why it was found and what it is.
 7. **Remember what was screened**: `npm run -s taste -- screened candidates.json`.
