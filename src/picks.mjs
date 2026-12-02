@@ -1,0 +1,125 @@
+// Agent picked: a live site an agent found, looked at, and put straight into the library, marked
+// so the owner sees it as the agent's pick, not theirs. The owner said yes to this on 2026-12-02
+// for finds with a public signal (an award, a jury score, likes) that fit their taste. Everything
+// else an agent finds still waits in To review.
+//
+// A pick is an active card with source.site (captured full page, like any added site) and
+// source.picked = { from, link, signal, why, run, date }. It has no mine: its why, tags and parts
+// are proposals until the owner keeps it (mine is then theirs) or removes it (status "removed",
+// kept, never offered again). Its other states sit beside it: source.states = { phone, menu,
+// scroll }, file names in pictures/ and motion/.
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
+import { derive } from "./cards.mjs";
+import { knownLinks } from "./inbox.mjs";
+import { siteKey } from "./sites.mjs";
+import { locate, run } from "./scripts.mjs";
+import { cacheAt, today } from "./util.mjs";
+
+const pad = (n) => String(n).padStart(4, "0");
+
+// Menu buttons, tried in turn on a phone-width screen until one is there to press.
+export const MENU_BUTTONS = [
+  'button[aria-label*="menu" i]',
+  '[aria-controls*="menu" i], [aria-controls*="nav" i]',
+  'button[class*="burger" i], [class*="hamburger" i], button[class*="menu" i], [class*="menu-toggle" i], [class*="nav-toggle" i]',
+  "header button",
+];
+
+// Taste's capture script for each state: (url, file, how) → null, or why it failed.
+//   how: { width? , click?, frames?, every?, scroll? }
+export function captureStates() {
+  let lb = null;
+  return (url, file, how = {}) => {
+    lb ||= locate();
+    if (!lb.dir) return lb.why;
+    const args = [url, "--out", file];
+    if (how.width) args.push("--width", String(how.width));
+    if (how.click) args.push("--click", how.click);
+    if (how.frames) args.push("--frames", String(how.frames), "--every", String(how.every || 400), ...(how.scroll ? ["--scroll"] : []));
+    const r = run(lb, "capture", args, { timeout: 3 * 60 * 1000 });
+    return r.status === 0 && existsSync(file) ? null : (r.stderr || r.stdout || `exit ${r.status}`).trim().split("\n").slice(-1).join(" ");
+  };
+}
+
+// Two screenshots of the same screen: the same bytes, or JPEG sizes within half a percent.
+export function sameScreen(a, b) {
+  if (!a || !b || !existsSync(a) || !existsSync(b)) return true;
+  const x = readFileSync(a), y = readFileSync(b);
+  return x.equals(y) || Math.abs(x.length - y.length) / Math.max(x.length, y.length) < 0.005;
+}
+
+// Frames → a small looping MP4 (ffmpeg), the way the library keeps its clips.
+export function framesToClip(dir, file) {
+  const frames = existsSync(dir) ? readdirSync(dir).filter((f) => /\.jpe?g$/i.test(f)).sort() : [];
+  if (frames.length < 2) return "no frames";
+  const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", "4", "-pattern_type", "glob", "-i", join(dir, "*.jpg"), "-movflags", "faststart", "-pix_fmt", "yuv420p", "-vf", "scale='min(1280,iw)':-2", "-c:v", "libx264", "-crf", "28", "-an", file]);
+  if (r.error || r.status !== 0) return `ffmpeg: ${String(r.stderr || r.error?.message || "").trim().split("\n").pop()}`;
+  return null;
+}
+
+// Rows: [{ site, link?, from, signal?, why?, title?, menu? (a CSS selector seen when looking),
+// states? (false for none) }]. shoot(url, file, how) is injectable for the tests.
+export async function pickSites(library, rows, { run: runName = null, shoot = null, clip = framesToClip, now = new Date(), log = () => {} } = {}) {
+  const out = { picked: [], known: [], failed: [], states: {} };
+  const known = knownLinks(library);
+  const state = library.state || (library.state = {});
+  const pictures = join(library.dir, "pictures");
+  const motion = join(library.dir, "motion");
+  const capture = shoot || captureStates();
+  for (const r of rows || []) {
+    const key = siteKey(r.site);
+    if (!key) { out.failed.push(`${r.site || r.link || "a row"}: no live site`); continue; }
+    const seen = known.get(key) || (r.link && known.get(siteKey(r.link)));
+    if (seen) { out.known.push(`${r.site}: already card ${seen.id}${seen.status === "removed" ? " (removed)" : ""}`); continue; }
+    mkdirSync(pictures, { recursive: true });
+    const next = Math.max(state.next || 1, ...[...library.cards.keys()].map((x) => parseInt(x, 10) + 1).filter(Number.isFinite));
+    const id = pad(next);
+    const file = join(pictures, `${id}.jpg`);
+    log(`capturing ${r.site} as ${id}`);
+    const err = await capture(r.site, file, {});
+    if (err || !existsSync(file) || !statSync(file).size) { out.failed.push(`${r.site}: ${err || "no picture"}`); continue; }
+    state.next = next + 1;
+    const date = today(now);
+    const picked = Object.fromEntries(Object.entries({ from: r.from || null, link: r.link && r.link !== r.site ? r.link : null, signal: r.signal || null, why: r.why || null, title: r.title || null, run: runName || null, date }).filter(([, v]) => v));
+    const card = { id, status: "active", mine: null, source: { site: r.site, captured: date, picked }, dates: { added: date } };
+    library.cards.set(id, derive(card));
+    known.set(key, card);
+    out.picked.push(id);
+    if (r.states === false) continue;
+    // The states a person meets: the page on a phone, its menu open there, a scroll through it.
+    const states = {};
+    const phone = join(pictures, `${id}-phone.jpg`);
+    if (!(await capture(r.site, phone, { width: 390 }))) states.phone = `${id}-phone.jpg`;
+    rmSync(join(pictures, `${id}-phone-full.jpg`), { force: true });
+    // Two frames, before and after the press: a press that changes nothing on screen (a gate, a
+    // cookie button, the wrong button) is not a menu, and the next button is tried.
+    const menu = join(pictures, `${id}-menu.jpg`);
+    for (const sel of r.menu ? [r.menu] : MENU_BUTTONS) {
+      const two = cacheAt("picks", `${id}-menu`);
+      rmSync(two, { recursive: true, force: true });
+      const err = await capture(r.site, two, { width: 390, click: sel, frames: 2, every: 1500 });
+      const [before, after] = existsSync(two) ? readdirSync(two).filter((f) => /\.jpe?g$/i.test(f)).sort().map((f) => join(two, f)) : [];
+      const changed = !err && after && !sameScreen(before, after);
+      if (changed) copyFileSync(after, menu);
+      rmSync(two, { recursive: true, force: true });
+      if (changed) { states.menu = `${id}-menu.jpg`; break; }
+    }
+    const frames = cacheAt("picks", `${id}-scroll`);
+    rmSync(frames, { recursive: true, force: true });
+    if (!(await capture(r.site, frames, { frames: 12, every: 400, scroll: true }))) {
+      mkdirSync(motion, { recursive: true });
+      const e = clip(frames, join(motion, `${id}-scroll.mp4`));
+      if (!e) states.scroll = `${id}-scroll.mp4`;
+      else log(`${id}: no scroll clip: ${e}`);
+    }
+    rmSync(frames, { recursive: true, force: true });
+    if (Object.keys(states).length) card.source.states = states;
+    out.states[id] = Object.keys(states);
+  }
+  return out;
+}
+
+// Picks the owner has not looked at yet: no mine, not removed.
+export const isPick = (c) => !!c.source?.picked && !c.mine && c.status === "active";

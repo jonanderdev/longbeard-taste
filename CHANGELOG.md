@@ -5,9 +5,30 @@ of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the chan
 
 ## Unreleased
 
+- The daily run's PR links its picture page first, for GitHub's phone app.
+- Under each picture in the PR: where it was found and its signal, why, the proposed tags, and
+  the parts (a pick) or the part it was found for (To review).
 - Edit several cards at once: Select cards (Select all shown, or shift-click a run), then Edit to
-  star or unstar them, add or take off tags, parts and projects, keep the new ones, or remove them
-  (marked removed, never deleted). A word on only some of them shows how many.
+  star or unstar them, add or take off tags, parts and projects, or remove them
+  (marked removed, never deleted), and keep the new, picked or to-review ones. A word on only some
+  of them shows how many.
+
+## 0.5.0 — 2026-12-02
+
+- **Agent picked.** A daily run can put new sites that a jury or an audience already rated (an
+  award, a jury score, likes), and curated galleries' picks that clearly match your starred cards, straight into your library, marked. They
+  show under Agent picked and carry a Picked flag; each one is Keep (it becomes yours) or Remove
+  (it stays out and is never picked again). Everything else an agent finds still waits in To
+  review. `npm run -s taste -- pick` and `find --picked`.
+- A picked site comes with its other states: the page on a phone, its menu open on a phone, and a
+  clip scrolling through it, side by side in the card's detail (`source.states`).
+- `npm run collect` reads new work from feeds, sitemaps and public social feeds that allow it
+  (`taste-search/feeds.json`, and your own `follow.json` of Bluesky accounts and studio feeds),
+  with each source's signal, and leaves out what you have or an earlier run screened.
+- `npm run -s taste -- report` shows a run's picks as pictures: a page, and a grid for the pull
+  request. A hosted site's private copy carries the reports' pictures, so the grid loads in any
+  GitHub app.
+- Dribbble search is out of `taste-search`: its robots.txt disallows the listings it read.
 
 ## 0.4.0 — 2026-11-29
 

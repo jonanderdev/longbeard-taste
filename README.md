@@ -32,7 +32,11 @@ npm run dashboard    # then open http://localhost:4321
   boards come in with `/taste-sync` in Claude Code.
 - **Find new ones**: ask your agent ("find me footer references"). The `taste-search` skill reads
   what you like, searches galleries, looks at each find and puts it in To review. You like or no
-  each one there; it never adds anything itself.
+  each one there.
+- **Get new ones daily**, if you want them: a scheduled run (`taste-search`, its daily run) reads
+  award and gallery feeds, looks at each new site, and puts the best rated ones that fit your taste
+  straight in as **Agent picked**, with the page on a phone, its menu open and a scroll clip. Keep
+  or remove each one; the rest wait in To review.
 - **Hand them to your agent**: select cards and **Copy for Claude**, or **Export** a slice.
   Long Beard reads the export.
 

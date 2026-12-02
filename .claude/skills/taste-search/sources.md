@@ -5,15 +5,15 @@ How to read each gallery's cards, what to keep, and which sites refuse scripts. 
 ## From a cloud session (checked 2026-11-29)
 
 - **Awwwards** resets every connection from cloud addresses. Use its Sites of the Day feed instead: https://feeds.feedburner.com/awwwards-sites-of-the-day (about 30 recent winners, each with its picture URL). Find each pick's live site and look at it; the picture URL still works as `thumb`. Never route pages through a reader service.
-- **Readable:** recent.design (Godly now redirects there: https://recent.design/websites), Minimal Gallery, Dribbble search pages (in a browser), Fonts In Use, Are.na explore, Land-book.
-- **Blocked or empty:** Siteinspire and Lapa Ninja (bot check), Savee and Mobbin (sign-in), Behance (mostly stock), Screenlane (403), Httpster (cards do not parse). Try again, but do not spend long.
+- **Readable:** recent.design (Godly now redirects there: https://recent.design/websites), Minimal Gallery (its feed; the site shows a bot check at times), Fonts In Use.
+- **Feeds for the daily run** (checked 2026-12-02, in [feeds.json](feeds.json)): Awwwards Sites of the Day, FWA of the Day (its sitemap and each winner's page tags, never its `/api`), CSSWinner (jury scores on each item page), ilovecreatives Internet Gems, Codrops, recent.design (its sitemap), Minimal Gallery. Bluesky's public API for the accounts in the owner's `follow.json`.
+- **Blocked, empty or off limits:** Siteinspire (its robots.txt shuts out AI crawlers), Lapa Ninja and Land-book (bot check), Savee and Mobbin (sign-in), Behance (mostly stock), Screenlane (403), Httpster and Typewolf (stopped updating), CSS Design Awards (down), **Dribbble search** (its robots.txt disallows `/search/`). Try again, but do not spend long.
 - Many gallery items are old (recent.design goes back years). Prefer the last few months, and say how many kept finds are older.
 
 ## Reading each gallery
 
 Each candidate takes its title, thumbnail and link from the same card on the listing page, so it always opens the thing that was found. Use the smallest size that still reads at about 400 px wide. The link is the item's own page, never the listing. These were checked by reading the plain listing HTML, without a login (2026-11-14):
 
-- **Dribbble:** `node scripts/dribbble-cards.mjs <url> --candidates` prints the rows (below).
 - **Awwwards:** use `/websites/sites_of_the_day/`, which already meets the award floor. For older winners, `?page=N` goes back through the years (around page 120 is 2016), and `/websites/sites_of_the_year/` holds each year's best in two pages (from 2014, checked 2026-11-16). Each card's `figure-rollover__link` has the title (`aria-label`) and the site page (`/sites/<slug>`), and its image's `data-srcset` has the `thumb_440_330` size.
 - **Recent:** each card's image is the poster (`…/recording/poster/640.webp`). The link next to it is labelled `View post: <title>` and goes to `/i/<id>-<slug>`.
 - **Recent, its other listings** (checked 2026-11-24). The plain HTML holds the first 20 cards of a listing and `?page=N` gives the same 20, so narrow by category for more. Cards read as above; the thumbnail is the card's own `img` (`…/items/<id>/0/poster/<size>.webp` or `…/0/image/…`).
@@ -51,6 +51,8 @@ A find is not a reference. Open it full size and drop anything weak before it go
 - **Muzli.** Only a way to reach the original, which then has to pass its own test.
 
 ## Dribbble
+
+**Not searched (2026-12-02):** its robots.txt disallows `/search/*`, the listings this script read, and its terms forbid copying by automated scraping. Shots the owner sends stay welcome (`taste inbox` with their links). What follows is kept for reference only.
 
 The script reads the listing a browser renders, and only that: shot pages ask for human verification, so it never opens one. When the site answers with a verification page or a limit, stop, say so in the report, and go on without Dribbble. Never retry around it. Use the script on a popular listing for this year:
 

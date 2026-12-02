@@ -12,6 +12,8 @@
 //   taste.propose({ what: "parts", rows: [{ id, parts }] }) // → what was seen, as a proposal
 //   await taste.add([{ url, why }])                         // → live websites, captured and measured
 //   await taste.edit([{ id, star: true }])                  // → your edits, as the dashboard makes them
+//   await taste.collect(sources, { follow })                // → new candidates from feeds that allow it
+//   await taste.pick([{ site, from, signal, why }])         // → Agent picked: straight in, marked, with its states
 //   taste.export({ kind: "site", part: "hero" })            // → { refs, board } for Long Beard
 //
 // Types are in src/api.d.ts; the files on disk are described in schema/.
@@ -23,7 +25,11 @@ import { loadLibrary, saveLibrary } from "./library.mjs";
 import { derive, fieldOf, inLibrary, needsParts, partsOf, tagsOf, unsureOf } from "./cards.mjs";
 import { applyEdits } from "./edits.mjs";
 import { addSites, captureWithLongBeard } from "./sites.mjs";
-import { addCandidates, bringIn } from "./inbox.mjs";
+import { addCandidates, bringIn, knownLinks } from "./inbox.mjs";
+import { collect as collectNew } from "./collect.mjs";
+import { isPick, pickSites } from "./picks.mjs";
+import { runReport, saveThumbs } from "./report.mjs";
+import { siteKey } from "./sites.mjs";
 import { exportSlice, matches } from "./export.mjs";
 import { LOOKS, COLOURS, looksFor } from "./looks.mjs";
 import { imageInfo, typeOf } from "./images.mjs";
@@ -68,6 +74,8 @@ export function refOf(c) {
     ...(fieldOf(c, "move") ? { move: fieldOf(c, "move") } : {}),
     ...(unsureOf(c) ? { unsure: true } : {}),
     ...(c.mine?.projects?.length ? { projects: c.mine.projects } : {}),
+    ...(isPick(c) ? { picked: c.source.picked } : {}),
+    ...(c.source?.states ? { states: c.source.states } : {}),
   };
 }
 
@@ -108,6 +116,7 @@ export function open(dir) {
         references: live.length,
         new: live.filter((c) => c.status === "inbox").length,
         to_review: all().filter((c) => c.status === "review").length,
+        agent_picked: all().filter(isPick).length,
         projects: count((c) => c.mine?.projects || []),
         starred: live.filter((c) => c.mine?.star).length,
         live_sites: live.filter((c) => c.source?.site).length,
@@ -317,6 +326,44 @@ export function open(dir) {
       saveLibrary(lib);
       const waiting = all().filter((c) => c.status === "review").length;
       return { ...r, waiting };
+    },
+
+    // New work from the sources that allow it (feeds, sitemaps, public social feeds), as candidates
+    // to look at. Skips what the library has (removed included) and what earlier runs screened.
+    async collect(sources, { follow = {}, since = 3, minLikes, fetchImpl, log } = {}) {
+      const r = await collectNew(sources, { follow, known: knownLinks(lib), seen: lib.state?.seen || {}, since, minLikes, fetchImpl, log });
+      return r;
+    },
+
+    // Remember what a run screened, so the next runs skip it: { link or site: date }, kept 120 days.
+    screened(links, { now = new Date() } = {}) {
+      const state = lib.state || (lib.state = {});
+      const seen = { ...(state.seen || {}) };
+      const cut = today(new Date(now.getTime() - 120 * 864e5));
+      for (const [k, d] of Object.entries(seen)) if (d < cut) delete seen[k];
+      for (const u of links || []) { const k = siteKey(u); if (k) seen[k] = today(now); }
+      state.seen = seen;
+      saveLibrary(lib);
+      return { screened: Object.keys(seen).length };
+    },
+
+    // Agent picked: live sites straight into the library, marked, each with its phone view, its
+    // menu open and a scroll clip. Only for finds with a public signal that fit the owner's taste.
+    async pick(rows, { run = null, shoot, clip, log } = {}) {
+      const r = await pickSites(lib, rows, { run, shoot, clip, log });
+      const lb = r.picked.length && !shoot ? locate() : null;
+      if (lb?.dir) measureCards(r.picked.map((id) => lib.cards.get(id)), lb, { log });
+      saveLibrary(lib);
+      return { ...r, cards: r.picked.map((id) => refOf(lib.cards.get(id))) };
+    },
+
+    // A run's picks (and its To review finds) as pictures: an HTML page, and Markdown for the PR.
+    // dir: where the small crops go; url(file): where a crop is served once committed.
+    async report({ run, dir, url = null, fetchImpl }) {
+      const picks = all().filter((c) => c.source?.picked?.run === run && c.status !== "removed");
+      const review = all().filter((c) => c.status === "review" && c.source?.candidate?.project === run);
+      const thumbs = await saveThumbs(review, dir, { fetchImpl });
+      return runReport(lib, { run, picks, review, dir, url, thumbs });
     },
 
     // A slice for Long Beard: { refs, board }. With dir, pictures that have no address are copied

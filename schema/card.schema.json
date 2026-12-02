@@ -301,6 +301,29 @@
      "pattern": "^[\\w.-]+\\.mp4$",
      "description": "The card's own clip: a file in library/motion/ that loops (its still is in pictures/)"
     },
+    "picked": {
+     "type": "object",
+     "description": "Agent picked: an agent found it, looked at it and put it straight in, marked (status active, no mine until the owner keeps it). Where it was found (from, link), the public signal there (signal: award, score, likes), the agent's why, the run and the date",
+     "required": ["date"],
+     "properties": {
+      "from": { "type": "string" },
+      "link": { "type": "string" },
+      "signal": { "type": "object" },
+      "why": { "type": "string" },
+      "title": { "type": "string" },
+      "run": { "type": "string" },
+      "date": { "type": "string" }
+     }
+    },
+    "states": {
+     "type": "object",
+     "description": "A live site's other states, as file names: phone and menu (open, on a phone) in pictures/, scroll (a clip scrolling through it) in motion/",
+     "properties": {
+      "phone": { "type": "string" },
+      "menu": { "type": "string" },
+      "scroll": { "type": "string", "pattern": "^[\\w.-]+\\.mp4$" }
+     }
+    },
     "made_with": {
      "type": "object",
      "description": "For a clip recorded from a motion tool: the tool, the preset and its settings, as read there"
