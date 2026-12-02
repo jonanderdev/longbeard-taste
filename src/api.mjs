@@ -17,7 +17,7 @@
 //   taste.export({ kind: "site", part: "hero" })            // → { refs, board } for Long Beard
 //
 // Types are in src/api.d.ts; the files on disk are described in schema/.
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { extname, isAbsolute, join } from "node:path";
 import { at, cacheAt, loadConfig, today } from "./util.mjs";
@@ -35,6 +35,7 @@ import { measureCards } from "./measure.mjs";
 import { readTags, vocabulary as tagWords } from "./tagline.mjs";
 import { CATEGORIES, FACETS, KINDS, LAYOUTS, PARTS, TYPES } from "./vocab.mjs";
 import { thumbOf } from "./view.mjs";
+import { howOf } from "./how.mjs";
 
 const MIME = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp" };
 
@@ -207,10 +208,33 @@ export function open(dir) {
       return { of: refOf(c), total: hits.length, cards: hits.slice(0, Math.max(1, Math.min(50, limit))).map(([o]) => refOf(o)) };
     },
 
-    // One reference, with its whole record (profile, sources, dates, proposals).
+    // One reference, with how it works (the measured values to build from, src/how.mjs) and its
+    // whole record (profile, sources, dates, proposals).
     get(id) {
       const c = card(id);
-      return { ...refOf(c), record: c };
+      return { ...refOf(c), how: howOf(c), record: c };
+    },
+
+    // A clip's frames in order, evenly over its length, to see how it moves: [{ at (seconds),
+    // mime, data }] in base64, or { error }. Needs ffmpeg. A card with no clip has none.
+    frames(id, { count = 6, width = 720 } = {}) {
+      const c = card(id);
+      if (!c.source?.motion) return { error: "no clip on this card" };
+      const file = join(lib.dir, "motion", c.source.motion);
+      if (!existsSync(file)) return { error: `clip not on disk: motion/${c.source.motion}` };
+      const probe = spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { encoding: "utf8" });
+      if (probe.status !== 0) return { error: "ffmpeg is needed to read a clip's frames" };
+      const seconds = parseFloat(probe.stdout) || 0;
+      const n = Math.max(2, Math.min(12, count));
+      const out = [];
+      mkdirSync(cacheAt(), { recursive: true });
+      for (let i = 0; i < n; i++) {
+        const at = Math.round(((seconds * i) / n) * 100) / 100;
+        const to = cacheAt(`frame-${c.id}-${i}.jpg`);
+        spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-ss", String(at), "-i", file, "-frames:v", "1", "-vf", `scale='min(${width},iw)':-2`, "-q:v", "5", to]);
+        if (existsSync(to)) out.push({ at, mime: "image/jpeg", data: readFileSync(to).toString("base64") });
+      }
+      return out.length ? { seconds, frames: out } : { error: "could not read frames from the clip" };
     },
 
     // The picture to look at: Pinterest's 736 px copy, or a live site's capture (its first

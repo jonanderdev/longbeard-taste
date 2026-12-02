@@ -2,7 +2,7 @@
 // a time, so a run cut short keeps what it measured. Each card's profile is its entry in that
 // profiles.json as measure.mjs wrote it: { shot, link, image: { traits, figure, common, loud,
 // frame? }, page }. Long Beard reads a card's profile as one of its own.
-import { mkdirSync, rmSync, symlinkSync, copyFileSync, existsSync } from "node:fs";
+import { mkdirSync, rmSync, symlinkSync, copyFileSync, existsSync, writeFileSync } from "node:fs";
 import { basename, extname, join, relative } from "node:path";
 import { at, readJson, today, cacheAt } from "./util.mjs";
 import { run } from "./scripts.mjs";
@@ -11,7 +11,8 @@ import { imageInfo } from "./images.mjs";
 export const needsMeasure = (c) => {
   if (c.status === "removed" || c.status === "review") return false;
   const info = imageInfo(c);
-  return !c.profile || c.measured_from?.from !== info.from || c.measured_from?.ref !== info.ref;
+  // A live site is also read as a page (fonts, type, motion), once: a card measured before that was added is read again.
+  return !c.profile || c.measured_from?.from !== info.from || c.measured_from?.ref !== info.ref || (!!c.source?.site && !c.measured_from?.page);
 };
 
 export function measureCards(cards, lb, { batch = 40, now = new Date(), log = () => {}, shouldStop = () => false } = {}) {
@@ -41,7 +42,10 @@ export function measureCards(cards, lb, { batch = 40, now = new Date(), log = ()
       }
     }
     const profiles = join(work, "profiles.json");
-    const r = run(lb, "measure", ["refs", "--profiles", profiles], { cwd: work });
+    // A live site's page is read too, from its address: its fonts, type sizes, motion and finish.
+    const links = slice.filter(([c]) => /^https?:\/\//.test(c.source?.site || "")).map(([c]) => `${c.id}\t${c.source.site}`);
+    if (links.length) writeFileSync(join(work, "links.tsv"), `${links.join("\n")}\n`);
+    const r = run(lb, "measure", ["refs", "--profiles", profiles, ...(links.length ? ["--links", "links.tsv"] : [])], { cwd: work });
     const store = existsSync(profiles) ? readJson(profiles) : { refs: {} };
     for (const [c, info] of slice) {
       const p = store.refs?.[c.id];
@@ -51,7 +55,7 @@ export function measureCards(cards, lb, { batch = 40, now = new Date(), log = ()
       }
       // The shot is where the picture is cached, from the repo root: the same on every laptop.
       c.profile = { ...p, shot: relative(at(), info.path), link: c.source?.link || null };
-      c.measured_from = { from: info.from, ref: info.ref };
+      c.measured_from = { from: info.from, ref: info.ref, ...(c.source?.site ? { page: true } : {}) };
       c.dates = { ...c.dates, measured: today(now) };
       measured++;
     }

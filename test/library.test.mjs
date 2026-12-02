@@ -199,6 +199,8 @@ test("the agent interface: find ranks by words and filters, propose checks every
   assert.equal(near.of.id, "0001");
   assert.ok(!near.cards.some((r) => r.id === "0001"), "never itself");
   assert.equal(t.get("0001").record.id, "0001");
+  assert.equal(t.get("0001").how.from, "nothing measured yet");
+  assert.match(t.frames("0001").error, /no clip/);
   assert.equal(t.toTag().total, 1, "the new card with no tags waits to be looked at");
   const bad = t.propose({ what: "parts", rows: [{ id: "0001", parts: "hero" }, { id: "0002", parts: "sidebar" }] });
   assert.equal(bad.merged, 0);
@@ -225,11 +227,13 @@ test("the MCP server answers initialize, lists its tools and calls one", async (
     p.kill();
     return replies.sort((a, b) => a.id - b.id);
   };
-  const read = await talk([], [["initialize", { protocolVersion: "2025-06-18" }], ["tools/list", {}], ["tools/call", { name: "taste_find", arguments: { ask: "serif hero" } }], ["tools/call", { name: "taste_propose", arguments: { what: "parts", rows: [] } }]]);
+  const read = await talk([], [["initialize", { protocolVersion: "2025-06-18" }], ["tools/list", {}], ["tools/call", { name: "taste_find", arguments: { ask: "serif hero" } }], ["tools/call", { name: "taste_propose", arguments: { what: "parts", rows: [] } }], ["tools/call", { name: "taste_get", arguments: { id: "0001", picture: false } }]]);
   assert.equal(read[0].result.serverInfo.name, "taste");
   assert.deepEqual(read[1].result.tools.map((t) => t.name), ["taste_find", "taste_get", "taste_similar"], "by default, only what an agent building something needs");
   assert.equal(JSON.parse(read[2].result.content[0].text).cards[0].id, "0001");
   assert.ok(read[3].result.isError && /--curate/.test(read[3].result.content[0].text), "a curation tool says how to get it");
+  const got = JSON.parse(read[4].result.content[0].text);
+  assert.ok(got.how && !got.record, "get gives how it works; the whole record only when asked");
   const all = await talk(["--curate"], [["tools/list", {}]]);
   assert.ok(all[0].result.tools.some((t) => t.name === "taste_propose"), "--curate adds every tool");
 });
@@ -354,4 +358,20 @@ test("a card with its own clip moves, and plays it from the library's motion fol
   assert.equal(r.motion, true);
   const gif = rowOf(derive({ id: "0901", status: "active", mine: { gif_url: "https://example.com/a.gif", tags: [] }, source: {}, dates: {} }));
   assert.equal(gif.anim, "https://example.com/a.gif");
+});
+
+test("how a reference works: measured values in a short shape, and what was not measured", async () => {
+  const { howOf } = await import("../src/how.mjs");
+  const page = { ground: "#f4efe6", fonts: ["Serif 700 normal"], traits: { display: "96px", body: "18px", scale: 5.3, pictures: 0, margin: 5.6 }, texts: [{ text: "A headline", face: "Serif", size: "96px", weight: "700", style: "normal", tracking: "normal", leading: "normal", case: "none" }], motion: [{ kind: "transition", on: "a link", property: "color", ms: 300, delay: 0, easing: "ease", iteration: "once", trigger: "hover", uses: 3 }], finish: { shadow: [], blend: [] } };
+  const image = { traits: { ground: "#f4efe6", ink: "#111111", empty: 70 }, common: [{ colour: "#f4efe6", share: 70 }], loud: [] };
+  const live = howOf({ id: "1", profile: { image, page }, source: { site: "https://studio.example/" } });
+  assert.equal(live.from, "the live page and its picture");
+  assert.deepEqual(live.type.largest[0], { text: "A headline", face: "Serif", size: "96px", weight: "700", leading: "normal" }, "defaults are left out");
+  assert.deepEqual(live.motion[0], { kind: "transition", on: "a link", property: "color", ms: 300, easing: "ease", repeat: "once", trigger: "hover", uses: 3 });
+  assert.equal(live.finish, undefined, "an empty finish says nothing");
+  assert.deepEqual(live.not_known, []);
+  const notYet = howOf({ id: "2", profile: { image, page: null }, source: { site: "https://studio.example/" } });
+  assert.match(notYet.not_known.join(), /not measured yet/);
+  const clip = howOf({ id: "3", source: { motion: "3.mp4", made_with: { easing: "power4.inOut", loop_seconds: 8, settings: { Lanes: 2 } } } });
+  assert.deepEqual(clip.clip, { file: "motion/3.mp4", loop_seconds: 8, easing: "power4.inOut", settings: { Lanes: 2 } });
 });

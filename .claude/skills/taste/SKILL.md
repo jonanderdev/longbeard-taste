@@ -60,6 +60,11 @@ only proposes.
 
 ## Handing references to a project
 
+To build from one reference, get it: `how` has its measured values (colours, space, and from a
+live page its fonts, type sizes and each motion with its time, easing and trigger; for a clip
+its timeline, easing and settings). Build from those, and say what `not_known` leaves open
+rather than guessing it.
+
 `taste_export` / `npm run -s taste -- export --kind site --part hero --out <dir>` writes
 Long Beard's references folder (`board.md`, `profiles.json`, `refs/`). Pass the ids you picked
 (`ids`) for a hand-chosen set, or `project` for what the owner picked for it.

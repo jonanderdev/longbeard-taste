@@ -14,6 +14,14 @@ of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the chan
   reference has, small words left out, a part's other names read as the part ("menu" is nav).
   `context` ("a bakery") only lifts the references that share its words. On the command line,
   `find --ask … --context …`; `q` still needs every word.
+- Get says how a reference works, to build from it rather than from the picture: `how` holds the
+  measured colours and space and, from a live page, its fonts, type sizes and motion (each
+  transition and animation with its time, easing and trigger), and for a clip its timeline,
+  easing and settings, with `not_known` naming what was not measured. Over MCP, `taste_get` shows
+  a clip as its frames in order (`frames`, 6 by default; needs ffmpeg) and leaves the whole
+  record out unless `record` is set.
+- A live site is now measured as a page too (fonts, type, motion, finish), not only as its
+  picture. Sites measured before are read again on the next sync, with Chrome.
 - More like this: `taste_similar` / `npm run -s taste -- similar <id>` / `similar(id)`, by shared
   parts and tags, then kind, layout, type and looks.
 

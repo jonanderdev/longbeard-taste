@@ -5,8 +5,9 @@ the same calls (`src/api.mjs`, typed in `src/api.d.ts`; files on disk in `schema
 
 - **MCP server**, local, over stdio: `npm run mcp`. By default it serves three tools, for an
   agent building something: `taste_find` (what is wanted in plain words, `ask`, and what the
-  project is, `context`, plus filters), `taste_get` (one reference with its picture and
-  measured profile) and `taste_similar` (more like one). The agent shows you the options and you
+  project is, `context`, plus filters), `taste_get` (one reference to build from: its why and
+  parts, how it works as measured values, from a live page its fonts, type sizes and motion,
+  and its picture, or a clip's frames in order) and `taste_similar` (more like one). The agent shows you the options and you
   pick. With `--curate` it also serves the curation tools: `info`, `vocabulary`, `to_tag`
   (pictures waiting to be looked at), `look`, `propose` (tags and parts seen, as a proposal),
   `add` (live websites), `edit`, `inbox`, `export`. `.mcp.json` registers it with `--curate`, so

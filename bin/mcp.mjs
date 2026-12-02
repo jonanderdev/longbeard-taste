@@ -49,7 +49,7 @@ const FILTER = {
 const PICK = "Show the owner every option you weigh (its picture or link, and why it fits) and let them choose; build from a reference's measured values, not the picture alone.";
 const READ = [
   { name: "taste_find", description: `Find references in the owner's library. ask: what is wanted in plain words ("playful services section", "dark serif footer"), ranked by how much of it each reference has; context: what the project is ("a bakery in Lisbon"), which only lifts the ones that fit. Filters narrow it (part, kind, star…). Returns compact references (id, kind, parts, tags, why, the one move, star, site or pin link, picture address); set pictures to see the first few. ${PICK}`, inputSchema: { type: "object", properties: { ask: { type: "string", description: "What is wanted, in plain words" }, context: { type: "string", description: "What the project is, in a few words" }, ...FILTER, limit: { type: "integer", default: 20, maximum: 200 }, offset: { type: "integer", default: 0 }, sort: { type: "string", enum: ["relevance", "new", "old"] }, pictures: { type: "integer", description: "Show the pictures of the first N results (at most 8)", default: 0, maximum: 8 } } } },
-  { name: "taste_get", description: "One reference in full and its picture: what the owner wrote (why, tags, parts), the measured profile (colours, type, spacing, from the live site when there is one), its link, dates.", inputSchema: { type: "object", properties: { id: { type: "string" }, picture: { type: "boolean", default: true } }, required: ["id"] } },
+  { name: "taste_get", description: "One reference to build from: what the owner wrote (why, tags, parts, the one move), how it works (the measured values: colours, space, and from a live page its fonts, type sizes and motion with times and easing; for a clip its timeline, easing and settings) and what was not measured, its link, and its picture, or for a clip its frames in order. Build from these values, not the picture alone.", inputSchema: { type: "object", properties: { id: { type: "string" }, picture: { type: "boolean", default: true }, frames: { type: "integer", description: "For a clip: how many frames to see, evenly over its length", default: 6, maximum: 12 }, record: { type: "boolean", description: "Also the whole stored record", default: false } }, required: ["id"] } },
   { name: "taste_similar", description: "More like one reference: those that share its parts and tags, then its kind, layout, type and looks. Filters narrow them as in taste_find.", inputSchema: { type: "object", properties: { id: { type: "string" }, ...FILTER, limit: { type: "integer", default: 12, maximum: 50 }, pictures: { type: "integer", description: "Show the pictures of the first N (at most 8)", default: 0, maximum: 8 } }, required: ["id"] } },
 ];
 const CURATE = [
@@ -93,7 +93,17 @@ async function call(name, a = {}) {
     return [text(r), ...(await images(r.cards.slice(0, Math.min(8, pictures)).map((c) => c.id)))];
   }
   if (!TOOLS.some((x) => x.name === name)) throw new Error(`unknown tool ${name}${CURATE.some((x) => x.name === name) ? " (start the server with --curate for it)" : ""}`);
-  if (name === "taste_get") return [text(t.get(a.id)), ...(a.picture === false ? [] : await images([a.id]))];
+  if (name === "taste_get") {
+    const { record, ...ref } = t.get(a.id);
+    const out = [text(a.record ? { ...ref, record } : ref)];
+    if (a.picture === false) return out;
+    if (ref.how?.clip) {
+      const f = t.frames(a.id, { count: a.frames || 6 });
+      if (f.frames) return [...out, text(`clip ${a.id}: ${f.frames.length} frames over ${f.seconds.toFixed(1)} s, in order`), ...f.frames.flatMap((x) => [text(`at ${x.at} s`), { type: "image", data: x.data, mimeType: x.mime }])];
+      out.push(text(`clip ${a.id}: ${f.error}; its still instead`));
+    }
+    return [...out, ...(await images([a.id]))];
+  }
   if (name === "taste_to_tag") {
     return [text(t.toTag({ what: a.what || "tags", limit: Math.min(50, a.limit || 12), again: !!a.again }))];
   }
