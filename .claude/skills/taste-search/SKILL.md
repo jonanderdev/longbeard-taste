@@ -57,9 +57,10 @@ run asks them nothing and reports with pictures, never a list of links.
 4. **Look at every candidate**, its live site captured or its picture, at full size, against the
    taste note. Drop templates, AI-made work, a dead, parked or gated site, a component demo that
    is not a site, and work older than about 90 days.
-5. **Decide.** Strong (award, top score, many likes, or featured by two sources) and it fits:
-   Agent picked, at most 10 a day, the strongest first. It fits but has no public signal: To
-   review. Neither: dropped. A weak day means fewer picks, never a lower bar.
+5. **Decide.** Agent picked, at most 10 a day, the strongest first: a public signal (award, top
+   score, many likes, or featured by two sources) and it fits; or an editor's pick on a curated
+   gallery that clearly matches their starred cards (the owner said yes to these on 2026-12-02).
+   A loose fit: To review. Neither: dropped. A weak day means fewer picks, never a lower bar.
 6. **Pick.** Write `picks.json` (`[{ site, link, from, signal, title, why }]`; the why is the
    move in their words, not praise; `menu` is the menu button's CSS when you saw it) and run
    `npm run -s taste -- pick picks.json --run daily-<date>`. Each pick is captured full page, on

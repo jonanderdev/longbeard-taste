@@ -21,7 +21,7 @@ network).
 Taste collects and tags the user's own references. It searches only when asked, with the
 `taste-search` skill: finds go to To review (`taste_inbox`), never into the library, until the user
 likes them. The one exception is the daily run the user asked for: new sites with a public signal
-(award, jury score, likes) that fit their taste go in as Agent picked (`taste pick`), marked, each
+(award, jury score, likes), or a curated gallery's pick that clearly matches their starred cards, go in as Agent picked (`taste pick`), marked, each
 one click to keep or remove. Lists of URLs from the user go in with `npm run add -- --from`. The public galleries
 named in `taste-search/sources.md` are not anyone's data; a user's own finds and picks are.
 

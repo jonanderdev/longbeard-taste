@@ -6,7 +6,7 @@ of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the chan
 ## 0.5.0 — unreleased
 
 - **Agent picked.** A daily run can put new sites that a jury or an audience already rated (an
-  award, a jury score, likes) straight into your library, marked, when they fit your taste. They
+  award, a jury score, likes), and curated galleries' picks that clearly match your starred cards, straight into your library, marked. They
   show under Agent picked and carry a Picked flag; each one is Keep (it becomes yours) or Remove
   (it stays out and is never picked again). Everything else an agent finds still waits in To
   review. `npm run -s taste -- pick` and `find --picked`.
