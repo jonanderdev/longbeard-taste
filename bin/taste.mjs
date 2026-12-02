@@ -19,6 +19,7 @@
 //        (Long Beard's candidates.tsv: title, thumbnail, link, source, meta, and optionally a live site to capture)
 //   pick <picks.json> [--run daily-<date>]   Agent picked: live sites straight in, marked, with phone,
 //        menu-open and scroll states ([{ site, link?, from, signal?, why?, title?, menu? }])
+//   crops <file>      [{ id, part, top, bottom }]: cut the parts a picked page is good at (percent of its height)
 //   report --run daily-<date> --dir <crops dir> [--html report.html] [--md pr.md --base <url prefix of dir>]
 //        the run's picks as pictures: a page, and Markdown for the pull request
 //   screened <links.json>                  remember links a run looked at, so later runs skip them
@@ -79,6 +80,9 @@ try {
   } else if (cmd === "pick") {
     const rows = rest.length ? JSON.parse(readFileSync(rest[0], "utf8")) : extra.rows || [];
     out(await taste.pick(Array.isArray(rows) ? rows : rows.rows || [], { run: opts.run || extra.run || null, log: (s) => console.error(s) }));
+  } else if (cmd === "crops") {
+    const rows = rest.length ? JSON.parse(readFileSync(rest[0], "utf8")) : extra.rows || [];
+    out(taste.crops(Array.isArray(rows) ? rows : rows.rows || []));
   } else if (cmd === "report") {
     const dir = resolve(opts.dir || "report");
     const base = opts.base ? String(opts.base).replace(/\/$/, "") : null;

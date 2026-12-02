@@ -57,8 +57,9 @@ export function rowOf(c) {
     unsure: unsureOf(c),
     // Agent picked, not yet looked at by the owner: where it came from, its signal, the agent's why.
     ...(isPick(c) ? { picked: { from: c.source.picked.from || null, signal: signalText(c.source.picked.signal), why: c.source.picked.why || null, link: c.source.picked.link || null } } : {}),
-    // Its other states: the page on a phone, its menu open, a scroll through it (file names).
-    ...(c.source?.states ? { states: ["phone", "menu", "scroll"].filter((k) => c.source.states[k]).map((k) => ({ k, file: c.source.states[k] })) } : {}),
+    // Part crops first (hero, gallery, footer…, in page order), then phone, menu open, scroll.
+    // (Saved keys are sorted, so the order comes from crop_tops.)
+    ...(c.source?.states ? { states: stateList(c.source) } : {}),
     ...(cand ? { found: { title: cand.title || null, from: cand.from || null, project: cand.project || null, why: cand.why || null } } : {}),
     w: pin?.width || null,
     h: pin?.height || null,
@@ -68,4 +69,12 @@ export function rowOf(c) {
 export function viewOf(library, { name = "library" } = {}) {
   const cards = [...library.cards.values()].filter((c) => c.status !== "removed" && !c.duplicate_of).sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric: true })).map(rowOf);
   return { format: "taste-library", version: 1, name, made: new Date().toISOString(), cards, vocabulary: vocabulary(), parts: PARTS, categories: CATEGORIES, swatches: SWATCH, layouts: LAYOUTS, types: TYPES };
+}
+
+const LAST = ["phone", "menu", "scroll"];
+// A card's states to show, in order: part crops top to bottom, then phone, menu open, scroll.
+export function stateList(src) {
+  const st = src?.states || {}, tops = src?.crop_tops || {};
+  const rank = (k) => (LAST.includes(k) ? 1000 + LAST.indexOf(k) : tops[k] ?? 500);
+  return Object.keys(st).filter((k) => typeof st[k] === "string" && st[k]).sort((a, b) => rank(a) - rank(b)).map((k) => ({ k, file: st[k] }));
 }

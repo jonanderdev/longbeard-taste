@@ -317,12 +317,18 @@
     },
     "states": {
      "type": "object",
-     "description": "A live site's other states, as file names: phone and menu (open, on a phone) in pictures/, scroll (a clip scrolling through it) in motion/",
+     "description": "A live site's other states, as file names, in the order to show them: crops of the parts the page is good at, keyed by part (hero, gallery, footer…, in page order) in pictures/; phone and menu (open, on a phone) in pictures/; scroll (a clip scrolling through it) in motion/",
+     "additionalProperties": { "type": "string" },
      "properties": {
       "phone": { "type": "string" },
       "menu": { "type": "string" },
       "scroll": { "type": "string", "pattern": "^[\\w.-]+\\.mp4$" }
      }
+    },
+    "crop_tops": {
+     "type": "object",
+     "description": "Where each part crop in states starts, in percent of the page's height, to keep them in page order",
+     "additionalProperties": { "type": "number" }
     },
     "made_with": {
      "type": "object",
