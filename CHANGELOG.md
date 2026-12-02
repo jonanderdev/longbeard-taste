@@ -3,7 +3,7 @@
 What a person running Taste can do in each version. A site built from a library repo fetches one
 of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the changes.
 
-## 0.5.0 — unreleased
+## 0.5.0 — 2026-12-02
 
 - **Agent picked.** A daily run can put new sites that a jury or an audience already rated (an
   award, a jury score, likes), and curated galleries' picks that clearly match your starred cards, straight into your library, marked. They
