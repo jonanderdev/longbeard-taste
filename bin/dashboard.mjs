@@ -18,7 +18,7 @@
 //                                          live sites' captures inside)
 import { createServer } from "node:http";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, join, resolve } from "node:path";
 import { at, cacheAt, loadConfig, writeIfChanged } from "../src/util.mjs";
 import { loadLibrary } from "../src/library.mjs";
@@ -136,6 +136,20 @@ if (args.includes("--static")) {
     if (clips) console.log(`  with ${clips} clips`);
     const states = copyStates(view, dir, hasFfmpeg());
     if (states) console.log(`  with ${states} pictures and clips of picked sites' states`);
+    // Daily runs' report pictures, so a pull request can show them on any GitHub app (a private
+    // repo's own pictures don't load in every one).
+    const reports = join(dirOf(""), "reports");
+    let shots = 0;
+    if (existsSync(reports)) for (const run of readdirSync(reports)) {
+      const from = join(reports, run);
+      if (!statSync(from).isDirectory()) continue;
+      for (const f of readdirSync(from).filter((x) => /\.jpe?g$/i.test(x))) {
+        mkdirSync(join(dir, "reports", run), { recursive: true });
+        copyFileSync(join(from, f), join(dir, "reports", run, f));
+        shots++;
+      }
+    }
+    if (shots) console.log(`  with ${shots} report pictures`);
     writeFileSync(join(dir, "index.html"), pageOf("static", { whole: true }).replace('<script>window.TASTE_MODE = "static";</script>', '<script>window.TASTE_MODE = "static"; window.TASTE_BAKED = true;</script>'));
     writeFileSync(join(dir, "library.json"), JSON.stringify(view));
     console.log(`wrote the private copy: ${view.cards.length} references at /<TASTE_PATH>/ (the path is not printed).`);

@@ -70,9 +70,11 @@ run asks them nothing and reports with pictures, never a list of links.
 7. **Remember what was screened**: `npm run -s taste -- screened candidates.json`.
 8. **Report with pictures.** `npm run -s taste -- report --run daily-<date> --dir
    <library>/reports/daily-<date> --html report.html`. Commit the library (reports included) on a
-   branch, then make the PR's Markdown with `--md pr.md --base
-   https://github.com/<owner>/<library repo>/raw/<commit>/library/reports/daily-<date>` and open the
-   PR with it. Publish `report.html` as a page and lead the reply with it.
+   branch and open the PR. Its pictures come from the PR's own site preview, where the private copy
+   carries `reports/` (a private repo's pictures don't load in every GitHub app): make the PR's
+   Markdown with `--md pr.md --base <preview>/<TASTE_PATH>/reports/daily-<date>` and set it as the
+   PR body. Without a hosted site, use the repo's `raw/<commit>/library/reports/daily-<date>`.
+   Publish `report.html` as a page and lead the reply with it.
 
 Their keeps and removals are the feedback: a source whose picks they keep removing gets fewer
 slots next time. Count them (`find --picked`, and `status: removed` cards with `source.picked`),
