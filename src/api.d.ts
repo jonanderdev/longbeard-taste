@@ -40,6 +40,20 @@ export interface Looks { tone?: "light" | "dark"; ground?: Colour; accents?: Col
 /** A candidate found elsewhere, for To review. */
 export interface Candidate { link: string; thumb?: string; image?: string; site?: string; title?: string; from?: string; kind?: Kind; part?: Part; why?: string }
 
+/** How a reference works: only what was measured; not_known says what was not. */
+export interface How {
+  from: string;
+  colour?: { ground?: string; ink?: string; common?: string[]; loud?: string[] };
+  space?: { empty?: string; pictures?: string; busy?: string; margin?: string; radius?: string; align?: string };
+  /** From a live page. */
+  type?: { fonts?: string[]; display?: string; body?: string; scale?: number; largest?: { text: string; face: string; size: string; weight: string; style?: string; tracking?: string; leading?: string; case?: string }[] };
+  motion?: { kind: string; on?: string; property?: string; ms?: number; delay?: number; easing?: string; repeat?: string; trigger?: string; uses?: number }[];
+  finish?: Record<string, unknown>;
+  /** A card's own clip: what was recorded or measured with it. */
+  clip?: { file: string; name?: string; seconds?: number; loop_seconds?: number; easing?: string; timeline?: object[]; spec?: object; settings?: object; note?: string; how_measured?: string };
+  not_known: string[];
+}
+
 /** One reference, compact (schema/ref.schema.json). */
 export interface Ref {
   id: string;
@@ -78,10 +92,16 @@ export interface Taste {
   dir: string;
   info(): { dir: string; references: number; new: number; starred: number; live_sites: number; kinds: Record<string, number>; parts: Record<string, number>; untagged: number; parts_to_look_at: number };
   vocabulary(): { kinds: Kind[]; formats: string[]; parts: Record<Part, string>; categories: string[]; tags: { word: string; field: string; means: string; about: boolean }[] };
-  /** q: free words that must all be found; ranks by relevance when given, else newest first. */
-  find(query?: Filter & { q?: string; limit?: number; offset?: number; sort?: "new" | "old" }): { total: number; offset: number; cards: Ref[] };
-  /** One reference with its whole record (schema/card.schema.json). */
-  get(id: string): Ref & { record: object };
+  /** q: free words that must all be found. ask: plain words, ranked by how many are found (at least
+   * one); context: what the project is, only lifts what shares its words. Ranks by relevance when
+   * there are words, else newest first. */
+  find(query?: Filter & { q?: string; ask?: string; context?: string; limit?: number; offset?: number; sort?: "new" | "old" }): { total: number; offset: number; cards: Ref[] };
+  /** More like one reference: shared parts and tags, then kind, layout, type and looks. */
+  similar(id: string, query?: Filter & { limit?: number }): { of: Ref; total: number; cards: Ref[] };
+  /** One reference: how it works (the measured values to build from, src/how.mjs) and its whole record (schema/card.schema.json). */
+  get(id: string): Ref & { how: How; record: object };
+  /** A clip's frames in order, evenly over its length (needs ffmpeg). */
+  frames(id: string, opts?: { count?: number; width?: number }): { seconds: number; frames: { at: number; mime: string; data: string }[] } | { error: string };
   /** The picture to look at, base64. */
   picture(id: string): Promise<{ mime: string; data: string; from: string } | { error: string }>;
   /** One card to look at closely: whole, at full size; a long page in slices, top to bottom. */

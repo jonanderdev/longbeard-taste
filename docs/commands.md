@@ -10,7 +10,7 @@
 | `npm run add -- <url> …` | live websites into the library (`--from urls.txt` for a list, `--why "…"`) |
 | `npm run sync` | new pins from the export into the library (New), fetched and measured |
 | `npm run tag-board` | contact sheets of untagged cards (`--sheets`), and merging the rows written from them; `--parts` does the same for parts |
-| `npm run taste -- <command>` | the agent interface as JSON: `info`, `vocabulary`, `find`, `get`, `to-tag`, `propose`, `add`, `edit`, `export` (`npm run find` is find) |
-| `npm run mcp` | the same as an MCP server over stdio (`.mcp.json` registers it) |
+| `npm run taste -- <command>` | the agent interface as JSON: `info`, `vocabulary`, `find` (`--ask` plain words, `--context` the project), `get`, `similar`, `to-tag`, `propose`, `add`, `edit`, `export` (`npm run find` is find) |
+| `npm run mcp` | the same as an MCP server over stdio: find, get and similar; `--curate` for every tool (`.mcp.json` registers it so) |
 | `npm run export` | a slice of the library as a folder for a Long Beard project: `profiles.json`, `board.md`; `--kind`, `--part`, `--tag`, `--star`; `--urls` points pictures at the pins' originals |
 | `npm run fetch` / `tag` / `test` | rebuild the picture cache; Long Beard's tag.mjs; tests |

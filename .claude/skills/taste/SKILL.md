@@ -15,10 +15,11 @@ only proposes.
 
 ## Three ways in, same calls
 
-- **MCP tools** (`taste_*`), when this repo is open: `.mcp.json` starts `bin/mcp.mjs`. Best
-  when you need to *see* pictures: results come back as images.
+- **MCP tools** (`taste_*`), when this repo is open: `.mcp.json` starts `bin/mcp.mjs --curate`
+  (every tool; without `--curate` only find, get and similar). Best when you need to *see*
+  pictures: results come back as images.
 - **CLI**, JSON on stdout: `npm run -s taste -- <command>` (`info`, `vocabulary`, `find`, `get`,
-  `to-tag`, `look`, `propose`, `add`, `inbox`, `pick`, `screened`, `report`, `edit`, `export`; `pick` is only for the daily run in `taste-search`); `npm run -s find -- --part nav --q serif`.
+  `similar`, `to-tag`, `look`, `propose`, `add`, `inbox`, `pick`, `screened`, `report`, `edit`, `export`; `pick` is only for the daily run in `taste-search`); `npm run -s find -- --part nav --q serif`.
 - **Code**, for bulk questions over the whole library (counting, grouping, comparing): a short
   script against `src/api.mjs` (types in `src/api.d.ts`) instead of many tool calls:
   `node --input-type=module -e 'const {open}=await import("./src/api.mjs"); const t=open(); …'`.
@@ -34,7 +35,10 @@ only proposes.
    teal blue purple pink brown; `ground` or `accent` for one of them), `tone` (light, dark),
    `shape` (portrait, landscape, square, long), `density` (airy, balanced, dense), `lead`
    (pictures, type, mixed). Seen by looking: `layout`, `type`. And `project` for what the owner
-   picked for a project.
+   picked for a project. For what someone said in their own words, pass it as `ask` ("playful
+   services section": ranked by how much each card has, any word counts) and the project as
+   `context`; `q` is for exact words that must all be found.
+   For more like one you found: `taste_similar` / `similar <id>`.
 3. Look before choosing: a why and tags are not the picture. Ask for `pictures` on find, or get
    the few you are weighing. Say why each pick fits the brief, in the brief's terms.
 4. Prefer the owner's own: `star`, and `yours.tags` true (their tags, not proposed ones).
@@ -55,6 +59,11 @@ only proposes.
 - What you propose shows dashed in the dashboard until the owner keeps or edits it.
 
 ## Handing references to a project
+
+To build from one reference, get it: `how` has its measured values (colours, space, and from a
+live page its fonts, type sizes and each motion with its time, easing and trigger; for a clip
+its timeline, easing and settings). Build from those, and say what `not_known` leaves open
+rather than guessing it.
 
 `taste_export` / `npm run -s taste -- export --kind site --part hero --out <dir>` writes
 Long Beard's references folder (`board.md`, `profiles.json`, `refs/`). Pass the ids you picked

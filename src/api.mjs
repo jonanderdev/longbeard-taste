@@ -6,7 +6,9 @@
 //   import { open } from "./src/api.mjs";
 //   const taste = open();                                   // the library in taste.config.json, or open("path/to/library")
 //   taste.find({ part: "nav", q: "serif", limit: 10 })      // → { total, cards: [Ref] }
+//   taste.find({ ask: "playful services", context: "a bakery" }) // plain words, ranked
 //   taste.get("0421")                                       // → Ref with the whole record
+//   taste.similar("0421")                                   // → more like this one
 //   await taste.picture("0421")                             // → { mime, data } (base64) to look at
 //   taste.toTag({ what: "parts" })                          // → cards waiting to be looked at
 //   taste.propose({ what: "parts", rows: [{ id, parts }] }) // → what was seen, as a proposal
@@ -17,7 +19,7 @@
 //   taste.export({ kind: "site", part: "hero" })            // → { refs, board } for Long Beard
 //
 // Types are in src/api.d.ts; the files on disk are described in schema/.
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { extname, isAbsolute, join } from "node:path";
 import { at, cacheAt, loadConfig, today } from "./util.mjs";
@@ -39,6 +41,7 @@ import { measureCards } from "./measure.mjs";
 import { readTags, vocabulary as tagWords } from "./tagline.mjs";
 import { CATEGORIES, FACETS, KINDS, LAYOUTS, PARTS, TYPES } from "./vocab.mjs";
 import { thumbOf } from "./view.mjs";
+import { howOf } from "./how.mjs";
 
 const MIME = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp" };
 
@@ -79,18 +82,70 @@ export function refOf(c) {
   };
 }
 
-// Relevance for a free-text ask: each word counts where it is found, tags and parts most.
+// Where each word of an ask is looked for: tags and parts most, then the why and the move, then the rest.
+function textsOf(c) {
+  return {
+    tags: tagsOf(c).join(" ").toLowerCase(),
+    parts: partsOf(c).join(" "),
+    why: [c.mine?.why || c.proposed?.board?.why || "", fieldOf(c, "move") || ""].join(" ").toLowerCase(),
+    other: [c.kind?.value, ...(c.about?.format || []), ...(c.mine?.categories || []), fieldOf(c, "layout"), fieldOf(c, "type"), c.source?.site].filter(Boolean).join(" ").toLowerCase(),
+  };
+}
+function hit(t, w) {
+  return (t.tags.split(/\s+/).includes(w) || t.parts.split(/\s+/).includes(w) ? 3 : 0) + (t.tags.includes(w) ? 1 : 0) + (t.why.includes(w) ? 2 : 0) + (t.other.includes(w) ? 1 : 0);
+}
+
+// Relevance for q: each word counts where it is found, tags and parts most.
 function score(c, words) {
   if (!words.length) return 0;
-  const tags = tagsOf(c).join(" ").toLowerCase(), parts = partsOf(c).join(" "), why = (c.mine?.why || c.proposed?.board?.why || "").toLowerCase();
-  const other = [c.kind?.value, ...(c.about?.format || []), ...(c.mine?.categories || []), c.source?.site].filter(Boolean).join(" ").toLowerCase();
+  const t = textsOf(c);
   let s = 0;
   for (const w of words) {
-    const hit = (tags.split(/\s+/).includes(w) || parts.split(/\s+/).includes(w) ? 3 : 0) + (tags.includes(w) ? 1 : 0) + (why.includes(w) ? 2 : 0) + (other.includes(w) ? 1 : 0);
-    if (!hit) return -1; // every word must be found somewhere
-    s += hit;
+    const h = hit(t, w);
+    if (!h) return -1; // every word must be found somewhere
+    s += h;
   }
   return s + (c.mine?.star ? 0.5 : 0);
+}
+
+// Plain words, as a person asks ("playful services section"): each word is read into what the
+// library knows (a part's other names, a plural), small words are left out, and a card ranks by
+// how many of the asked words it has (at least one). Words of the context (what the project is:
+// "a bakery in Lisbon") only lift cards that share them.
+const SMALL = new Set("a an the and or of for to in on at with by from my our your me us some any show find give get want need like ideas idea inspiration references reference examples example design section sections page pages".split(" "));
+const OTHER_NAMES = { navigation: "nav", menu: "nav", menus: "nav", header: "nav", services: "features", service: "features", reviews: "testimonial", review: "testimonial", quotes: "testimonial", testimonials: "testimonial", plans: "pricing", prices: "pricing", blog: "article", post: "article", posts: "article", story: "article", signup: "form", checkout: "form", booking: "form", landing: "hero", listing: "index", listings: "index", team: "about", studio: "about", phone: "mobile", charts: "dashboard", admin: "dashboard", onboard: "onboarding" };
+export function askWords(text) {
+  const out = [];
+  for (const raw of String(text || "").toLowerCase().split(/[^a-z0-9-]+/)) {
+    if (!raw || SMALL.has(raw)) continue;
+    const w = OTHER_NAMES[raw] || raw;
+    const plural = w.length > 4 && w.endsWith("s") && !(w in PARTS);
+    out.push(plural ? [w, w.slice(0, -1), ...(w.endsWith("es") ? [w.slice(0, -2)] : [])] : [w]);
+  }
+  return out;
+}
+function askScore(c, ask, context) {
+  const t = textsOf(c);
+  let found = 0, s = 0;
+  for (const forms of ask) {
+    const h = Math.max(...forms.map((w) => hit(t, w)));
+    if (h) { found++; s += h; }
+  }
+  if (ask.length && !found) return -1;
+  for (const forms of context) if (forms.some((w) => hit(t, w))) s += 1;
+  return found * 100 + s + (c.mine?.star ? 0.5 : 0);
+}
+
+// How close two cards are: the parts and tags they share, then the fixed fields and the measured looks.
+function closeness(a, b) {
+  const shared = (x, y) => x.filter((w) => y.includes(w)).length;
+  const la = looksFor(a) || {}, lb = looksFor(b) || {};
+  let s = shared(partsOf(a), partsOf(b)) * 3 + shared(tagsOf(a), tagsOf(b)) * 2;
+  if (a.kind?.value && a.kind.value === b.kind?.value) s += 3;
+  for (const k of ["layout", "type"]) if (fieldOf(a, k) && fieldOf(a, k) === fieldOf(b, k)) s += 2;
+  if (!!a.motion === !!b.motion && a.motion) s += 3;
+  for (const k of ["tone", "ground", "density", "lead"]) if (la[k] && la[k] === lb[k]) s += 1;
+  return s;
 }
 
 export function open(dir) {
@@ -133,21 +188,62 @@ export function open(dir) {
     },
 
     // Search: filters (kind, format, part, tag: a list or "a,b" is OR; filters together are AND;
-    // star, motion, site, status) and q, free words that must all be found. Sorted by relevance
-    // when q is given, else newest first (sort: "new" | "old").
-    find({ q = "", limit = 20, offset = 0, sort, ...filter } = {}) {
+    // star, motion, site, status), then words. q: free words that must all be found. ask: plain
+    // words as a person says them, ranked by how many are found; context: what the project is,
+    // which only lifts what shares its words. Sorted by relevance when there are words, else
+    // newest first (sort: "new" | "old").
+    find({ q = "", ask = "", context = "", limit = 20, offset = 0, sort, ...filter } = {}) {
       const words = String(q).toLowerCase().split(/\s+/).filter(Boolean);
-      let hits = all().filter((c) => matches(c, filter)).map((c) => [c, score(c, words)]).filter(([, s]) => s >= 0);
+      const asked = askWords(ask), ctx = askWords(context);
+      const rank = (c) => {
+        const a = score(c, words);
+        if (a < 0 || !(asked.length || ctx.length)) return a;
+        const b = askScore(c, asked, ctx);
+        return b < 0 ? -1 : a + b;
+      };
+      let hits = all().filter((c) => matches(c, filter)).map((c) => [c, rank(c)]).filter(([, s]) => s >= 0);
       const byNew = (a, b) => (b[0].dates?.added || "").localeCompare(a[0].dates?.added || "") || b[0].id.localeCompare(a[0].id, undefined, { numeric: true });
-      if (words.length && sort !== "new" && sort !== "old") hits.sort((a, b) => b[1] - a[1] || byNew(a, b));
+      if ((words.length || asked.length || ctx.length) && sort !== "new" && sort !== "old") hits.sort((a, b) => b[1] - a[1] || byNew(a, b));
       else hits.sort(sort === "old" ? (a, b) => -byNew(a, b) : byNew);
       return { total: hits.length, offset, cards: hits.slice(offset, offset + Math.max(1, Math.min(200, limit))).map(([c]) => refOf(c)) };
     },
 
-    // One reference, with its whole record (profile, sources, dates, proposals).
+    // More like this one: cards that share its parts and tags, then its kind, layout, type and looks.
+    // Filters narrow them as in find.
+    similar(id, { limit = 12, ...filter } = {}) {
+      const c = card(id);
+      const hits = all().filter((o) => o !== c && matches(o, filter)).map((o) => [o, closeness(c, o)]).filter(([, s]) => s > 0);
+      hits.sort((a, b) => b[1] - a[1] || (b[0].mine?.star ? 1 : 0) - (a[0].mine?.star ? 1 : 0));
+      return { of: refOf(c), total: hits.length, cards: hits.slice(0, Math.max(1, Math.min(50, limit))).map(([o]) => refOf(o)) };
+    },
+
+    // One reference, with how it works (the measured values to build from, src/how.mjs) and its
+    // whole record (profile, sources, dates, proposals).
     get(id) {
       const c = card(id);
-      return { ...refOf(c), record: c };
+      return { ...refOf(c), how: howOf(c), record: c };
+    },
+
+    // A clip's frames in order, evenly over its length, to see how it moves: [{ at (seconds),
+    // mime, data }] in base64, or { error }. Needs ffmpeg. A card with no clip has none.
+    frames(id, { count = 6, width = 720 } = {}) {
+      const c = card(id);
+      if (!c.source?.motion) return { error: "no clip on this card" };
+      const file = join(lib.dir, "motion", c.source.motion);
+      if (!existsSync(file)) return { error: `clip not on disk: motion/${c.source.motion}` };
+      const probe = spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { encoding: "utf8" });
+      if (probe.status !== 0) return { error: "ffmpeg is needed to read a clip's frames" };
+      const seconds = parseFloat(probe.stdout) || 0;
+      const n = Math.max(2, Math.min(12, count));
+      const out = [];
+      mkdirSync(cacheAt(), { recursive: true });
+      for (let i = 0; i < n; i++) {
+        const at = Math.round(((seconds * i) / n) * 100) / 100;
+        const to = cacheAt(`frame-${c.id}-${i}.jpg`);
+        spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-ss", String(at), "-i", file, "-frames:v", "1", "-vf", `scale='min(${width},iw)':-2`, "-q:v", "5", to]);
+        if (existsSync(to)) out.push({ at, mime: "image/jpeg", data: readFileSync(to).toString("base64") });
+      }
+      return out.length ? { seconds, frames: out } : { error: "could not read frames from the clip" };
     },
 
     // The picture to look at: Pinterest's 736 px copy, or a live site's capture (its first

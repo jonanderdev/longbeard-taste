@@ -8,7 +8,9 @@
 //        [--star] [--motion] [--site] [--status inbox|review] [--limit 20] [--offset 0] [--sort new|old]
 //        [--colour red] [--ground black] [--accent orange] [--tone dark] [--shape portrait|landscape|square|long]
 //        [--density airy|balanced|dense] [--lead pictures|type|mixed] [--project <name>]
+//   find --ask "playful services section" [--context "a bakery"]   plain words, ranked by how much fits
 //   get <id>
+//   similar <id> [filters as for find] [--limit 12]   more like this one
 //   to-tag [--what tags|parts] [--limit 12] [--again]   ids to look at, and the owner's own cards as examples
 //   look <id>                              one card's picture at full size, a long page in slices (paths to read)
 //   propose --what parts --json '{"rows":[{"id":"0421","parts":"hero nav"}]}'   (or --rows rows.json)
@@ -47,7 +49,7 @@ const fileOf = (k) => (opts[k] ? JSON.parse(readFileSync(opts[k], "utf8")) : und
 const out = (x) => process.stdout.write(`${JSON.stringify(x, null, 1)}\n`);
 const filterOf = () => {
   const f = { ...extra };
-  for (const k of ["q", "kind", "part", "tag", "format", "status", "sort", "ids", "colour", "ground", "accent", "tone", "shape", "density", "lead", "project", "layout", "type"]) if (opts[k] !== undefined) f[k] = opts[k];
+  for (const k of ["q", "ask", "context", "kind", "part", "tag", "format", "status", "sort", "ids", "colour", "ground", "accent", "tone", "shape", "density", "lead", "project", "layout", "type"]) if (opts[k] !== undefined) f[k] = opts[k];
   for (const k of ["star", "motion", "site", "archived", "picked"]) if (opts[k]) f[k] = true;
   for (const k of ["limit", "offset"]) if (opts[k] !== undefined) f[k] = Number(opts[k]);
   return f;
@@ -59,6 +61,7 @@ try {
   else if (cmd === "vocabulary") out(taste.vocabulary());
   else if (cmd === "find") out(taste.find(filterOf()));
   else if (cmd === "get") out(taste.get(rest[0] || extra.id));
+  else if (cmd === "similar") { const { q, ask, context, offset, sort, ...f } = filterOf(); out(taste.similar(rest[0] || extra.id, f)); }
   else if (cmd === "to-tag") out(taste.toTag({ what: opts.what || extra.what || "tags", limit: Number(opts.limit || extra.limit || 12), again: !!(opts.again || extra.again) }));
   else if (cmd === "look") out(await taste.look(rest[0] || extra.id));
   else if (cmd === "propose") {
