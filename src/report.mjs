@@ -24,7 +24,7 @@ export function runReport(lib, { run, picks = [], review = [], dir, url = null }
   const shots = [];
   for (const c of picks) {
     const main = join(pictures, `${c.id}.jpg`);
-    const s = { c, main: existsSync(main) ? crop(main, join(dir, `${c.id}.jpg`), 640, 480) : null, states: [] };
+    const s = { c, main: existsSync(main) ? crop(main, join(dir, `${c.id}.jpg`), 640, 800) : null, states: [] };
     for (const k of ["phone", "menu"]) {
       const f = c.source?.states?.[k] && join(pictures, c.source.states[k]);
       const small = f && existsSync(f) && crop(f, join(dir, `${c.id}-${k}.jpg`), 240, 480);
@@ -41,7 +41,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,san
 main{max-width:1200px;margin:0 auto;padding:24px 16px 64px}h1{font-size:22px;margin:0 0 4px}p.sub{color:var(--muted);margin:0 0 24px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:20px}
 .pick{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.pick a.main img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;object-position:top}
+.pick a.main img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;object-position:top}
 .row{display:flex;gap:6px;padding:6px 6px 0}.row img{width:72px;height:144px;object-fit:cover;object-position:top;border-radius:4px;border:1px solid var(--line)}
 .txt{padding:10px 12px 14px}.txt b{display:block}.txt a{color:inherit}.meta{color:var(--muted);font-size:13px}.why{margin-top:6px}
 h2{font-size:16px;margin:40px 0 12px}.rev{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}.rev a{color:inherit;text-decoration:none;font-size:13px}.rev img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
@@ -56,6 +56,7 @@ ${review.length ? `<h2>To review: ${review.length}</h2><div class="rev">${review
     "| | |",
     "|---|---|",
     ...shots.map(({ c, main }) => `| ${main ? `<a href="${c.source.site}"><img src="${url(main)}" width="320"></a>` : ""} | **[${(c.source.picked?.title || host(c.source.site)).replace(/\|/g, "/")}](${c.source.site})**<br>${line(c)}<br>${(c.source.picked?.why || "").replace(/\|/g, "/")} |`),
+    ...(review.length ? ["", `**To review: ${review.length}**`, "", review.map((c) => { const k = c.source?.candidate || {}; return k.thumb ? `<a href="${k.site || k.link}"><img src="${k.thumb}" width="150" title="${(k.title || "").replace(/"/g, "'")}"></a>` : `[${k.title || host(k.site || k.link)}](${k.site || k.link})`; }).join(" ")] : []),
   ].join("\n") : null;
   return { html, markdown: md, picks: shots.length };
 }
