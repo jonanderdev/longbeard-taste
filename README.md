@@ -26,6 +26,7 @@ npm run dashboard    # then open http://localhost:4321
 ## Use it
 
 - **Curate** in the dashboard: search by part, tag or why; fix tags; star, keep or drop.
+  Select several cards to tag, star, keep or remove them together.
   Edits save into your library folder.
 - **Add references**: **Add websites** in the dashboard, or `npm run add -- <url>`. Pinterest
   boards come in with `/taste-sync` in Claude Code.

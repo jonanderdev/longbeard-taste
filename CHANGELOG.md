@@ -3,6 +3,12 @@
 What a person running Taste can do in each version. A site built from a library repo fetches one
 of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the changes.
 
+## Unreleased
+
+- Edit several cards at once: Select cards (Select all shown, or shift-click a run), then Edit to
+  star or unstar them, add or take off tags, parts and projects, keep the new ones, or remove them
+  (marked removed, never deleted). A word on only some of them shows how many.
+
 ## 0.4.0 — 2026-11-29
 
 - A card can carry its own clip: an MP4 in the library's `motion/` folder (`source.motion`), with
