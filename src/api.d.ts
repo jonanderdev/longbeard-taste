@@ -132,8 +132,8 @@ export interface Taste {
 }
 
 export type Signal = { type: "award" | "score" | "editor" | "likes" | "studio"; score?: number; design?: number; likes?: number; reposts?: number; top?: boolean };
-export type Source = { name: string; type: "rss" | "sitemap"; url: string; match?: string; page?: boolean; site?: "description" | "page" | "image"; signal: "award" | "score" | "editor"; min?: { score?: number; design?: number }; since?: number; limit?: number; pace?: number };
-export type Found = { link: string; site?: string; title?: string; thumb?: string; from: string; date?: string; signal: Signal; also?: string[]; strong: boolean; about?: string; by?: string };
+export type Source = { name: string; type: "rss" | "sitemap" | "links"; url: string; match?: string; part?: string; not?: string[]; page?: boolean; site?: "description" | "page" | "image"; signal: "award" | "score" | "editor"; min?: { score?: number; design?: number }; since?: number; limit?: number; pace?: number };
+export type Found = { link: string; site?: string; title?: string; thumb?: string; from: string; date?: string; signal: Signal; also?: string[]; strong: boolean; about?: string; by?: string; part?: string };
 
 /** The library in taste.config.json, or the folder given. */
 export function open(dir?: string): Taste;

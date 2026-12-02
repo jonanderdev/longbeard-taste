@@ -48,6 +48,21 @@ export function sitemapItems(xml, { match = null } = {}) {
     .sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }
 
+// A gallery's listing page with no feed or sitemap: its links that hold match, in page order
+// (newest first on the galleries that list this way), each once. No dates: what was seen before is
+// left out by the screened list.
+export function linkItems(html, { match, base }) {
+  const out = new Map();
+  for (const m of String(html).matchAll(/<a\s[^>]*href=["']([^"'#]+)["']/gi)) {
+    let u;
+    try { u = new URL(decode(m[1]), base); } catch { continue; }
+    if (u.origin !== new URL(base).origin || !u.pathname.includes(match) || u.pathname.replace(/\/$/, "").endsWith(match.replace(/\/$/, ""))) continue;
+    u.search = ""; u.hash = "";
+    if (!out.has(u.href)) out.set(u.href, { link: u.href, date: null });
+  }
+  return [...out.values()];
+}
+
 // A page's og: and twitter: tags, and its published date when it gives one.
 export function metaOf(html) {
   const out = {};
@@ -70,7 +85,7 @@ export function liveLink(html, { not = [] } = {}) {
     try { u = new URL(decode(m[1])); } catch { continue; }
     const host = u.hostname.replace(/^www\./, "");
     if (NOT_A_SITE.test(host) || not.some((h) => host === h || host.endsWith(`.${h}`))) continue;
-    u.search = [...u.searchParams.keys()].some((k) => /^(utm_|ref$)/.test(k)) ? "" : u.search;
+    u.search = [...u.searchParams.keys()].some((k) => /^(utm_|ref$|via$)/.test(k)) ? "" : u.search;
     return u.toString();
   }
   return null;
@@ -105,12 +120,12 @@ async function get(url, fetchImpl) {
 // One gallery source → candidate rows.
 async function fromSource(src, { since, now, fetchImpl, seen, log }) {
   const raw = await get(src.url, fetchImpl);
-  let items = src.type === "sitemap" ? sitemapItems(raw, { match: src.match }) : feedItems(raw);
+  let items = src.type === "sitemap" ? sitemapItems(raw, { match: src.match }) : src.type === "links" ? linkItems(raw, { match: src.match, base: src.url }) : feedItems(raw);
   items = items.filter((it) => fresh(it.date, src.since || since, now) && !seen(it.link)).slice(0, src.limit || 40);
   const host = new URL(src.url).hostname.replace(/^www\./, "").replace(/^feeds\./, "");
   const rows = [];
   for (const it of items) {
-    const row = { link: it.link, title: it.title || null, thumb: it.image || null, from: src.name, date: it.date, signal: { type: src.signal } };
+    const row = { link: it.link, title: it.title || null, thumb: it.image || null, from: src.name, date: it.date, signal: { type: src.signal }, ...(src.part ? { part: src.part } : {}) };
     if (src.site === "description") row.site = liveLink(it.html, { not: [host] });
     if (src.site === "image") row.site = siteFromImage(it.image);
     if (src.page || src.site === "page" || src.signal === "score" || !row.thumb) {
@@ -121,7 +136,7 @@ async function fromSource(src, { since, now, fetchImpl, seen, log }) {
         row.thumb ||= m.image;
         row.date ||= m.date;
         if (m.description) row.about = m.description.slice(0, 240);
-        if (src.site === "page") row.site = liveLink(html, { not: [new URL(it.link).hostname.replace(/^www\./, ""), host] });
+        if (src.site === "page") row.site = liveLink(html, { not: [new URL(it.link).hostname.replace(/^www\./, ""), host, ...(src.not || [])] });
         if (src.signal === "score") row.signal = { type: "score", ...(scoreOf(html) || {}) };
         if (src.pace) await new Promise((r) => setTimeout(r, src.pace));
       } catch (e) {
@@ -134,6 +149,7 @@ async function fromSource(src, { since, now, fetchImpl, seen, log }) {
       if (s.score == null) continue;
       s.top = s.score >= (src.min?.score ?? 0) && (s.design == null || s.design >= (src.min?.design ?? 0));
     }
+    row.title ||= decodeURIComponent(new URL(it.link).pathname.split("/").filter(Boolean).pop() || "").replace(/[-_]+/g, " ") || null;
     if (!row.site) delete row.site;
     rows.push(row);
   }
