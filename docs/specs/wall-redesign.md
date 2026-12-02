@@ -24,8 +24,8 @@ the API, the MCP tools and the commands do not change.
   row (fixed pills, More filters, columns, Sort) hide on scroll down and return on scroll up.
 - The card page: its own address, picture on the left (pinned on desktop), editing on the right, More
   like this below.
-- Panels: More filters, Edit several, Add websites and Export are one drawer shape on desktop, a
-  bottom sheet on a phone.
+- Panels: More filters, Edit several and Add websites are one drawer shape on desktop, a bottom
+  sheet on a phone. Export stays one press: it downloads what the wall shows.
 - Light and dark follow the system.
 
 ## User stories
@@ -54,12 +54,12 @@ the API, the MCP tools and the commands do not change.
 22. As the owner, a To review card's page starts its actions with Like and No, and an Agent picked card's with Keep and Remove; a line says where and why it was found; answering moves to the next card in that tab and a toast says how many are left.
 23. As the owner, an Agent picked card on the wall carries a PICKED badge (in place of NEW; beside CLIP).
 24. As the owner, clips play muted in the wall.
-25. As the owner, a "···" menu holds Switch library, Open a file and Export edits (shown only when there are edits, with their count); on a phone it also holds Add websites, Export, Sort and columns.
+25. As the owner, a "···" menu holds Switch library, Open a file and Export edits (shown only when there are edits, with their count); on a phone it is a sheet from the top-right button that also holds Add websites, Export and Sort (the phone is always two columns), and the row's More filters button takes the filter icon so the two never look alike.
 26. As the owner running Taste locally, my changes wait in a save bar (a black pill: "3 changes · Discard · Save"), stacked with the selection bar when both show.
 27. As the owner on the hosted or static page, my edits stay in this browser at once, and Export edits hands them over.
 28. As the owner on the Claude page, my edits save to the page's store as I make them.
 29. As the owner, Add websites takes a list of URLs and says plainly what happens next in this mode.
-30. As the owner, Export works as today (slice and format) in the drawer.
+30. As the owner, Export downloads what the wall shows (all, or the filtered view), as today, with a toast saying how many.
 31. As the owner, an empty library, a load in progress and a failed load each show one serif line, one sentence and one pill, as drawn.
 32. As the owner, a library opened from a file can be read and exported, and every edit control says it cannot be edited.
 33. As the owner, the whole app follows my system's light or dark setting, with the colours in DESIGN.md.
@@ -93,5 +93,5 @@ the API, the MCP tools and the commands do not change.
 
 ## Further notes
 
-- Pieces not in the first Ready frames (the "···" menu, the save bar, More filters, Add websites and Export drawers, the To review card page, the PICKED badge) are drawn in Figma and marked Ready before their tickets start.
+- Pieces not in the first Ready frames (the "···" menu, the save bar, More filters and Add websites drawers, the To review card page, the PICKED badge) are drawn in Figma and marked Ready before their tickets start.
 - Dark mode has never been seen in a browser; the first screenshots of it go to the owner.

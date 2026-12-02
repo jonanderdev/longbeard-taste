@@ -197,6 +197,12 @@ Contrast (scripts/contrast.mjs, at AA):
 - Edit several: a 440 drawer from the right over a shaded wall (black at 18%). Star all / Unstar all; tags with how many carry each (k/n), × takes one off all; Add a tag to all; parts as small pills, on (all), dashed ink outline (some), rest (none); projects; Keep them for new, picked or to-review cards; Remove N from library at the foot, asking twice.
 - Round button: a 32 floating circle (color/float at 95%, shadow/float) for previous, next and close.
 - Select field: a label above an outline pill with a chevron (Layout, Type, Sort).
+- Menu ("···"): an icon-only outline pill at the end of the top bar (desktop) or the round button top right (phone). Desktop: a 240 float card under it (radius/search, shadow/float, hairline) with Switch library (chevron), Open a file, Export edits (count; only when there are edits). Phone: a bottom sheet with Add websites, Export, Sort, Switch library, Open a file, Export edits; the row's More filters then takes the filter icon.
+- Save bar (local only): drawn like the selection bar: "3 changes, not saved", Discard (bar pill), Save (on-ink pill). Stacks above the selection bar when both show.
+- More filters: the same 440 drawer as Edit several. Your row first (the pinned pills with ×, drag to reorder, Reset row), then Show, Format, Layout, Type style, Light or dark, Shape, Density, Led by, Project, Tags, each pills with counts; a hovered pill shows + to pin it. Foot: count, Clear, Show N.
+- Add websites: the same drawer. Addresses one per line (a why after a tab), a Why for all, a muted line on what happens next in this mode, a black Add N sites.
+- Review card page: on a To review card the actions start with Like (black) and No (outline), Agent picked with Keep and Remove; no star until it is kept; a muted line under the meta says where and why it was found. Answering goes to the next card in the tab.
+- Badge: NEW, CLIP, PICKED (an Agent picked card on the wall; PICKED takes NEW's place, CLIP sits beside).
 - Empty and error: a serif line (type/section), one muted sentence, one pill, centred on the ground under the bars.
 - Card page: split. Left, the picture on a large mat (sticky on desktop). Right, the name, where it is from, actions, then Why, Tags, Parts, Layout / Type / Move, Projects, Measured. Then More like this as a wall. On a phone, picture first, panel below.
 - Card page scroll: the whole page scrolls as one. The bars step aside on scroll down and return on scroll up, as on the library. On desktop the picture's mat stays pinned under the bars while the panel scrolls beside it, and lets go when the panel ends; More like this follows at full width. On a phone nothing is pinned: picture, panel, then More like this. There is no bottom bar.
@@ -242,6 +248,7 @@ Contrast (scripts/contrast.mjs, at AA):
 - 2026-12-02: Empty, Loading and Error drawn on the desktop library only; the phone uses the same message, centred — the layout does not change by device.
 - 2026-12-02: the Cover is the mark, the name and one grey line; the identity board lives on its own Identity page — Jon.
 - 2026-12-02: every frame on Screens — Library marked Ready; the filter-row edge shadow made stronger first — Jon.
+- 2026-12-02: the pieces the first frames lacked (menu, save bar, More filters, Add websites, review card page, PICKED badge) drawn as Draft frames from the Plan grilling — Jon's answers; Export stays one press, no panel.
 
 ## Do not
 - A brand accent colour, gradients, or coloured tags.
