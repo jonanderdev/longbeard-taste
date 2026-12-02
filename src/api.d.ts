@@ -72,8 +72,12 @@ export interface Taste {
   dir: string;
   info(): { dir: string; references: number; new: number; starred: number; live_sites: number; kinds: Record<string, number>; parts: Record<string, number>; untagged: number; parts_to_look_at: number };
   vocabulary(): { kinds: Kind[]; formats: string[]; parts: Record<Part, string>; categories: string[]; tags: { word: string; field: string; means: string; about: boolean }[] };
-  /** q: free words that must all be found; ranks by relevance when given, else newest first. */
-  find(query?: Filter & { q?: string; limit?: number; offset?: number; sort?: "new" | "old" }): { total: number; offset: number; cards: Ref[] };
+  /** q: free words that must all be found. ask: plain words, ranked by how many are found (at least
+   * one); context: what the project is, only lifts what shares its words. Ranks by relevance when
+   * there are words, else newest first. */
+  find(query?: Filter & { q?: string; ask?: string; context?: string; limit?: number; offset?: number; sort?: "new" | "old" }): { total: number; offset: number; cards: Ref[] };
+  /** More like one reference: shared parts and tags, then kind, layout, type and looks. */
+  similar(id: string, query?: Filter & { limit?: number }): { of: Ref; total: number; cards: Ref[] };
   /** One reference with its whole record (schema/card.schema.json). */
   get(id: string): Ref & { record: object };
   /** The picture to look at, base64. */

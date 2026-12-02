@@ -2,7 +2,7 @@
   "mcpServers": {
     "taste": {
       "command": "node",
-      "args": ["bin/mcp.mjs"]
+      "args": ["bin/mcp.mjs", "--curate"]
     }
   }
 }

@@ -3,6 +3,20 @@
 What a person running Taste can do in each version. A site built from a library repo fetches one
 of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the changes.
 
+## Unreleased
+
+- The MCP server serves three tools by default, the ones an agent building something needs:
+  `taste_find`, `taste_get` and the new `taste_similar`. The curation tools (info, vocabulary,
+  to_tag, look, propose, add, edit, inbox, export) come with `--curate` (or `TASTE_CURATE=1`);
+  this repo's `.mcp.json` starts it that way. If you added Taste to another project with
+  `claude mcp add` and want every tool there, add `--curate`.
+- Find takes plain words: `ask` ("playful services section"), ranked by how much of it a
+  reference has, small words left out, a part's other names read as the part ("menu" is nav).
+  `context` ("a bakery") only lifts the references that share its words. On the command line,
+  `find --ask … --context …`; `q` still needs every word.
+- More like this: `taste_similar` / `npm run -s taste -- similar <id>` / `similar(id)`, by shared
+  parts and tags, then kind, layout, type and looks.
+
 ## 0.4.0 — 2026-11-29
 
 - A card can carry its own clip: an MP4 in the library's `motion/` folder (`source.motion`), with
