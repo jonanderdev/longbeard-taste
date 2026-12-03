@@ -11,14 +11,14 @@
   --above:122px; /* everything over the count line: the top bar and the filter row */
   --shadow-float:0 1px 3px rgba(0,0,0,.1);--shadow-bar:0 10px 30px rgba(0,0,0,.22);
   --ease:cubic-bezier(.2,.7,.2,1);--t-hover:150ms ease;--t-rise:200ms ease;--t-bars:280ms var(--ease);--t-sheet:350ms var(--ease);--t-select:180ms var(--ease);
-  color-scheme:light;--edge-line:rgba(0,0,0,.12);
+  color-scheme:light;--edge-shadow:linear-gradient(to right,rgba(0,0,0,0),rgba(0,0,0,0.008) 30%,rgba(0,0,0,0.028) 60%,rgba(0,0,0,0.056) 85%,rgba(0,0,0,0.08));
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#111112;--mat:#1b1b1d;--mat-2:#262629;--chip:#262629;--ink:#ececea;--muted:#9d9d99;--line:#2c2c2f;--line-strong:#3a3a3e;
-  --on-ink:#111112;--on-ink-muted:#55554f;--bar-pill:#d6d6d2;--float:#303034;color-scheme:dark;--edge-line:rgba(0,0,0,.32)}}
+  --on-ink:#111112;--on-ink-muted:#55554f;--bar-pill:#d6d6d2;--float:#303034;color-scheme:dark;--edge-shadow:linear-gradient(to right,rgba(0,0,0,0),rgba(0,0,0,0.035) 30%,rgba(0,0,0,0.122) 60%,rgba(0,0,0,0.245) 85%,rgba(0,0,0,0.35))}}
 :root[data-theme="dark"]{
   --bg:#111112;--mat:#1b1b1d;--mat-2:#262629;--chip:#262629;--ink:#ececea;--muted:#9d9d99;--line:#2c2c2f;--line-strong:#3a3a3e;
-  --on-ink:#111112;--on-ink-muted:#55554f;--bar-pill:#d6d6d2;--float:#303034;color-scheme:dark;--edge-line:rgba(0,0,0,.32)}
+  --on-ink:#111112;--on-ink-muted:#55554f;--bar-pill:#d6d6d2;--float:#303034;color-scheme:dark;--edge-shadow:linear-gradient(to right,rgba(0,0,0,0),rgba(0,0,0,0.035) 30%,rgba(0,0,0,0.122) 60%,rgba(0,0,0,0.245) 85%,rgba(0,0,0,0.35))}
 @media (max-width:640px){:root{--edge:12px;--gap:6px;--r-brick:10px;--bar:58px;--row:58px;--above:164px}}
 
 *{box-sizing:border-box}
@@ -85,8 +85,8 @@ header.top{background:var(--bg);padding-top:env(safe-area-inset-top,0px)}
 .strip{display:flex;align-items:center;gap:var(--s-xs);height:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
 .strip::-webkit-scrollbar{display:none}
 .strip .pill{flex:none}
-/* The pills go under a soft shadow that ends in a hairline, both the pills' height (never past them) */
-.strip-wrap .edge{position:absolute;top:50%;right:0;height:34px;transform:translateY(-50%);width:24px;pointer-events:none;background:linear-gradient(to right,rgba(0,0,0,0),rgba(0,0,0,.08) 60%,rgba(0,0,0,.2));box-shadow:inset -1px 0 0 var(--edge-line);opacity:0}
+/* The pills go under a soft shadow, eased, no line; the pills' height (never past them) */
+.strip-wrap .edge{position:absolute;top:50%;right:0;height:34px;transform:translateY(-50%);width:32px;pointer-events:none;background:var(--edge-shadow);opacity:0}
 .strip-wrap[data-more] .edge{opacity:1}
 .row .divider{flex:none;width:1px;height:18px;background:var(--line)}
 .strip .divider{height:20px}

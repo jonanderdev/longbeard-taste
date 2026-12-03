@@ -3,7 +3,7 @@
 What a person running Taste can do in each version. A site built from a library repo fetches one
 of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the changes.
 
-## Unreleased
+## 0.7.0 — 2026-12-03
 
 - The dashboard is redrawn as a wall: your pictures at their own shape, edge to edge in columns
   (two, three or four, your pick; five on a very wide screen; two on a phone), each on the same
