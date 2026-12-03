@@ -9,7 +9,13 @@ function onlyPart() {
 }
 function emptyMessage() {
   const part = onlyPart();
-  if (part) { const name = partName(part); return { title: `Nothing with ${/^[aeiou]/i.test(part) ? "an" : "a"} ${name.toLowerCase()} yet`, line: `Cards you tag with the ${name} part show here.`, action: "Show everything", onAction: clearFilters }; }
+  if (part) {
+    const name = partName(part);
+    // A pill for a picture state (the row's Menu: a menu shown open), not a part you tag.
+    const state = !S.lib?.parts?.[part] && STATE_NAMES[part];
+    const line = state ? `Cards with a "${state.toLowerCase()}" picture show here.` : `Cards you tag with the ${name} part show here.`;
+    return { title: `Nothing with ${/^[aeiou]/i.test(part) ? "an" : "a"} ${name.toLowerCase()} yet`, line, action: "Show everything", onAction: clearFilters };
+  }
   if (filtersOn()) return { title: "Nothing matches", line: `No card in ${TABS.find(([k]) => k === S.F.tab)[1]} has all of that.`, action: "Show everything", onAction: clearFilters };
   if (S.F.tab === "review") return { title: "Nothing to review", line: "Finds from a search wait here until you like them.", action: "Show the library", onAction: () => setFilter({ tab: "library" }) };
   if (S.F.tab === "picked") return { title: "Nothing picked yet", line: "The daily run's picks show here, each one click to keep or remove.", action: "Show the library", onAction: () => setFilter({ tab: "library" }) };

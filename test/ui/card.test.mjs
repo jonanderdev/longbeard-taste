@@ -271,16 +271,16 @@ describe("a card's own page", { skip, timeout: 240000 }, () => {
     await page.keyboard.press("Enter");
     await button(page, "Like").click();
     await page.waitForSelector(".card-page[data-id='0023']");
-    assert.equal(await page.textContent(".toast"), "Liked. 3 left.");
+    assert.equal(await page.textContent(".toast"), "Liked. 3 left. Save to bring it in.");
     await button(page, "No").click();
     await page.waitForSelector(".card-page[data-id='0024']");
-    assert.equal(await page.textContent(".toast"), "No. 2 left.");
+    assert.equal(await page.textContent(".toast"), "No. 2 left. Save to take it out.");
     await button(page, "No").click();
     await page.waitForSelector(".card-page[data-id='0025']");
     // The last one: back to the tab.
     await button(page, "Like").click();
     await page.waitForSelector(".card-page", { state: "detached" });
-    assert.equal(await page.textContent(".toast"), "Liked. 0 left.");
+    assert.equal(await page.textContent(".toast"), "Liked. 0 left. Save to bring it in.");
     assert.equal(await page.$eval(".tab[aria-current]", (el) => el.dataset.tab), "review");
     assert.equal(await page.$eval(".tab[data-tab=review] .n", (el) => el.textContent), "0");
     // Liked ones are in the library, with the tag; the noes are in no tab (kept, marked removed).
@@ -321,10 +321,10 @@ describe("a card's own page", { skip, timeout: 240000 }, () => {
     assert.equal(await page.textContent(".card-page .found"), "Found on Example Gallery, award: matches the starred cards");
     await button(page, "Keep").click();
     await page.waitForSelector(".card-page[data-id='0020']");
-    assert.equal(await page.textContent(".toast"), "Kept. 2 left.");
+    assert.equal(await page.textContent(".toast"), "Kept. 2 left. Save to bring it in.");
     await button(page, "Remove").click();
     await page.waitForSelector(".card-page[data-id='0021']");
-    assert.equal(await page.textContent(".toast"), "Removed. 1 left.");
+    assert.equal(await page.textContent(".toast"), "Removed. 1 left. Save to take it out.");
     await button(page, "Back").click();
     await page.waitForSelector(".card-page", { state: "detached" });
     assert.deepEqual((await bricks(page)).map((b) => b.id), ["0021"]);

@@ -324,13 +324,13 @@ describe("selecting cards and Edit several", { skip, timeout: 240000 }, () => {
     assert.deepEqual((await actions(page)).slice(0, 2), ["Keep", "Drop"]);
     await cardButton(page, "Keep").click();
     await page.waitForSelector(".card-page[data-id='0006']");
-    assert.equal(await page.textContent(".toast"), "Kept. 2 new left.");
+    assert.equal(await page.textContent(".toast"), "Kept. 2 new left. Save to bring it in.");
     await cardButton(page, "Drop").click();
     await page.waitForSelector(".card-page[data-id='0010']");
-    assert.equal(await page.textContent(".toast"), "Dropped. 1 new left.");
+    assert.equal(await page.textContent(".toast"), "Dropped. 1 new left. Save to take it out.");
     await cardButton(page, "Keep").click();
     await page.waitForSelector(".card-page", { state: "detached" });
-    assert.equal(await page.textContent(".toast"), "Kept. 0 new left.");
+    assert.equal(await page.textContent(".toast"), "Kept. 0 new left. Save to bring it in.");
     const wall = await bricks(page);
     assert.deepEqual(wall.find((b) => b.id === "0002").badges, []);
     assert.equal(wall.find((b) => b.id === "0006"), undefined, "dropped: marked removed");

@@ -6,11 +6,14 @@
 // answering moves to the next card in that tab.
 
 // ------------------------------------------------------------------------------------ routing
-// The hash: #card/<id> opens a card, anything else is the wall. Opening a card from the wall pushes
-// one entry (its depth in history.state); stepping with ‹ › replaces it, so Back is always the wall.
+// The hash: #card/<id> opens a card, anything else is the wall. Opening a card pushes one entry (its
+// depth in history.state, and whether the wall's entry is underneath); stepping with ‹ › replaces it.
+// Back goes down to the wall's entry when there is one, else turns this entry into the wall (a card
+// opened from its address): Back always reaches the wall.
 const cardOfHash = () => { const m = location.hash.match(/^#card\/(.+)$/); return m ? decodeURIComponent(m[1]) : null; };
 S.card = cardOfHash();
 try { history.scrollRestoration = "manual"; } catch { /* the browser restores it, near enough */ }
+if (S.card != null && !history.state) history.replaceState({ depth: 0, wall: false }, "", location.href);
 function route() {
   const id = cardOfHash();
   if (id === S.card) return;
@@ -21,12 +24,14 @@ window.addEventListener("popstate", route);
 window.addEventListener("hashchange", route);
 function goCard(id, { replace = false } = {}) {
   const depth = (history.state?.depth || 0) + (replace ? 0 : 1);
-  history[replace ? "replaceState" : "pushState"]({ depth: Math.max(1, depth) }, "", `#card/${encodeURIComponent(id)}`);
+  // From the wall, its entry is underneath; from a card, whatever that card had.
+  const wall = S.card == null || history.state?.wall === true;
+  history[replace ? "replaceState" : "pushState"]({ depth: Math.max(1, depth), wall }, "", `#card/${encodeURIComponent(id)}`);
   route();
 }
 function goWall() {
   const d = history.state?.depth || 0;
-  if (S.card != null && d > 0) return history.go(-d);
+  if (S.card != null && d > 0 && history.state?.wall) return history.go(-d);
   history.replaceState(null, "", location.pathname + location.search);
   route();
 }
@@ -121,8 +126,10 @@ function answer(r, how) {
   const [status, word] = ANSWERS[how];
   // A new card kept keeps its tags, and the parts proposed for it, as yours.
   edit(r.id, fresh && status === "active" ? { status, tags: r.tags, ...(r.parts.length && !r.parts_yours ? { parts: r.parts } : {}) } : { status });
+  if (status === "removed") { S.selected.delete(String(r.id)); saveSelected(); }
   const left = [...S.rows.values()].filter(inView).length;
-  toast(`${word}. ${fmt(left)} ${fresh ? "new " : ""}left.`);
+  const save = S.mode === "local" ? (status === "removed" ? " Save to take it out." : " Save to bring it in.") : "";
+  toast(`${word}. ${fmt(left)} ${fresh ? "new " : ""}left.${save}`);
   if (next) return goCard(next.id, { replace: true });
   S.F = { ...S.F, tab };
   goWall();
@@ -153,7 +160,7 @@ function pictures(r) {
   const parts = S.lib?.parts || {};
   const lead = leadPicture(r);
   const out = [];
-  const states = r.states || [];
+  const states = statesOf(r);
   const crops = states.filter((s) => parts[s.k] && !/\.mp4$/i.test(s.file));
   for (const s of [...crops.filter((s) => s.k === lead.part), ...crops.filter((s) => s.k !== lead.part)]) out.push({ k: s.k, label: partName(s.k), src: stateSrc(s.file), crop: true });
   for (const s of states.filter((s) => !parts[s.k])) {
@@ -312,7 +319,7 @@ function Panel({ r }) {
     </div>
     <div class="field">
       <label class="lab" for="card-why">Why</label>
-      <textarea id="card-why" class="why" rows="2" readonly=${!ed} placeholder="The move that makes it work" value=${r.why} onInput=${(e) => edit(r.id, { why: e.currentTarget.value })}></textarea>
+      <textarea id="card-why" class="why" rows="2" readonly=${!ed} placeholder="The move that makes it work" value=${r.why} onInput=${(e) => edit(r.id, { why: e.currentTarget.value }, { typing: true })} onBlur=${saveTyped}></textarea>
     </div>
     <div class="field">
       <${ed ? "label" : "span"} class="lab" for=${ed ? "card-tag" : null}>Tags${!r.yours && r.tags.length ? " · proposed by looking" : ""}<//>

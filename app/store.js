@@ -28,6 +28,7 @@ const S = {
   libraries: [],             // local: other libraries the server knows
   opened: [],                // libraries opened from files: { name, view }
   home: null,                // the library and mode before a file was opened
+  fromFile: false,           // the library shown was opened from a file (no states/ beside it)
   note: "",                  // a message about this mode that overrides the computed one
   db: null, downloads: null, // cloud: the page's store and downloads
   selected: new Set(ls.get("taste.selected", []).map(String)),
@@ -73,11 +74,15 @@ const picOf = (r, big) => (r.pic ? r.pic : S.thumbs[r.id] ? S.thumbs[r.id] : S.l
 // (the hero first, else the first part), shown at its own shape; else its picture.
 const leadPicture = (r) => {
   const parts = S.lib?.parts || {};
-  const crops = (r.states || []).filter((s) => parts[s.k] && !/\.mp4$/i.test(s.file));
+  const crops = statesOf(r).filter((s) => parts[s.k] && !/\.mp4$/i.test(s.file));
   const crop = crops.find((s) => s.k === "hero") || crops[0];
   return crop ? { src: stateSrc(crop.file), part: crop.k } : { src: picOf(r), part: null };
 };
-// An Agent picked card's other states: its pictures sit in pictures/ (served) or states/ (baked).
+// A card's other pictures (part crops, phone, menu, scroll) sit in pictures/ (served) or states/
+// (a cloud page, a private copy). A library opened from a file, or a hosted page's own library,
+// has no states/ beside it: there a card shows only its own picture.
+const hasStates = () => !S.fromFile && !(S.mode === "static" && !window.TASTE_BAKED);
+const statesOf = (r) => (hasStates() ? r.states || [] : []);
 const stateSrc = (file) => (S.mode === "local" ? `pictures/${encodeURIComponent(file.replace(/\.\w+$/, ""))}` : `states/${encodeURIComponent(file)}`);
 
 // This browser's own store (static mode): the library file you opened and your edits, kept
@@ -126,13 +131,22 @@ function rebuildRows() {
 // Claude page in the page's store: nothing to press, nothing lost on a reload. Locally it waits in the
 // save bar for Save (writing the library is the owner's call).
 const savesAsMade = () => S.mode === "static" || (S.mode === "cloud" && !!S.db);
-function edit(id, patch) {
+// typing: a field that edits as you type (Why): the page follows each key, the save waits for a
+// pause or for the field to let go (saveTyped), so a store is not written once per key.
+let typedT;
+function edit(id, patch, { typing = false } = {}) {
   if (!editable()) return toast(READ_ONLY);
   S.pending.set(id, { ...(S.pending.get(id) || { id }), ...patch });
   rebuildRows();
   changed();
-  if (savesAsMade()) save({ quiet: true });
+  clearTimeout(typedT);
+  if (!savesAsMade()) return;
+  if (typing) typedT = setTimeout(saveTyped, 1500);
+  else save({ quiet: true });
 }
+function saveTyped() { clearTimeout(typedT); if (savesAsMade() && S.pending.size) save({ quiet: true }); }
+window.addEventListener("pagehide", saveTyped);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveTyped(); });
 // One change to many cards at once (the selection's Edit and Remove): one render, one save.
 function editMany(ids, patchOf) {
   if (!editable()) return toast(READ_ONLY);
@@ -296,7 +310,8 @@ async function save({ quiet = false } = {}) {
       if (!res.ok) throw new Error(out.error || res.statusText);
       S.lib = out.view;
       S.base = new Map(S.lib.cards.map((r) => [r.id, r]));
-      S.pending = new Map();
+      // Only what went out leaves the save bar: an edit made while saving waits, on the new base.
+      for (const e of edits) if (S.pending.get(e.id) === e) S.pending.delete(e.id);
       rebuildRows();
       changed();
       toast(`Saved ${plural(out.result.cards.length, "card", "cards")} to the library.${out.result.warnings.length ? ` ${out.result.warnings.join("; ")}` : ""}`, 7000);
@@ -436,13 +451,14 @@ async function openFile(file) {
     if (S.pending.size) toast("Your unsaved changes in the other library were set aside.");
     if (!S.home) S.home = { lib: S.lib, mode: S.mode };
     S.mode = "file";
+    S.fromFile = true;
     useView(v);
   } catch (e) { toast(`Could not open ${file.name}: ${e.message}`); }
 }
 // Switch library (the "···" menu): another the server knows (local), a file opened before, or back home.
 function switchLibrary(key) {
-  if (key.startsWith("file:")) { S.mode = "file"; return useView(S.opened[+key.slice(5)].view); }
-  if (S.home && S.mode === "file") { S.mode = S.home.mode; useView(S.home.lib); if (key === (new URLSearchParams(location.search).get("lib") || "")) return; }
+  if (key.startsWith("file:")) { S.mode = "file"; S.fromFile = true; return useView(S.opened[+key.slice(5)].view); }
+  if (S.home && S.mode === "file") { S.mode = S.home.mode; S.fromFile = false; useView(S.home.lib); if (key === (new URLSearchParams(location.search).get("lib") || "")) return; }
   if (S.mode === "local") {
     if (S.pending.size) return toast("Save or discard your changes first.");
     location.search = key ? `?lib=${encodeURIComponent(key)}` : "";
@@ -474,7 +490,7 @@ function pick(id, { shift = false, list = null } = {}) {
   toggleSelected(id);
   if (S.selected.has(id)) lastPicked = id;
 }
-const selecting = () => S.selected.size > 0;
+const selecting = () => selectedIds().length > 0;
 function selectAll(list) { for (const r of list) S.selected.add(String(r.id)); saveSelected(); changed(); }
 function clearSelected() { S.selected = new Set(); lastPicked = null; saveSelected(); changed(); }
 // The selected cards still in the library (a removed one drops out of every count).
@@ -491,14 +507,14 @@ function removeCards(ids) {
 
 // What Claude gets: the links and your whys, which any agent can use, and the ids, which an agent
 // with your Taste library exports as a references folder.
-function selectedText(ids = [...S.selected]) {
+function selectedText(ids = selectedIds()) {
   const refs = ids.map((id) => S.base.get(id) || S.rows.get(id)).filter(Boolean);
   const lines = refs.map((r) => `- ${r.site || r.link || "(no link)"}${r.why ? ` — ${r.why}` : ""} [${r.id}]`);
   return [`References I picked from my Taste library (${refs.length}):`, ...lines, "", `Taste ids: ${refs.map((r) => r.id).join(",")}`, `(With Taste: taste_export with these ids, or npm run -s taste -- export --ids ${refs.map((r) => r.id).join(",")} --out <dir>)`].join("\n");
 }
 // Copy for Claude: true when it reached the clipboard; else the caller shows the text to copy by hand.
 async function copySelected() {
-  try { await navigator.clipboard.writeText(selectedText()); toast(`Copied ${S.selected.size} references. Paste them to Claude.`); return true; }
+  try { await navigator.clipboard.writeText(selectedText()); toast(`Copied ${selectedIds().length} references. Paste them to Claude.`); return true; }
   catch { return false; }
 }
 
