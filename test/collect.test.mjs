@@ -76,7 +76,7 @@ test("a press that changes nothing on screen is not a menu", async () => {
     writeFileSync(file, "jpg");
     return null;
   };
-  const r = await pickSites(lib, [{ site: "https://gate.example/" }], { shoot, now: NOW });
+  const r = await pickSites(lib, [{ site: "https://gate.example/", states: ["phone", "menu"] }], { shoot, now: NOW });
   assert.deepEqual(r.states["0001"], ["phone"]);
 });
 
@@ -93,7 +93,7 @@ test("a pick goes straight in, marked, with its states; keeping makes it yours; 
     return null;
   };
   const clip = (frames, file) => { writeFileSync(file, "mp4"); return null; };
-  const r = await pickSites(lib, [{ site: "https://pick.example/", link: "https://awards.example/w/pick", from: "Awards", signal: { type: "award" }, why: "type set huge over a grid" }], { run: "daily-2026-12-02", shoot, clip, now: NOW });
+  const r = await pickSites(lib, [{ site: "https://pick.example/", link: "https://awards.example/w/pick", from: "Awards", signal: { type: "award" }, why: "type set huge over a grid", states: ["phone", "menu", "scroll"] }], { run: "daily-2026-12-02", shoot, clip, now: NOW });
   assert.deepEqual(r.picked, ["0001"]);
   const c = lib.cards.get("0001");
   assert.equal(c.status, "active");
@@ -114,6 +114,21 @@ test("a pick goes straight in, marked, with its states; keeping makes it yours; 
   assert.match(again.known[0], /removed/);
 });
 
+test("a pick keeps only the states asked for: none by default, an entry clip when asked", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "taste-lib-"));
+  const lib = { dir, cards: new Map(), state: { schema: 1, next: null } };
+  const shot = [];
+  const shoot = async (url, file, how) => { shot.push(how); if (!how.frames) writeFileSync(file, "jpg"); return null; };
+  const clip = (frames, file) => { writeFileSync(file, "mp4"); return null; };
+  const r = await pickSites(lib, [{ site: "https://plain.example/" }], { shoot, clip, now: NOW });
+  assert.deepEqual(r.states["0001"], []);
+  assert.equal(lib.cards.get("0001").source.states, undefined);
+  assert.equal(shot.length, 1, "only the full page");
+  const e = await pickSites(lib, [{ site: "https://moves.example/", states: ["entry"] }], { shoot, clip, now: NOW });
+  assert.deepEqual(lib.cards.get(e.picked[0]).source.states, { entry: `${e.picked[0]}-entry.mp4` });
+  assert.equal(shot.at(-1).scroll, undefined, "entry records the page arriving, no scroll");
+});
+
 test("a listing page gives its item links once each, in page order, and a source's part rides on its rows", async () => {
   const html = `<a href="/hero/one">1</a><a href="/hero/two?x=1">2</a><a href="/hero/one">1 again</a><a href="/hero/">all</a><a href="https://other.example/hero/x">off</a>`;
   assert.deepEqual(linkItems(html, { match: "/hero/", base: "https://heroes.example/" }).map((r) => r.link), ["https://heroes.example/hero/one", "https://heroes.example/hero/two"]);
@@ -127,7 +142,7 @@ test("a pick keeps the parts it is good at as crops on its one card, in page ord
   const dir = mkdtempSync(join(tmpdir(), "taste-lib-"));
   const lib = { dir, cards: new Map(), state: { schema: 1, next: null } };
   const shoot = async (url, file, how) => { if (how.frames || how.click) return "no"; writeFileSync(file, "jpg"); return null; };
-  await pickSites(lib, [{ site: "https://parts.example/" }], { shoot, now: NOW });
+  await pickSites(lib, [{ site: "https://parts.example/", states: ["phone"] }], { shoot, now: NOW });
   const cut = (src, dest) => { writeFileSync(dest, "crop"); return null; };
   const parts = { hero: "", gallery: "", footer: "", mobile: "" };
   let r = cropParts(lib, "0001", [{ part: "footer", top: 90, bottom: 100 }, { part: "hero", top: 0, bottom: 12 }, { part: "mobile", top: 0, bottom: 5 }, { part: "hero", top: 40, bottom: 30 }], { parts, cut });

@@ -17,8 +17,8 @@
 //   add <url> [<url> …] [--why "…"]
 //   inbox <candidates.tsv|.json> [--project <name>]   candidates found elsewhere, into To review
 //        (Long Beard's candidates.tsv: title, thumbnail, link, source, meta, and optionally a live site to capture)
-//   pick <picks.json> [--run daily-<date>]   Agent picked: live sites straight in, marked, with phone,
-//        menu-open and scroll states ([{ site, link?, from, signal?, why?, title?, menu? }])
+//   pick <picks.json> [--run daily-<date>]   Agent picked: live sites straight in, marked, with
+//        the states worth keeping ([{ site, link?, from, signal?, why?, title?, menu?, states?: [phone|menu|entry|scroll] }])
 //   crops <file>      [{ id, part, top, bottom }]: cut the parts a picked page is good at (percent of its height)
 //   report --run daily-<date> --dir <crops dir> [--html report.html] [--md pr.md --base <url prefix of dir>]
 //        the run's picks as pictures: a page, and Markdown for the pull request

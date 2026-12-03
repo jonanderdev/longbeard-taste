@@ -8,6 +8,9 @@ of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the chan
 - A picked site leads with the parts it is good at: `crops` cuts them from its full page (a hero,
   a gallery, a post, a footer), one card per site, kept in `source.states` by part and shown before
   the phone, menu and scroll views. The report leads with the first one.
+- A pick keeps only the states worth keeping, named in its row (`states`: phone, menu, entry,
+  scroll), none by default; `entry` is a new clip of the page arriving. The menu and motion
+  captures answer a cookie notice first, so its blur no longer hides the menu or the scroll.
 
 ## 0.6.1 — 2026-12-02
 
