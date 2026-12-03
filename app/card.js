@@ -179,9 +179,10 @@ function Mat({ r, steps }) {
   const all = useMemo(() => pictures(r), [r]);
   const [k, setK] = useState(all[0]?.k);
   const cur = all.find((p) => p.k === k) || all[0];
-  const known = cur && (cur.q || measured.get(cur.src));
-  const [q, setQ] = useState(known || null);
-  useEffect(() => setQ(known || null), [cur?.src]);
+  // Its shape, known from the library (or once measured): the picture's box is sized before it loads.
+  const [, setQ] = useState(null);
+  const q = (cur && (cur.q || measured.get(cur.src))) || null;
+  const sized = q ? { class: "pic sized", style: `--q:${q}` } : { class: "pic" };
   const long = !!q && q > TALLEST;
   const onLoad = (e) => {
     const el = e.currentTarget;
@@ -191,8 +192,8 @@ function Mat({ r, steps }) {
     setQ(h / w);
   };
   const view = !cur ? null : cur.clip
-    ? html`<video class="pic" src=${cur.clip === true ? cur.src : cur.clip} poster=${cur.poster || null} autoplay loop muted playsinline onLoadedMetadata=${onLoad}></video>`
-    : html`<img class="pic" key=${cur.src} ref=${shown} src=${cur.src} alt="" decoding="async" onLoad=${(e) => { e.currentTarget.classList.add("in"); onLoad(e); }} />`;
+    ? html`<video key=${cur.src} ...${sized} src=${cur.clip === true ? cur.src : cur.clip} poster=${cur.poster || null} autoplay loop muted playsinline onLoadedMetadata=${onLoad}></video>`
+    : html`<img key=${cur.src} ...${sized} ref=${shown} src=${cur.src} alt="" decoding="async" onLoad=${(e) => { e.currentTarget.classList.add("in"); onLoad(e); }} />`;
   return html`<div class=${cx("mat", long && "long")} data-k=${cur?.k}>
     <div class="view">${view}</div>
     <div class="mat-bar">

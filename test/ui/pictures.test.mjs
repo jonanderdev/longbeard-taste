@@ -54,4 +54,30 @@ describe("pictures", { skip, timeout: 300000 }, () => {
     assert.deepEqual(page.errors, []);
     await page.context().close();
   });
+  test("a card's page holds its picture's or clip's box before it loads, desktop and phone", async () => {
+    for (const [width, height] of [[1440, 900], [390, 844]]) for (const id of ["0026", "0005"]) {
+      const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
+      let hold = true;
+      const waiting = [];
+      await context.route(/\/(pictures|motion)\//, async (route) => {
+        if (hold) await new Promise((ok) => waiting.push(ok));
+        return route.continue();
+      });
+      const page = await open(browser, null, { context });
+      await page.goto(`${local.url}#card/${id}`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector(`.card-page[data-id='${id}'] .mat .pic`);
+      await page.waitForTimeout(300);
+      const box = () => page.$eval(".mat .view .pic", (el) => { const b = el.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; });
+      const before = await box();
+      assert.ok(before[0] > 50 && before[1] > 50, `${width} ${id}: a box before loading, ${before}`);
+      hold = false;
+      waiting.splice(0).forEach((ok) => ok());
+      await page.waitForFunction(() => { const el = document.querySelector(".mat .view .pic"); return el.tagName === "VIDEO" ? el.readyState >= 1 : el.complete; });
+      await page.waitForTimeout(300);
+      const after = await box();
+      assert.ok(Math.abs(after[0] - before[0]) <= 2 && Math.abs(after[1] - before[1]) <= 2, `${width} ${id}: ${before} then ${after}`);
+      assert.deepEqual(page.errors, []);
+      await context.close();
+    }
+  });
 });

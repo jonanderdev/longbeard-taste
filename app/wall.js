@@ -10,6 +10,7 @@ const measured = new Map(); // picture address → height / width, once it loads
 const shapeOf = (r, lead = leadPicture(r)) => lead.q || measured.get(lead.src) || null;
 // A picture fades in once it has loaded (its place is already held), and at once when it already was.
 const shown = (el) => { if (el && el.complete && el.naturalWidth) el.classList.add("in"); };
+const fadeIn = (e) => e.currentTarget.classList.add("in");
 const shownShape = (q, crop) => (crop ? q || UNKNOWN : Math.min(q || UNKNOWN, TALLEST));
 const isClip = (r) => !!r.anim;
 const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -120,7 +121,7 @@ function Brick({ r, list }) {
   };
   return html`<div class=${cx("brick", long && "long", r.star && "starred", on && "selected")} data-part=${lead.part} data-changed=${isChanged(r.id) || null} ref=${ref} data-id=${r.id} style=${`aspect-ratio: 1 / ${shownShape(shape, lead.part)}`} ...${touch}>
     ${src && html`<img class="pic" key=${src} ref=${shown} src=${src} alt="" loading="lazy" decoding="async" onLoad=${onLoad} />`}
-    ${clip && playing && (/\.mp4($|\?)/i.test(r.anim) ? html`<video class="pic" src=${r.anim} autoplay loop muted playsinline aria-hidden="true"></video>` : html`<img class="pic" src=${r.anim} alt="" />`)}
+    ${clip && playing && (/\.mp4($|\?)/i.test(r.anim) ? html`<video class="pic clip" src=${r.anim} autoplay loop muted playsinline aria-hidden="true" onLoadedData=${fadeIn}></video>` : html`<img class="pic clip" ref=${shown} src=${r.anim} alt="" onLoad=${fadeIn} />`)}
     <span class="edge"></span>
     <a class="open" href=${`#card/${encodeURIComponent(r.id)}`} aria-label=${label} onClick=${open}></a>
     <${Badges} r=${r} />
