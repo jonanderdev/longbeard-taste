@@ -17,6 +17,7 @@
 //   npm run dashboard -- --file <path>     the library as one file that page opens (pictures by address,
 //                                          live sites' captures inside)
 import { createServer } from "node:http";
+import { shapeOfFile } from "../src/imagesize.mjs";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, join, resolve } from "node:path";
@@ -78,7 +79,8 @@ function copyStates(view, out, ff) {
   const lib = dirOf("");
   for (const r of view.cards) {
     if (!r.states?.length) continue;
-    r.states = r.states.filter(({ file }) => {
+    r.states = r.states.filter((st) => {
+      const { file } = st;
       const clip = /\.mp4$/i.test(file);
       const src = join(lib, clip ? "motion" : "pictures", file);
       if (!existsSync(src)) return false;
@@ -87,6 +89,8 @@ function copyStates(view, out, ff) {
       if (!clip && ff) spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", src, "-vf", "scale=480:-2,crop=480:'min(ih,1400)':0:0", "-q:v", "4", dest]);
       if (!existsSync(dest)) writeFileSync(dest, readFileSync(src));
       n++;
+      // The shape of the copy that is served (a small copy is cut at 1400 high).
+      if (!clip) st.q = shapeOfFile(dest) || st.q;
       return true;
     });
   }
@@ -107,7 +111,7 @@ function fileView({ clips = false } = {}) {
     if (!clips) delete r.states;
     if (r.thumb) continue;
     const f = own.find((x) => x.replace(/\.\w+$/, "") === r.id);
-    if (f) { r.pic = dataUri(cardPicture(join(picDir, f), r.id, ff)); inside++; }
+    if (f) { const p = cardPicture(join(picDir, f), r.id, ff); r.pic = dataUri(p); r.q = shapeOfFile(p) || r.q; inside++; }
   }
   return { view, inside };
 }
@@ -235,7 +239,7 @@ if (args.includes("--build")) {
   let size = 0;
   for (const r of view.cards) {
     let path = r.thumb ? join(dir, `${r.id}.jpg`) : own.find((f) => f.replace(/\.\w+$/, "") === r.id) && join(picDir, own.find((f) => f.replace(/\.\w+$/, "") === r.id));
-    if (path && !r.thumb) path = cardPicture(path, r.id, ff);
+    if (path && !r.thumb) { path = cardPicture(path, r.id, ff); r.q = shapeOfFile(path) || r.q; }
     if (!path || !existsSync(path)) continue;
     const u = dataUri(path);
     if (size + u.length > 3_000_000) chunks.push({}), (size = 0);

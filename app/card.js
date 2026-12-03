@@ -162,14 +162,14 @@ function pictures(r) {
   const out = [];
   const states = statesOf(r);
   const crops = states.filter((s) => parts[s.k] && !/\.mp4$/i.test(s.file));
-  for (const s of [...crops.filter((s) => s.k === lead.part), ...crops.filter((s) => s.k !== lead.part)]) out.push({ k: s.k, label: partName(s.k), src: stateSrc(s.file), crop: true });
+  for (const s of [...crops.filter((s) => s.k === lead.part), ...crops.filter((s) => s.k !== lead.part)]) out.push({ k: s.k, label: partName(s.k), src: stateSrc(s.file), crop: true, q: s.q || null });
   for (const s of states.filter((s) => !parts[s.k])) {
     const clip = /\.mp4$/i.test(s.file);
-    out.push({ k: s.k, label: STATE_NAMES[s.k] || fieldName(s.k), src: clip ? `motion/${s.file}` : stateSrc(s.file), clip });
+    out.push({ k: s.k, label: STATE_NAMES[s.k] || fieldName(s.k), src: clip ? `motion/${s.file}` : stateSrc(s.file), clip, q: s.q || null });
   }
   const own = picOf(r, true);
   const anim = r.anim && !calm.matches ? r.anim : null;
-  if (own || anim) out.push({ k: "page", label: r.kind === "site" || r.kind === "app" ? "Full page" : "Picture", src: anim && !/\.mp4($|\?)/i.test(anim) ? anim : own, clip: anim && /\.mp4($|\?)/i.test(anim) ? anim : null, poster: own, whole: true });
+  if (own || anim) out.push({ k: "page", label: r.kind === "site" || r.kind === "app" ? "Full page" : "Picture", src: anim && !/\.mp4($|\?)/i.test(anim) ? anim : own, clip: anim && /\.mp4($|\?)/i.test(anim) ? anim : null, poster: own, whole: true, q: r.w && r.h ? r.h / r.w : r.q || null });
   return out;
 }
 
@@ -179,7 +179,7 @@ function Mat({ r, steps }) {
   const all = useMemo(() => pictures(r), [r]);
   const [k, setK] = useState(all[0]?.k);
   const cur = all.find((p) => p.k === k) || all[0];
-  const known = cur && (cur.whole && r.w && r.h ? r.h / r.w : measured.get(cur.src));
+  const known = cur && (cur.q || measured.get(cur.src));
   const [q, setQ] = useState(known || null);
   useEffect(() => setQ(known || null), [cur?.src]);
   const long = !!q && q > TALLEST;
@@ -192,7 +192,7 @@ function Mat({ r, steps }) {
   };
   const view = !cur ? null : cur.clip
     ? html`<video class="pic" src=${cur.clip === true ? cur.src : cur.clip} poster=${cur.poster || null} autoplay loop muted playsinline onLoadedMetadata=${onLoad}></video>`
-    : html`<img class="pic" src=${cur.src} alt="" decoding="async" onLoad=${onLoad} />`;
+    : html`<img class="pic" key=${cur.src} ref=${shown} src=${cur.src} alt="" decoding="async" onLoad=${(e) => { e.currentTarget.classList.add("in"); onLoad(e); }} />`;
   return html`<div class=${cx("mat", long && "long")} data-k=${cur?.k}>
     <div class="view">${view}</div>
     <div class="mat-bar">
@@ -204,7 +204,7 @@ function Mat({ r, steps }) {
     </div>
     ${all.length > 1 && html`<div class="pics" role="group" aria-label="Pictures" data-crop>
       ${all.map((p) => html`<button key=${p.k} data-k=${p.k} aria-pressed=${p.k === cur.k} onClick=${() => setK(p.k)}>
-        <span class="thumb">${p.clip && !p.poster ? html`<video src=${p.src} muted playsinline preload="metadata"></video>` : html`<img src=${p.clip ? p.poster : p.src} alt="" loading="lazy" decoding="async" />`}</span>
+        <span class="thumb">${p.clip && !p.poster ? html`<video src=${p.src} muted playsinline preload="metadata"></video>` : html`<img src=${p.clip ? p.poster : p.src} alt="" loading="lazy" decoding="async" style=${p.q ? `width:${Math.round(Math.min(96, Math.max(36, 48 / p.q)))}px` : null} />`}</span>
         <span class="w">${p.label}</span>
       </button>`)}
     </div>`}

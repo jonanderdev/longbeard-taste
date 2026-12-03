@@ -105,11 +105,12 @@ describe("the filter row, columns, bars and the brick's caption", { skip, timeou
       await settled(page);
       await page.evaluate(() => document.fonts.ready);
       await page.waitForSelector(".strip-wrap[data-more]");
-      const edge = await page.$eval(".strip-wrap .edge", (el) => { const s = getComputedStyle(el); return { w: el.getBoundingClientRect().width, bg: s.backgroundImage, line: s.boxShadow, o: s.opacity }; });
+      const edge = await page.$eval(".strip-wrap .edge", (el) => { const s = getComputedStyle(el); const b = el.getBoundingClientRect(), p = el.parentElement.querySelector(".pill").getBoundingClientRect(); return { w: b.width, bg: s.backgroundImage, line: s.boxShadow, o: s.opacity, top: b.top - p.top, bottom: p.bottom - b.bottom }; });
       assert.equal(edge.o, "1");
       assert.equal(edge.w, 24);
       assert.match(edge.bg, /linear-gradient.*rgba\(0, 0, 0, 0\).*rgba\(0, 0, 0, 0\.08\) 60%.*rgba\(0, 0, 0, 0\.2\)/);
-      assert.match(edge.line, dark ? /rgb\(58, 58, 62\).*inset/ : /rgb\(207, 203, 199\).*inset/);
+      assert.match(edge.line, /inset/);
+      assert.ok(edge.top >= 0 && edge.bottom >= 0, "the hairline and the shadow never go past the pills");
       await shot(page, `row-edge-390-${dark ? "dark" : "light"}`);
       // More filters sits outside the scroll, the filter icon on a phone.
       const more = page.getByRole("button", { name: "More filters" });

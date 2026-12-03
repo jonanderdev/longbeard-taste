@@ -8,7 +8,7 @@ const Mark = ({ size = 30 }) => html`<svg class="mark" width=${size * 0.5} heigh
 
 const ICONS = {
   search: html`<circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />`,
-  more: html`<circle cx="5" cy="12" r="1.75" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.75" fill="currentColor" stroke="none" /><circle cx="19" cy="12" r="1.75" fill="currentColor" stroke="none" />`,
+  menu: html`<path d="M4 6h16M4 12h16M4 18h10" />`,
   down: html`<path d="M7 10l5 5 5-5" />`,
   star: html`<path d="M12 4l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z" />`,
   filter: html`<path d="M4 8h9M19 8h1M4 16h1M11 16h9" /><circle cx="16" cy="8" r="2.6" /><circle cx="8" cy="16" r="2.6" />`,

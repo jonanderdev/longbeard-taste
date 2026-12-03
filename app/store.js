@@ -76,7 +76,8 @@ const leadPicture = (r) => {
   const parts = S.lib?.parts || {};
   const crops = statesOf(r).filter((s) => parts[s.k] && !/\.mp4$/i.test(s.file));
   const crop = crops.find((s) => s.k === "hero") || crops[0];
-  return crop ? { src: stateSrc(crop.file), part: crop.k } : { src: picOf(r), part: null };
+  // q: the picture's shape (height over width) when the library knows it, so its place holds.
+  return crop ? { src: stateSrc(crop.file), part: crop.k, q: crop.q || null } : { src: picOf(r), part: null, q: r.w && r.h ? r.h / r.w : r.q || null };
 };
 // A card's other pictures (part crops, phone, menu, scroll) sit in pictures/ (served) or states/
 // (a cloud page, a private copy). A library opened from a file, or a hosted page's own library,

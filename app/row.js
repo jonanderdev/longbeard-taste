@@ -71,7 +71,7 @@ function FilterRow() {
     </div>
     ${phone
       ? html`<button class="round outline" aria-label=${ons.length ? `More filters, ${ons.length} on` : "More filters"} aria-expanded=${S.panel === "filters"} onClick=${filters}><${Icon} name="filter" size=${20} />${ons.length > 0 && html`<span class="dot" aria-hidden="true">${ons.length}</span>`}</button>`
-      : html`<button class="pill outline" aria-expanded=${S.panel === "filters"} onClick=${filters}><${Icon} name="more" /><span>More filters</span>${ons.length > 0 && html`<span class="n">${ons.length} on</span>`}</button>
+      : html`<button class="pill outline" aria-expanded=${S.panel === "filters"} onClick=${filters}><${Icon} name="filter" /><span>More filters</span>${ons.length > 0 && html`<span class="n">${ons.length} on</span>`}</button>
         <span class="space" aria-hidden="true"></span>
         <span class="divider" aria-hidden="true"></span>
         <${Columns} />

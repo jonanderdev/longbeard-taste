@@ -7,7 +7,9 @@ const UNKNOWN = 1.25;       // the shape guessed for a picture not measured yet 
 const measured = new Map(); // picture address → height / width, once it loads
 
 // A part crop shows at its own shape; a whole picture at most 1:2.
-const shapeOf = (r, lead = leadPicture(r)) => (!lead.part && r.w && r.h ? r.h / r.w : measured.get(lead.src) || null);
+const shapeOf = (r, lead = leadPicture(r)) => lead.q || measured.get(lead.src) || null;
+// A picture fades in once it has loaded (its place is already held), and at once when it already was.
+const shown = (el) => { if (el && el.complete && el.naturalWidth) el.classList.add("in"); };
 const shownShape = (q, crop) => (crop ? q || UNKNOWN : Math.min(q || UNKNOWN, TALLEST));
 const isClip = (r) => !!r.anim;
 const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -91,8 +93,9 @@ function Brick({ r, list }) {
   const clip = isClip(r) && !calm.matches;
   const playing = useOnScreen(ref, clip);
   const onLoad = (e) => {
-    if (r.w && r.h && !lead.part) return;
     const img = e.currentTarget;
+    img.classList.add("in");
+    if (lead.q) return;
     if (!img.naturalWidth) return;
     const q = img.naturalHeight / img.naturalWidth;
     measured.set(src, q);
@@ -114,7 +117,7 @@ function Brick({ r, list }) {
     if (selecting() || e.shiftKey) select(e);
   };
   return html`<div class=${cx("brick", long && "long", r.star && "starred", on && "selected")} data-part=${lead.part} data-changed=${isChanged(r.id) || null} ref=${ref} data-id=${r.id} style=${`aspect-ratio: 1 / ${shownShape(shape, lead.part)}`} ...${touch}>
-    ${src && html`<img class="pic" src=${src} alt="" loading="lazy" decoding="async" onLoad=${onLoad} />`}
+    ${src && html`<img class="pic" ref=${shown} src=${src} alt="" loading="lazy" decoding="async" onLoad=${onLoad} />`}
     ${clip && playing && (/\.mp4($|\?)/i.test(r.anim) ? html`<video class="pic" src=${r.anim} autoplay loop muted playsinline aria-hidden="true"></video>` : html`<img class="pic" src=${r.anim} alt="" />`)}
     <span class="edge"></span>
     <a class="open" href=${`#card/${encodeURIComponent(r.id)}`} aria-label=${label} onClick=${open}></a>

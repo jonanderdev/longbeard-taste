@@ -42,7 +42,7 @@ function TopBar({ list, counts: n }) {
   const counts = ready ? n : null;
   const menuButton = useRef(null);
   const menu = html`<span class="menu-wrap">
-    <button ref=${menuButton} class=${cx("round", phone ? "chip" : "outline")} aria-label="More" aria-haspopup="true" aria-expanded=${S.panel === "menu"} onClick=${() => { S.panel = S.panel === "menu" ? null : "menu"; changed(); }}><${Icon} name="more" size=${phone ? 20 : 16} /></button>
+    <button ref=${menuButton} class=${cx("round", phone ? "chip" : "outline")} aria-label="More" aria-haspopup="true" aria-expanded=${S.panel === "menu"} onClick=${() => { S.panel = S.panel === "menu" ? null : "menu"; changed(); }}><${Icon} name="menu" size=${phone ? 20 : 16} /></button>
     ${!phone && S.panel === "menu" && html`<${MenuCard} button=${menuButton} />`}
   </span>`;
   if (phone) return html`<header class="top phone">
