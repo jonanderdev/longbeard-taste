@@ -50,11 +50,21 @@ export function sameScreen(a, b) {
   return x.equals(y) || Math.abs(x.length - y.length) / Math.max(x.length, y.length) < 0.005;
 }
 
-// Frames → a small looping MP4 (ffmpeg), the way the library keeps its clips.
-export function framesToClip(dir, file) {
+// An entry animation, from frames taken as the page arrives: the frames up to its last change
+// (and a beat after), or null when the screen barely moves, so a still page keeps no clip.
+export function entryFrames(dir) {
+  const frames = existsSync(dir) ? readdirSync(dir).filter((f) => /\.jpe?g$/i.test(f)).sort().map((f) => join(dir, f)) : [];
+  const changes = frames.map((f, i) => i > 0 && !sameScreen(frames[i - 1], f)).reduce((a, c, i) => (c ? [...a, i] : a), []);
+  if (changes.length < 3) return null;
+  return frames.slice(0, Math.min(frames.length, changes.at(-1) + 4));
+}
+
+// Frames → a small looping MP4 (ffmpeg), the way the library keeps its clips. fps is how fast
+// they were taken, so the clip plays at the speed the page moved.
+export function framesToClip(dir, file, { fps = 4 } = {}) {
   const frames = existsSync(dir) ? readdirSync(dir).filter((f) => /\.jpe?g$/i.test(f)).sort() : [];
   if (frames.length < 2) return "no frames";
-  const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", "4", "-pattern_type", "glob", "-i", join(dir, "*.jpg"), "-movflags", "faststart", "-pix_fmt", "yuv420p", "-vf", "scale='min(1280,iw)':-2", "-c:v", "libx264", "-crf", "28", "-an", file]);
+  const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(fps), "-pattern_type", "glob", "-i", join(dir, "*.jpg"), "-movflags", "faststart", "-pix_fmt", "yuv420p", "-vf", "scale='min(1280,iw)':-2", "-c:v", "libx264", "-crf", "28", "-an", file]);
   if (r.error || r.status !== 0) return `ffmpeg: ${String(r.stderr || r.error?.message || "").trim().split("\n").pop()}`;
   return null;
 }
@@ -112,14 +122,20 @@ export async function pickSites(library, rows, { run: runName = null, shoot = nu
         if (changed) { states.menu = `${id}-menu.jpg`; break; }
       }
     }
-    // Motion: the page arriving (entry) or a scroll through it, each a short clip.
+    // Motion: the page arriving (entry) or a scroll through it, each a short clip. An entry is
+    // taken 10 frames a second for 5 s, and kept only when the page really moves, cut where it stops.
     for (const k of ["entry", "scroll"].filter((x) => want.has(x))) {
       const frames = cacheAt("picks", `${id}-${k}`);
       rmSync(frames, { recursive: true, force: true });
-      const how = k === "scroll" ? { frames: 12, every: 400, scroll: true } : { frames: 12, every: 250 };
+      const how = k === "scroll" ? { frames: 12, every: 400, scroll: true } : { frames: 50, every: 100 };
       if (!(await capture(r.site, frames, how))) {
+        if (k === "entry") {
+          const keep = entryFrames(frames);
+          if (!keep) { log(`${id}: no entry animation`); rmSync(frames, { recursive: true, force: true }); continue; }
+          for (const f of readdirSync(frames).map((f) => join(frames, f))) if (!keep.includes(f)) rmSync(f, { force: true });
+        }
         mkdirSync(motion, { recursive: true });
-        const e = clip(frames, join(motion, `${id}-${k}.mp4`));
+        const e = clip(frames, join(motion, `${id}-${k}.mp4`), { fps: k === "entry" ? 10 : 4 });
         if (!e) states[k] = `${id}-${k}.mp4`;
         else log(`${id}: no ${k} clip: ${e}`);
       }

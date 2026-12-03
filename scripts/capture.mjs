@@ -588,6 +588,7 @@ if (frames) {
   const folder = out.replace(/\.(png|jpe?g|webp)$/i, "");
   mkdirSync(folder, { recursive: true });
   let t0 = navigateStarted;
+  let answered = false;
   if (scrollFrames || clickArg) {
     const why = await settle();
     if (why) console.error(`waited ${maxWait} ms: ${why}`);
@@ -619,6 +620,9 @@ if (frames) {
     writeFileSync(file, Buffer.from(data, "base64"));
     // The first frame is the page before the click; the rest are what it does.
     if (clickArg && i === 0) await clickOn(clickArg);
+    // A page recorded as it arrives answers its cookie notice as soon as one shows, as a person
+    // would, so the notice (and any blur it lays over the page) leaves the clip early.
+    if (!clickArg && !scrollFrames && !answered) answered = await dismissConsent();
   }
   console.log(folder);
   drop();

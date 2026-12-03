@@ -9,8 +9,9 @@ of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the chan
   a gallery, a post, a footer), one card per site, kept in `source.states` by part and shown before
   the phone, menu and scroll views. The report leads with the first one.
 - A pick keeps only the states worth keeping, named in its row (`states`: phone, menu, entry,
-  scroll), none by default; `entry` is a new clip of the page arriving. The menu and motion
-  captures answer a cookie notice first, so its blur no longer hides the menu or the scroll.
+  scroll), none by default. `entry` records the page arriving, 10 frames a second for 5 s, and
+  keeps a clip only when the page really moves, cut a beat after it stops. The menu and motion
+  captures answer a cookie notice, so its blur no longer hides the menu, the scroll or the entry.
 
 ## 0.6.1 — 2026-12-02
 

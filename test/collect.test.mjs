@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { blueskyRows, collect, feedItems, linkItems, liveLink, metaOf, scoreOf, siteFromImage, sitemapItems, strongOf } from "../src/collect.mjs";
@@ -114,12 +114,20 @@ test("a pick goes straight in, marked, with its states; keeping makes it yours; 
   assert.match(again.known[0], /removed/);
 });
 
-test("a pick keeps only the states asked for: none by default, an entry clip when asked", async () => {
+test("a pick keeps only the states asked for: none by default, an entry clip only when the page moves", async () => {
   const dir = mkdtempSync(join(tmpdir(), "taste-lib-"));
   const lib = { dir, cards: new Map(), state: { schema: 1, next: null } };
   const shot = [];
-  const shoot = async (url, file, how) => { shot.push(how); if (!how.frames) writeFileSync(file, "jpg"); return null; };
-  const clip = (frames, file) => { writeFileSync(file, "mp4"); return null; };
+  // A page that animates as it arrives on moves.example, and holds still on still.example.
+  const shoot = async (url, file, how) => {
+    shot.push(how);
+    if (!how.frames) { writeFileSync(file, "jpg"); return null; }
+    mkdirSync(file, { recursive: true });
+    for (let i = 0; i < how.frames; i++) writeFileSync(join(file, `${String(i + 1).padStart(2, "0")}.jpg`), url.includes("moves") && i < 8 ? "x".repeat(100 + i * 10) : "settled");
+    return null;
+  };
+  const kept = [];
+  const clip = (frames, file) => { kept.push(readdirSync(frames).length); writeFileSync(file, "mp4"); return null; };
   const r = await pickSites(lib, [{ site: "https://plain.example/" }], { shoot, clip, now: NOW });
   assert.deepEqual(r.states["0001"], []);
   assert.equal(lib.cards.get("0001").source.states, undefined);
@@ -127,6 +135,9 @@ test("a pick keeps only the states asked for: none by default, an entry clip whe
   const e = await pickSites(lib, [{ site: "https://moves.example/", states: ["entry"] }], { shoot, clip, now: NOW });
   assert.deepEqual(lib.cards.get(e.picked[0]).source.states, { entry: `${e.picked[0]}-entry.mp4` });
   assert.equal(shot.at(-1).scroll, undefined, "entry records the page arriving, no scroll");
+  assert.equal(kept.at(-1), 12, "cut a beat after the last change");
+  const s = await pickSites(lib, [{ site: "https://still.example/", states: ["entry"] }], { shoot, clip, now: NOW });
+  assert.deepEqual(s.states[s.picked[0]], [], "a page that does not move keeps no entry clip");
 });
 
 test("a listing page gives its item links once each, in page order, and a source's part rides on its rows", async () => {
