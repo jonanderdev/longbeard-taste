@@ -1,7 +1,7 @@
-// Drawers, sheets and the bars at the foot: the selection bar, Edit several, and Copy for Claude's
-// fallback. One Drawer shape (440 from the right over a shaded wall; a bottom sheet on a phone),
-// which More filters and Add websites reuse. S.panel says which is open ("bulk", "copy"; "menu",
-// "add", "filters" for the tickets that build them). The store has their actions: editMany(),
+// Drawers, sheets and the bars at the foot: the save bar (menu.js), the selection bar, Edit several,
+// and Copy for Claude's fallback. One Drawer shape (440 from the right over a shaded wall; a bottom
+// sheet on a phone), which More filters, Add websites (drawers.js) and the phone's menu reuse. S.panel
+// says which is open: "bulk", "copy", "filters", "add", "exported", "menu". The store has their actions: editMany(),
 // removeCards(), pick() / selectAll() / clearSelected() / selectedIds(), selectedText() / copySelected().
 
 // ------------------------------------------------------------------------------------ the drawer
@@ -133,7 +133,7 @@ function EditSeveral() {
   const addWord = (t, part) => (isPartWord(t, part) ? onAll("parts", t) : onAll("tags", t));
   const keep = () => {
     all((r) => (r.status === "inbox" ? { status: "active", tags: r.tags, ...(r.parts.length && !r.parts_yours ? { parts: r.parts } : {}) } : isFresh(r) ? { status: "active" } : null));
-    toast(`Kept ${fresh}.${S.mode === "static" ? "" : " Save to put them in your library."}`);
+    toast(`Kept ${fresh}.${S.mode === "local" ? " Save to put them in your library." : ""}`);
   };
   const remove = () => { if (!sure) return setSure(true); closePanel(); removeCards(ids); };
   const foot = html`<p>Removed cards stay in the file, marked removed. Never deleted.</p>
@@ -184,9 +184,15 @@ function CopyText() {
 }
 
 function Panels({ list }) {
-  // The bar steps away under a drawer (the "···" menu is not one).
-  const drawerOpen = S.panel && S.panel !== "menu";
-  return html`${!S.card && html`<${SelectionBar} list=${list} under=${!!drawerOpen} />`}
+  const phone = useMedia(PHONE);
+  // The bars step away under a drawer or the phone's menu sheet (the desktop "···" card is not one).
+  const drawerOpen = !!S.panel && (S.panel !== "menu" || phone);
+  return html`<${SaveBar} under=${drawerOpen} />
+    ${!S.card && html`<${SelectionBar} list=${list} under=${drawerOpen} />`}
     ${S.panel === "bulk" && html`<${EditSeveral} />`}
-    ${S.panel === "copy" && html`<${CopyText} />`}`;
+    ${S.panel === "copy" && html`<${CopyText} />`}
+    ${S.panel === "filters" && html`<${MoreFilters} list=${list} />`}
+    ${S.panel === "add" && html`<${AddWebsites} />`}
+    ${S.panel === "exported" && html`<${EditsExported} />`}
+    ${S.panel === "menu" && phone && html`<${MenuSheet} list=${list} />`}`;
 }

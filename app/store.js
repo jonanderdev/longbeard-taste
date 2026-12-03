@@ -1,7 +1,7 @@
 // The state of the page, and every way it loads and saves. One page, four ways to run:
 //   local  served by `npm run dashboard`: edits are saved straight into library/ on this machine
-//   cloud  published as a private Claude page (`npm run dashboard -- --build`): edits are kept in
-//          the page's own store until an agent brings them in (`npm run dashboard -- --apply`)
+//   cloud  published as a private Claude page (`npm run dashboard -- --build`): each edit is saved
+//          to the page's own store as it is made, until an agent brings them in (`--apply`)
 //   static hosted anywhere with no library inside (`npm run dashboard -- --static`, e.g. Netlify):
 //          you open a library file, it stays in this browser (IndexedDB) with your edits, and
 //          Export edits hands them to `npm run dashboard -- --apply`. A private copy of it, built
@@ -35,6 +35,7 @@ const S = {
   sort: "new",
   cols: ls.get("taste.cols", 4),
   panel: null,               // which drawer or sheet is open (panels.js)
+  panelInfo: null,           // what that panel needs (Edits exported: the file's name and count)
   toast: null,               // { text, at }
 };
 
@@ -122,14 +123,16 @@ function rebuildRows() {
     if (r.status !== "removed") S.rows.set(id, r);
   }
 }
-// One change to one card. In a hosted page every change is kept in this browser at once: nothing
-// to press, nothing lost on a reload. Locally it waits for Save; on the Claude page, for Save in this page.
+// One change to one card. In a hosted page every change is kept in this browser at once, and on the
+// Claude page in the page's store: nothing to press, nothing lost on a reload. Locally it waits in the
+// save bar for Save (writing the library is the owner's call).
+const savesAsMade = () => S.mode === "static" || (S.mode === "cloud" && !!S.db);
 function edit(id, patch) {
   if (!editable()) return toast(READ_ONLY);
   S.pending.set(id, { ...(S.pending.get(id) || { id }), ...patch });
   rebuildRows();
   changed();
-  if (S.mode === "static") save({ quiet: true });
+  if (savesAsMade()) save({ quiet: true });
 }
 // One change to many cards at once (the selection's Edit and Remove): one render, one save.
 function editMany(ids, patchOf) {
@@ -141,7 +144,7 @@ function editMany(ids, patchOf) {
   }
   rebuildRows();
   changed();
-  if (S.mode === "static") save({ quiet: true });
+  if (savesAsMade()) save({ quiet: true });
 }
 function discard() { S.pending = new Map(); rebuildRows(); changed(); toast("Changes discarded."); }
 
@@ -303,17 +306,19 @@ async function save({ quiet = false } = {}) {
         const prev = S.stored.get(String(e.id));
         await S.db.collection("edits").doc(`card-${e.id}`).set({ edit: { ...(prev || {}), ...e }, at: new Date().toISOString() });
       }
-      S.pending = new Map();
+      for (const e of edits) S.stored.set(String(e.id), { ...(S.stored.get(String(e.id)) || {}), ...e });
+      for (const e of edits) if (S.pending.get(e.id) === e) S.pending.delete(e.id);
+      rebuildRows();
       changed();
-      toast(`Saved ${plural(edits.length, "edit", "edits")} in this page. To put them in your library, tell Claude: bring in my library edits.`, 7000);
+      if (!quiet) toast(`Saved ${plural(edits.length, "edit", "edits")} in this page. To put them in your library, tell Claude: bring in my library edits.`, 7000);
     }
   } catch (err) {
     toast(`Not saved: ${err.message || err}. Your edits are still here; try Save again.`, 8000);
   } finally {
     saving = false;
   }
-  // Edits made while this save was on its way (a hosted page saves as you type) go next.
-  if (S.mode === "static" && S.pending.size) save({ quiet: true });
+  // Edits made while this save was on its way (a hosted or Claude page saves as you type) go next.
+  if (savesAsMade() && S.pending.size) save({ quiet: true });
 }
 
 // Websites to add (the Add websites drawer): parse the lines, then add them the way this mode can.
@@ -331,7 +336,13 @@ function parseSites(text, why = "") {
   }
   return { ok, bad, dup };
 }
-const ADD_HOW = { local: "They are captured now, on this machine (a few seconds each).", cloud: "They are kept in this page and captured when you tell Claude: bring in my library edits.", static: "They are kept in this browser and captured when you export edits and bring them in." };
+// What happens next to the sites, in this mode: one line under Add websites' fields.
+function addNext(n) {
+  const they = n === 1 ? "It is" : "They are";
+  if (S.mode === "local") return `${they} captured now, on this machine, a few seconds each.`;
+  if (S.mode === "cloud") return `${they} kept in this page and captured when an agent brings in your library edits.`;
+  return `${they} kept in this browser and captured when an agent brings in your exported edits.`;
+}
 // Returns the ids added (local), or [] when they were kept to be added later.
 async function addSites(ok) {
   if (!editable()) { toast(READ_ONLY); return null; }
@@ -476,7 +487,7 @@ function removeCards(ids) {
   for (const id of ids) S.selected.delete(String(id));
   saveSelected();
   changed();
-  toast(S.mode === "static" ? `Removed ${ids.length}, in this browser (the cards are kept, marked removed).` : `Removed ${ids.length}. Save to take them out (the cards are kept, marked removed).`, 6000);
+  toast(S.mode === "local" ? `Removed ${ids.length}. Save to take them out (the cards are kept, marked removed).` : `Removed ${ids.length}, ${S.mode === "static" ? "in this browser" : "in this page"} (the cards are kept, marked removed).`, 6000);
 }
 
 // What Claude gets: the links and your whys, which any agent can use, and the ids, which an agent

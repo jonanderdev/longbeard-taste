@@ -254,20 +254,27 @@ header.top{background:var(--bg);padding-top:env(safe-area-inset-top,0px)}
 
 /* The selection bar: a black pill at the bottom centre (a phone: full width, 12 from the edges) */
 .selbar{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 24px);padding:6px 6px 6px 18px;border-radius:var(--r-pill);background:var(--ink);color:var(--on-ink);box-shadow:var(--shadow-bar);white-space:nowrap}
-.selbar .count{font-size:15px;line-height:1.4;font-variant-numeric:tabular-nums}
-.selbar .gap{width:6px;flex:none}
-.selbar .bp{flex:none;display:inline-flex;align-items:center;justify-content:center;height:26px;padding:0 11px;border:0;border-radius:var(--r-pill);background:var(--bar-pill);color:var(--on-ink);font-size:13.5px;line-height:1.3;transition:background-color var(--t-hover)}
-.selbar .bp:hover{background:color-mix(in srgb,var(--bar-pill) 85%,var(--on-ink))}
-.selbar .bp.light,.selbar .bp.sure{background:var(--on-ink);color:var(--ink)}
-.selbar .bp.x{width:26px;padding:0}
-.selbar .bp:disabled{opacity:.45;cursor:default}
-.selbar :focus-visible{outline-color:var(--on-ink)}
+.selbar .count,.savebar .count{font-size:15px;line-height:1.4;font-variant-numeric:tabular-nums}
+.selbar .gap,.savebar .gap{width:6px;flex:none}
+.selbar .bp,.savebar .bp{flex:none;display:inline-flex;align-items:center;justify-content:center;height:26px;padding:0 11px;border:0;border-radius:var(--r-pill);background:var(--bar-pill);color:var(--on-ink);font-size:13.5px;line-height:1.3;transition:background-color var(--t-hover)}
+.selbar .bp:hover,.savebar .bp:hover{background:color-mix(in srgb,var(--bar-pill) 85%,var(--on-ink))}
+.selbar .bp.light,.selbar .bp.sure,.savebar .bp.light,.savebar .bp.sure{background:var(--on-ink);color:var(--ink)}
+.selbar .bp.x,.savebar .bp.x{width:26px;padding:0}
+.selbar .bp:disabled,.savebar .bp:disabled{opacity:.45;cursor:default}
+.selbar :focus-visible,.savebar :focus-visible{outline-color:var(--on-ink)}
 .toast{transition:bottom var(--t-hover)}
-body:has(.selbar) .toast{bottom:calc(max(20px,env(safe-area-inset-bottom,0px)) + 50px)}
+body:has(.selbar) .toast,body:has(.savebar:not([hidden])) .toast{bottom:calc(max(20px,env(safe-area-inset-bottom,0px)) + 50px)}
+body:has(.selbar:not([hidden])):has(.savebar:not([hidden])) .toast{bottom:calc(max(20px,env(safe-area-inset-bottom,0px)) + 98px)}
+/* The save bar: the selection bar's shape, in its place, and above it when both show */
+.savebar{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:26;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 24px);padding:6px 6px 6px 18px;border-radius:var(--r-pill);background:var(--ink);color:var(--on-ink);box-shadow:var(--shadow-bar);white-space:nowrap;transition:bottom var(--t-hover)}
+body:has(.selbar:not([hidden])) .savebar{bottom:calc(max(20px,env(safe-area-inset-bottom,0px)) + 48px)}
 @media (max-width:640px){
   .selbar{left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom,0px));transform:none;max-width:none;justify-content:space-between;gap:0;letter-spacing:-.015em}
   .selbar .count{min-width:0;overflow:hidden;text-overflow:ellipsis}
   .selbar .gap{display:none}
+  .savebar{left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom,0px));transform:none;max-width:none;justify-content:space-between}
+  .savebar .gap{flex:1 1 0}
+  body:has(.selbar:not([hidden])) .savebar{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 46px)}
 }
 
 /* The drawer: 440 from the right over a shaded wall (black at 18%); a bottom sheet on a phone */
@@ -301,6 +308,60 @@ body:has(.selbar) .toast{bottom:calc(max(20px,env(safe-area-inset-bottom,0px)) +
   .drawer-body{padding:18px 16px;gap:18px}
   .drawer-foot{margin:0 16px;padding-bottom:max(16px,env(safe-area-inset-bottom,0px))}
 }
+
+/* More filters: your row (drag or arrow keys to move, × takes one off), then the facets as pills;
+   a hovered or focused pill shows + to pin it (always shown on a touch screen) */
+.drawer .chips > span.pill.fp{padding:0}
+.drawer .chips > span.pill.fp .w{display:inline-flex;align-items:center;gap:var(--s-xs);height:100%;padding:0 14px;border:0;background:transparent;color:inherit;border-radius:var(--r-pill)}
+.fp .w:focus-visible,.yours .pill .w:focus-visible{outline:0}
+.fp:has(.w:focus-visible),.fp:has(.pin:focus-visible),.yours .pill:has(.w:focus-visible){outline:2px solid var(--ink);outline-offset:2px}
+.fp .pin{display:none;place-items:center;width:22px;height:22px;margin:0 6px 0 0;padding:0;border:0;border-radius:var(--r-pill);background:transparent;color:inherit}
+.fp .pin:focus-visible{outline:0}
+.fp .pin:hover{background:var(--line)}
+/* The + adds 20px; the pill takes them from the gap and its neighbour's padding, so nothing reflows. */
+.drawer .chips > span.pill.fp{position:relative;gap:0}
+.fp:hover:has(.pin),.fp:focus-within:has(.pin){z-index:1;margin-right:-20px}
+.drawer .chips > span.pill.fp:is(:hover,:focus-within):has(.pin) .w{padding-right:6px}
+.fp:hover .pin,.fp:focus-within .pin{display:grid}
+@media (hover:none){.fp .pin{display:grid}.fp:hover:has(.pin),.fp:focus-within:has(.pin){margin-right:0}.drawer .chips > span.pill.fp:has(.pin) .w{padding-right:6px}}
+.fp.on .pin:hover{background:var(--bar-pill)}
+.yours .chips > span.pill{touch-action:none;-webkit-user-select:none;user-select:none;cursor:grab}
+.yours .pill .w{cursor:grab}
+.yours .pill.dragging{background:var(--mat-2);box-shadow:var(--shadow-float);cursor:grabbing}
+.yours .reset{margin-left:2px}
+/* Add websites */
+.drawer .intro{margin:0;color:var(--muted);overflow-wrap:anywhere}
+.drawer .intro b{font-weight:500;color:var(--ink)}
+.drawer code{font:500 13px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink)}
+.drawer .field{display:flex;flex-direction:column;gap:8px}
+.drawer .field-box{display:block;width:100%;padding:12px 14px;border:0;border-radius:var(--r-field);background:var(--mat);font:500 15px/1.6 var(--sans);resize:vertical;outline:0}
+.drawer .field-box:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.drawer .field-box::placeholder{color:var(--muted);opacity:1}
+.drawer .next{margin:0;font-size:13.5px;line-height:1.3;color:var(--muted)}
+.drawer .waiting .site{font-size:13.5px;line-height:1.3;overflow-wrap:anywhere}
+
+/* The "···" menu: a 240 float card under its button (desktop); a bottom sheet on a phone */
+.menu-wrap{position:relative;display:inline-flex;flex:none}
+.menu-card{position:absolute;top:calc(100% + 8px);right:0;z-index:30;display:flex;flex-direction:column;gap:2px;width:240px;padding:6px;border:1px solid var(--line);border-radius:var(--r-search);background:var(--float);box-shadow:var(--shadow-float);animation:fade var(--t-hover)}
+.menu-card .item,.drawer.menu .item{display:flex;align-items:center;justify-content:space-between;gap:var(--s-xs);width:100%;height:34px;padding:0 14px;border:0;border-radius:var(--r-pill);background:transparent;color:var(--ink);text-align:left;white-space:nowrap;transition:background-color var(--t-hover)}
+.menu-card .item:hover,.menu-card .item:focus-visible{background:var(--mat);outline:0}
+.menu-card .item .n,.drawer.menu .item .n{font-size:12.5px;line-height:1.2;color:var(--muted);font-variant-numeric:tabular-nums}
+.menu-card .item .w,.drawer.menu .item .w{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.menu-card .libs,.drawer.menu .libs{display:flex;flex-direction:column;gap:2px}
+.menu-card .item.sub,.drawer.menu .item.sub{height:30px;padding-left:24px;font-size:13.5px;line-height:1.3}
+.drawer.menu .drawer-head{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);padding:0}
+.drawer.menu::before{content:"";flex:none;align-self:center;width:36px;height:4px;margin-top:10px;border-radius:var(--r-pill);background:var(--line-strong)}
+.drawer.menu .drawer-body{gap:0;padding:20px 0 max(28px,env(safe-area-inset-bottom,0px))}
+.drawer.menu .items{display:flex;flex-direction:column}
+.drawer.menu .item{height:36px;padding:0 26px;border-radius:0}
+.drawer.menu .item:active{background:var(--mat)}
+.drawer.menu .item:focus-visible{outline-offset:-2px}
+.drawer.menu .item.sub{padding-left:40px}
+.drawer.menu .sortrow{position:relative;justify-content:flex-start;gap:0;cursor:pointer}
+.drawer.menu .sortrow .v{white-space:pre}
+.drawer.menu .sortrow .icon{margin-left:auto}
+.drawer.menu .sortrow select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.drawer.menu .sortrow:has(select:focus-visible){outline:2px solid var(--ink);outline-offset:-2px}
 
 /* The toast */
 .toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:30;max-width:min(560px,calc(100vw - 32px));padding:10px 18px;border-radius:var(--r-search);background:var(--ink);color:var(--on-ink);font-size:13.5px;line-height:1.3;box-shadow:var(--shadow-bar)}

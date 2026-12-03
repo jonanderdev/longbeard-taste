@@ -98,3 +98,24 @@ const filtersOn = (F = S.F) => !!(F.row || F.show || F.kind || F.format || F.par
 function setFilter(patch) { S.F = { ...S.F, ...patch }; changed(); }
 function clearFilters() { S.F = { ...blank(), tab: S.F.tab }; changed(); }
 function setSort(sort) { S.sort = sort; changed(); }
+
+// Your row (More filters): pin a pill, take one off, move one, or go back to the defaults. Kept in
+// this browser (a blocked store keeps it for this visit only).
+const pinned = (key, value) => S.row.some((p) => samePill(p, { key, value }));
+function setRow(row) {
+  S.row = row;
+  ls.set("taste.row", row);
+  // A pill taken off the row is no longer on.
+  if (S.F.row && !row.some((p) => samePill(p, S.F.row))) S.F = { ...S.F, row: null };
+  changed();
+}
+const pinPill = (p) => { if (!pinned(p.key, p.value)) setRow([...S.row, p]); };
+const unpinPill = (i) => setRow(S.row.filter((_, j) => j !== i));
+function movePill(from, to) {
+  if (to < 0 || to >= S.row.length || to === from) return;
+  const row = S.row.slice();
+  const [p] = row.splice(from, 1);
+  row.splice(to, 0, p);
+  setRow(row);
+}
+const resetRow = () => setRow(ROW_DEFAULT.slice());

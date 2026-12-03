@@ -36,7 +36,11 @@ function TopBar({ list, counts: n }) {
   const ready = S.phase === "ready";
   // The tabs show their counts once a library is in.
   const counts = ready ? n : null;
-  const menu = html`<button class=${cx("round", phone ? "chip" : "outline")} aria-label="More" aria-haspopup="true" aria-expanded=${S.panel === "menu"} onClick=${() => { S.panel = S.panel === "menu" ? null : "menu"; changed(); }}><${Icon} name="more" /></button>`;
+  const menuButton = useRef(null);
+  const menu = html`<span class="menu-wrap">
+    <button ref=${menuButton} class=${cx("round", phone ? "chip" : "outline")} aria-label="More" aria-haspopup="true" aria-expanded=${S.panel === "menu"} onClick=${() => { S.panel = S.panel === "menu" ? null : "menu"; changed(); }}><${Icon} name="more" /></button>
+    ${!phone && S.panel === "menu" && html`<${MenuCard} button=${menuButton} />`}
+  </span>`;
   if (phone) return html`<header class="top phone">
     <div class="bar">
       <a class="logo" href="#" aria-label="Taste"><${Mark} /></a>

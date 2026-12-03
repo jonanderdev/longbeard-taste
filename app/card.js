@@ -130,14 +130,14 @@ function answer(r, how) {
 // Looks right: what was proposed by looking (unsure) becomes yours, so the card leaves Check these.
 function looksRight(r) {
   edit(r.id, { parts: r.parts, ...Object.fromEntries([["layout", r.layout], ["type", r.face], ["move", r.move]].filter(([, v]) => v)) });
-  toast(S.mode === "static" ? "Kept as it is, in this browser." : `Kept as it is. ${S.mode === "local" ? "Save" : "Save in this page"} to make it stick.`);
+  toast(S.mode === "local" ? "Kept as it is. Save to make it stick." : `Kept as it is, ${S.mode === "static" ? "in this browser" : "in this page"}.`);
 }
 // Remove from library (a library card's page): marked removed, never deleted; back to the wall.
 function removeCard(r) {
   edit(r.id, { status: "removed" });
   S.selected.delete(String(r.id));
   saveSelected();
-  toast(S.mode === "static" ? "Removed, in this browser (the card is kept, marked removed)." : "Removed. Save to take it out (the card is kept, marked removed).", 6000);
+  toast(S.mode === "local" ? "Removed. Save to take it out (the card is kept, marked removed)." : `Removed, ${S.mode === "static" ? "in this browser" : "in this page"} (the card is kept, marked removed).`, 6000);
   goWall();
 }
 
