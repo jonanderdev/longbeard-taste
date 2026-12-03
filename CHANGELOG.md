@@ -3,7 +3,7 @@
 What a person running Taste can do in each version. A site built from a library repo fetches one
 of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the changes.
 
-## Unreleased
+## 0.7.1 — 2026-12-03
 
 - A find whose thumbnail is hosted elsewhere holds its place before it loads, like every other
   picture: its thumbnail is measured when it goes into To review (`inbox`), and the built site
