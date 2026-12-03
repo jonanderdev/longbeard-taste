@@ -56,7 +56,8 @@ only proposes.
 - Candidates from a search the owner asked for: `taste_inbox` (or `npm run -s taste -- inbox
   candidates.tsv --project <name>`) puts them in the dashboard's To review, beside the library.
   The owner likes or noes them there; never like one for them.
-- What you propose shows dashed in the dashboard until the owner keeps or edits it.
+- What you propose shows as "proposed by looking" on the card's page until the owner keeps or
+  edits it.
 
 ## Handing references to a project
 
@@ -68,7 +69,7 @@ rather than guessing it.
 `taste_export` / `npm run -s taste -- export --kind site --part hero --out <dir>` writes
 Long Beard's references folder (`board.md`, `profiles.json`, `refs/`). Pass the ids you picked
 (`ids`) for a hand-chosen set, or `project` for what the owner picked for it.
-The owner picks in the dashboard with Select and Copy for Claude: the pasted text lists each
+The owner picks in the dashboard by selecting cards and pressing Copy for Claude in the selection bar: the pasted text lists each
 link with its why and id, and ends with a `Taste ids:` line to pass as `ids`.
 
 ## Rules

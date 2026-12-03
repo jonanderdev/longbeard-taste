@@ -17,6 +17,7 @@
 //   npm run dashboard -- --file <path>     the library as one file that page opens (pictures by address,
 //                                          live sites' captures inside)
 import { createServer } from "node:http";
+import { shapeOfFile } from "../src/imagesize.mjs";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, join, resolve } from "node:path";
@@ -38,11 +39,16 @@ for (const [name, dir] of Object.entries(config.dashboard?.libraries || {})) lib
 const dirOf = (key) => { const l = libraries[key || ""]; return l ? (isAbsolute(l.dir) ? l.dir : at(l.dir)) : null; };
 const nameOf = (key) => libraries[key || ""]?.name || "Library";
 
+// The app's script: the standalone Preact + htm file, then the app's files joined in this order
+// into one scope (no modules, no build step). Served as app.js, and inlined in every other mode.
+const APP_FILES = ["ui.js", "store.js", "filters.js", "icons.js", "wall.js", "bars.js", "row.js", "card.js", "panels.js", "drawers.js", "menu.js", "main.js"];
+const appScript = () => `${readFileSync(join(APP, "preact-htm.js"), "utf8")}\n;(function () {\n"use strict";\n${APP_FILES.map((f) => `// ----- app/${f}\n${readFileSync(join(APP, f), "utf8")}`).join("\n")}\n})();\n`;
+
 // One page with its CSS and JS inline, for a mode that is not served by this script.
 function pageOf(mode, { whole = false } = {}) {
   const body = readFileSync(join(APP, "index.html"), "utf8")
     .replace('<link rel="stylesheet" href="app.css">', () => `<style>\n${readFileSync(join(APP, "app.css"), "utf8")}</style>`)
-    .replace('<script src="app.js"></script>', () => `<script>window.TASTE_MODE = "${mode}";</script>\n<script>\n${readFileSync(join(APP, "app.js"), "utf8").replace(/<\/script/gi, "<\\/script")}</script>`);
+    .replace('<script src="app.js"></script>', () => `<script>window.TASTE_MODE = "${mode}";</script>\n<script>\n${appScript().replace(/<\/script/gi, "<\\/script")}</script>`);
   return whole ? shell(body) : body;
 }
 // The page's leading title, meta, link and style go in the head (the icon is only read there).
@@ -73,7 +79,8 @@ function copyStates(view, out, ff) {
   const lib = dirOf("");
   for (const r of view.cards) {
     if (!r.states?.length) continue;
-    r.states = r.states.filter(({ file }) => {
+    r.states = r.states.filter((st) => {
+      const { file } = st;
       const clip = /\.mp4$/i.test(file);
       const src = join(lib, clip ? "motion" : "pictures", file);
       if (!existsSync(src)) return false;
@@ -82,6 +89,8 @@ function copyStates(view, out, ff) {
       if (!clip && ff) spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", src, "-vf", "scale=480:-2,crop=480:'min(ih,1400)':0:0", "-q:v", "4", dest]);
       if (!existsSync(dest)) writeFileSync(dest, readFileSync(src));
       n++;
+      // The shape of the copy that is served (a small copy is cut at 1400 high).
+      if (!clip) st.q = shapeOfFile(dest) || st.q;
       return true;
     });
   }
@@ -102,7 +111,7 @@ function fileView({ clips = false } = {}) {
     if (!clips) delete r.states;
     if (r.thumb) continue;
     const f = own.find((x) => x.replace(/\.\w+$/, "") === r.id);
-    if (f) { r.pic = dataUri(cardPicture(join(picDir, f), r.id, ff)); inside++; }
+    if (f) { const p = cardPicture(join(picDir, f), r.id, ff); r.pic = dataUri(p); r.q = shapeOfFile(p) || r.q; inside++; }
   }
   return { view, inside };
 }
@@ -230,7 +239,7 @@ if (args.includes("--build")) {
   let size = 0;
   for (const r of view.cards) {
     let path = r.thumb ? join(dir, `${r.id}.jpg`) : own.find((f) => f.replace(/\.\w+$/, "") === r.id) && join(picDir, own.find((f) => f.replace(/\.\w+$/, "") === r.id));
-    if (path && !r.thumb) path = cardPicture(path, r.id, ff);
+    if (path && !r.thumb) { path = cardPicture(path, r.id, ff); r.q = shapeOfFile(path) || r.q; }
     if (!path || !existsSync(path)) continue;
     const u = dataUri(path);
     if (size + u.length > 3_000_000) chunks.push({}), (size = 0);
@@ -301,7 +310,8 @@ const server = createServer(async (req, res) => {
   const key = url.searchParams.get("lib") || "";
   try {
     if (url.pathname === "/" || url.pathname === "/index.html") return send(res, 200, TYPES[".html"], shell(readFileSync(join(APP, "index.html"), "utf8")));
-    if (url.pathname === "/app.js" || url.pathname === "/app.css") return send(res, 200, TYPES[extname(url.pathname)], readFileSync(join(APP, url.pathname.slice(1))));
+    if (url.pathname === "/app.js") return send(res, 200, TYPES[".js"], appScript());
+    if (url.pathname === "/app.css") return send(res, 200, TYPES[".css"], readFileSync(join(APP, "app.css")));
     if (url.pathname === "/api/libraries") return sendJson(res, 200, Object.entries(libraries).map(([k, l]) => ({ key: k, name: l.name })));
     if (url.pathname === "/api/library") {
       const dir = dirOf(key);

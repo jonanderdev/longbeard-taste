@@ -25,10 +25,13 @@ npm run dashboard    # then open http://localhost:4321
 
 ## Use it
 
-- **Curate** in the dashboard: search by part, tag or why; fix tags; star, keep or drop.
-  Select several cards to tag, star, keep or remove them together.
-  Edits save into your library folder.
-- **Add references**: **Add websites** in the dashboard, or `npm run add -- <url>`. Pinterest
+- **Curate** in the dashboard: your references as a wall of pictures at their own shape. Find
+  by kind and part in the filter row (More filters has the rest, and pins any of them to the
+  row), or search by part, tag or why. Open a card for its own page: fix its why, tags and parts,
+  star, keep or drop. Select several (the circle on a picture; a long press on a phone) to
+  star, tag, keep or remove them together. On your laptop, changes wait in the save bar until
+  you Save them into your library folder.
+- **Add references**: **Add websites** in the dashboard (in the ··· menu on a phone), or `npm run add -- <url>`. Pinterest
   boards come in with `/taste-sync` in Claude Code.
 - **Find new ones**: ask your agent ("find me footer references"). The `taste-search` skill reads
   what you like, searches galleries, looks at each find and puts it in To review. You like or no

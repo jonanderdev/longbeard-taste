@@ -192,16 +192,23 @@ Contrast (scripts/contrast.mjs, at AA):
 - Search: mat field, 44 high, an icon, a key hint.
 - Filter row: the fixed pills (Website, App, Motion, Poster, Hero, Nav, Menu, Footer, Gallery, Starred) scroll sideways and slide under a clear edge at the end of the row: a 1px color/line-strong hairline with a 24px shadow cast left (black 0, 8% at 60%, 20% at the edge), so a cut pill reads as going under, not broken; More filters sits outside the scroll, icon only on a phone.
 - Brick: a picture or clip at its own shape on the mat. The picture overscans the brick by 2px on every side and an inset hairline (ink at 7%) draws the edge, so a picture's own border never meets the rounded corner. Hover: caption card at the bottom (name in type/small, kind and parts in type/count), star circle. Selected: a 3px ink ring and the picture eases to 94% with an 8 radius. A picture still loading shows the bare mat.
+- Lead picture: a card leads with what the page is good at. With part crops (hero, menu, gallery, footer…), the wall shows the lead crop (hero first) at its own shape, and the card page shows it on the mat with a strip of the other crops, the phone and menu states, and the full page last, to switch between. Without crops, a picture taller than 2:1 shows its top at 1:2. A full page is never shrunk to fit a mat.
 - Select circle: white circle with a ring, top right of a brick. Desktop: on hover or focus. Phone: hidden; a long press (450ms) selects and starts selecting, then a tap selects. Pressed: ink with a white check.
 - Selection bar: black pill at the bottom: count, Select all shown, Edit, Remove, Copy for Claude, close.
 - Edit several: a 440 drawer from the right over a shaded wall (black at 18%). Star all / Unstar all; tags with how many carry each (k/n), × takes one off all; Add a tag to all; parts as small pills, on (all), dashed ink outline (some), rest (none); projects; Keep them for new, picked or to-review cards; Remove N from library at the foot, asking twice.
 - Round button: a 32 floating circle (color/float at 95%, shadow/float) for previous, next and close.
 - Select field: a label above an outline pill with a chevron (Layout, Type, Sort).
+- Menu ("···"): an icon-only outline pill at the end of the top bar (desktop) or the round button top right (phone). Desktop: a 272 float card under it (radius/search, shadow/float, hairline) with Switch library (chevron), Open a file, Export edits (count; only when there are edits), Theme (System, Light, Dark as three segments, drawn like the columns switch). Phone: a bottom sheet with Add websites, Export, Sort, Switch library, Open a file, Export edits, Theme; the row's More filters then takes the filter icon.
+- Save bar (local only): drawn like the selection bar: "3 changes, not saved", Discard (bar pill), Save (on-ink pill). Stacks above the selection bar when both show.
+- More filters: the same 440 drawer as Edit several. Your row first (the pinned pills with ×, drag to reorder, Reset row), then Show, Format, Layout, Type style, Light or dark, Shape, Density, Led by, Project, Tags, each pills with counts; a hovered pill shows + to pin it. Foot: count, Clear, Show N.
+- Add websites: the same drawer. Addresses one per line (a why after a tab), a Why for all, a muted line on what happens next in this mode, a black Add N sites.
+- Review card page: on a To review card the actions start with Like (black) and No (outline), Agent picked with Keep and Remove; no star until it is kept; a muted line under the meta says where and why it was found. Answering goes to the next card in the tab.
+- Badge: NEW, CLIP, PICKED (an Agent picked card on the wall; PICKED takes NEW's place, CLIP sits beside).
 - Empty and error: a serif line (type/section), one muted sentence, one pill, centred on the ground under the bars.
 - Card page: split. Left, the picture on a large mat (sticky on desktop). Right, the name, where it is from, actions, then Why, Tags, Parts, Layout / Type / Move, Projects, Measured. Then More like this as a wall. On a phone, picture first, panel below.
 - Card page scroll: the whole page scrolls as one. The bars step aside on scroll down and return on scroll up, as on the library. On desktop the picture's mat stays pinned under the bars while the panel scrolls beside it, and lets go when the panel ends; More like this follows at full width. On a phone nothing is pinned: picture, panel, then More like this. There is no bottom bar.
 - Filter pills show their count; a pinned filter with no cards yet shows none.
-- Mark: a vector in color/ink, so it turns light in dark mode.
+- Mark: logo.svg as drawn, a white sticker (face and 2px edge) under the black drawing, in both themes.
 - Icons: one drawn set, 24 grid, 1.8 stroke, round caps and joins; filled for star and play. No text glyphs as icons.
 
 ## Motion
@@ -226,10 +233,12 @@ Contrast (scripts/contrast.mjs, at AA):
 - Finish: none. A shadow only on floating things: `box-shadow: 0 1px 3px rgba(0,0,0,.1)` on circles, `0 10px 30px rgba(0,0,0,.22)` on the selection bar.
 
 ## Still to supply
-- Dark mode: the Figma Dark mode is its first full drawing; never seen in a browser yet — assumed. The build shows it.
+- Dark mode: the owner has seen it in the browser (2026-12-03, on the preview of the build).
 - Figma type: Inter stands in for Inter Tight in the Figma file (not installed there) — stand-in. Switching the text styles' face replaces it everywhere.
 
 ## Decisions
+
+- 2026-12-03 (owner, from the phone preview): a Theme switch in the ··· menu (System by default); the mark keeps its white sticker in dark; on a phone, round buttons 44, pills 40, fields 16px (no zoom on focus), the selection bar shows the number alone with 38 buttons; filters picked in More filters show on the row with ×; a card's page keeps Back in the phone's top bar; filter icon = two sliders; menu icon = two lines (the lower shorter, to the right) that cross into an × while the menu is open; the row's edge hairline black at 32% and no taller than the pills; small pills 34 high on a phone; pictures hold their shape before loading and fade in; with a part filter on, a card leads with its picture of that part.
 - 2026-12-02: the Wall direction, its type and colours as first built — Jon's pick.
 - 2026-12-02: plain wall with the 2px overscan and inner hairline, not a light mat around each picture — keeps pictures at full size; the mat variant stays in Explorations.
 - 2026-12-02: placeholders use color/muted, not a lighter grey — the lighter one read at 3.2:1.
@@ -242,6 +251,8 @@ Contrast (scripts/contrast.mjs, at AA):
 - 2026-12-02: Empty, Loading and Error drawn on the desktop library only; the phone uses the same message, centred — the layout does not change by device.
 - 2026-12-02: the Cover is the mark, the name and one grey line; the identity board lives on its own Identity page — Jon.
 - 2026-12-02: every frame on Screens — Library marked Ready; the filter-row edge shadow made stronger first — Jon.
+- 2026-12-02: the pieces the first frames lacked (menu, save bar, More filters, Add websites, review card page, PICKED badge) drawn as Draft frames from the Plan grilling — Jon's answers; Export stays one press, no panel.
+- 2026-12-02: cards lead with their part crops (hero, menu, gallery…), the full page last in the strip — Jon: a full page squeezed into the mat was an unreadable strip, and the interesting parts are what he wants.
 
 ## Do not
 - A brand accent colour, gradients, or coloured tags.

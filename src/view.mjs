@@ -1,5 +1,8 @@
 // What the dashboard reads: one light row per card, the vocabulary and the parts. The same
 // shape is served by the local server and written into a published bundle.
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { shapeOfFile } from "./imagesize.mjs";
 import { fieldOf, partsOf, tagsOf, unsureOf } from "./cards.mjs";
 import { looksFor, SWATCH } from "./looks.mjs";
 import { isPick } from "./picks.mjs";
@@ -68,7 +71,19 @@ export function rowOf(c) {
 
 export function viewOf(library, { name = "library" } = {}) {
   const cards = [...library.cards.values()].filter((c) => c.status !== "removed" && !c.duplicate_of).sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric: true })).map(rowOf);
+  if (library.dir) shapesOf(cards, join(library.dir, "pictures"));
   return { format: "taste-library", version: 1, name, made: new Date().toISOString(), cards, vocabulary: vocabulary(), parts: PARTS, categories: CATEGORIES, swatches: SWATCH, layouts: LAYOUTS, types: TYPES };
+}
+
+// The shape (height over width) of a card's own picture and of its states, from the files, so the
+// page holds each picture's place before it loads. A pin's shape comes with the pin (w, h).
+function shapesOf(cards, dir) {
+  if (!existsSync(dir)) return;
+  const files = new Map(readdirSync(dir).map((f) => [f.replace(/\.\w+$/, ""), f]));
+  for (const r of cards) {
+    if (!(r.w && r.h) && files.has(r.id)) { const q = shapeOfFile(join(dir, files.get(r.id))); if (q) r.q = q; }
+    for (const st of r.states || []) if (!/\.mp4$/i.test(st.file)) { const q = shapeOfFile(join(dir, st.file)); if (q) st.q = q; }
+  }
 }
 
 const LAST = ["phone", "menu", "entry", "scroll"];
