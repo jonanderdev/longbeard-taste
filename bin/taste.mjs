@@ -17,6 +17,7 @@
 //   propose --what parts --json '{"rows":[{"id":"0421","parts":"hero nav"}]}'   (or --rows rows.json)
 //   add <url> [<url> …] [--why "…"]
 //   inbox <candidates.tsv|.json> [--project <name>]   candidates found elsewhere, into To review
+//   recapture <id>…                                   capture live websites again (a capture that came out wrong), and measure them
 //   shapes                                            measure found thumbnails not measured yet
 //        (Long Beard's candidates.tsv: title, thumbnail, link, source, meta, and optionally a live site to capture)
 //   pick <picks.json> [--run daily-<date>]   Agent picked: live sites straight in, marked, with
@@ -80,6 +81,10 @@ try {
   } else if (cmd === "inbox") {
     const rows = rest.length ? candidatesOf(readFileSync(rest[0], "utf8")) : extra.candidates || [];
     out(await taste.inbox(rows, { project: opts.project || extra.project || null }));
+  } else if (cmd === "recapture") {
+    const r = await taste.recapture([...rest, ...(extra.ids || [])], { log: (s) => console.error(s) });
+    out(r);
+    process.exitCode = r.failed.length ? 1 : 0;
   } else if (cmd === "shapes") {
     out(await taste.shapes());
   } else if (cmd === "pick") {

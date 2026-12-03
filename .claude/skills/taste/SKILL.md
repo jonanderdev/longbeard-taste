@@ -19,7 +19,7 @@ only proposes.
   (every tool; without `--curate` only find, get and similar). Best when you need to *see*
   pictures: results come back as images.
 - **CLI**, JSON on stdout: `npm run -s taste -- <command>` (`info`, `vocabulary`, `find`, `get`,
-  `similar`, `to-tag`, `look`, `propose`, `add`, `inbox`, `shapes`, `pick`, `screened`, `report`, `edit`, `export`; `pick` is only for the daily run in `taste-search`); `npm run -s find -- --part nav --q serif`.
+  `similar`, `to-tag`, `look`, `propose`, `add`, `inbox`, `shapes`, `recapture`, `pick`, `screened`, `report`, `edit`, `export`; `pick` is only for the daily run in `taste-search`); `npm run -s find -- --part nav --q serif`.
 - **Code**, for bulk questions over the whole library (counting, grouping, comparing): a short
   script against `src/api.mjs` (types in `src/api.d.ts`) instead of many tool calls:
   `node --input-type=module -e 'const {open}=await import("./src/api.mjs"); const t=open(); …'`.

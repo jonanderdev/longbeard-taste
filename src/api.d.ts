@@ -117,6 +117,8 @@ export interface Taste {
     | { what: "look"; rows: { id: string; parts?: string | Part[]; layout: Layout; type: TypeStyle; move: string; sure?: "low" }[] }): { merged: number; problems: string[]; left?: number };
   /** Candidates found elsewhere, into the dashboard's To review, each thumbnail's shape measured. Known links, and noes, are skipped. */
   inbox(rows: Candidate[], opts?: { project?: string }): Promise<{ added: string[]; known: string[]; failed: string[]; waiting: number }>;
+  /** Live websites captured again from their address, then measured again; cards with part crops or states are skipped. */
+  recapture(ids: string[]): Promise<{ recaptured: string[]; skipped: string[]; failed: string[] }>;
   /** Measure the finds still showing their found thumbnail (To review, or liked and not brought in) whose shape is not known yet. */
   shapes(): Promise<{ measured: string[]; failed: string[] }>;
   /** Live websites, captured full page and measured. */
