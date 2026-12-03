@@ -49,7 +49,7 @@ function TopBar({ list, counts: n }) {
     <div class="bar">
       ${S.card != null
         ? html`<button class="round chip back" aria-label="Back to the wall" onClick=${goWall}><${Icon} name="back" /></button>`
-        : html`<a class="logo" href="#" aria-label="Taste"><${Mark} /></a>`}
+        : html`<a class="logo" href="#" aria-label="Taste"><${Mark} size=${44} /></a>`}
       <${Search} phone />
       ${menu}
     </div>
@@ -59,7 +59,7 @@ function TopBar({ list, counts: n }) {
   return html`<header class="top">
     <div class="bar">
       <div class="left">
-        <a class="logo" href="#"><${Mark} /><span>Taste</span></a>
+        <a class="logo" href="#"><${Mark} size=${36} /><span>Taste</span></a>
         <${Tabs} counts=${counts} />
       </div>
       <${Search} />
