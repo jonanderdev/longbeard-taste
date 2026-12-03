@@ -64,4 +64,13 @@ describe("phone feedback", { skip, timeout: 300000 }, () => {
     assert.deepEqual(page.errors, []);
     await page.context().close();
   });
+  test("on a phone, no field is under 16px, so the iPhone does not zoom in on focus", async () => {
+    for (const url of [local.url, `${local.url}#card/0026`]) {
+      const page = await open(browser, url, PHONE);
+      if (url.includes("#card")) await page.waitForSelector(".card-page"); else await settled(page);
+      const small = await page.$$eval("input:not([type=file]),select,textarea", (els) => els.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.outerHTML.slice(0, 80)));
+      assert.deepEqual(small, []);
+      await page.context().close();
+    }
+  });
 });

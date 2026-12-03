@@ -382,4 +382,6 @@ body:has(.selbar:not([hidden])) .savebar{bottom:calc(max(20px,env(safe-area-inse
   .top.phone .search{height:44px}
   .mat-bar{display:none}
   .mat .view{padding-top:16px}
+  /* iPhone zooms into a field whose text is under 16px: every field is 16 or more on a phone */
+  .search input,.addtag input,.panel .input,.panel input,.drawer input,.drawer .field-box,.drawer textarea.copy,.sort select,.select-field select{font-size:16px}
 }
