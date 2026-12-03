@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync } from "node
 import { tmpdir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { makeLibrary } from "../fixtures/library.mjs";
+import { makeLibrary, REMOTE, remoteThumb } from "../fixtures/library.mjs";
 
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 export const LIBRARY = join(ROOT, "cache/test/library");
@@ -73,6 +73,8 @@ export function serveDir(dir) {
 // A page at a size and colour scheme; collects page errors so a test can assert there are none.
 export async function open(browser, url, { width = 1440, height = 900, dark = false, context: ctx } = {}) {
   const context = ctx || await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, colorScheme: dark ? "dark" : "light", acceptDownloads: true });
+  // A find's thumbnail hosted elsewhere: served here, so no test reaches the network.
+  if (!ctx) await context.route(`${REMOTE}**`, (route) => route.fulfill({ contentType: "image/png", body: remoteThumb() }));
   const page = await context.newPage();
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(e.message));

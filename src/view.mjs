@@ -66,6 +66,8 @@ export function rowOf(c) {
     ...(cand ? { found: { title: cand.title || null, from: cand.from || null, project: cand.project || null, why: cand.why || null } } : {}),
     w: pin?.width || null,
     h: pin?.height || null,
+    // A find's thumbnail is someone else's: its shape, measured when it came in, holds its place.
+    ...(!pin && cand?.q ? { q: cand.q } : {}),
   };
 }
 

@@ -240,6 +240,7 @@ if (args.includes("--build")) {
   for (const r of view.cards) {
     let path = r.thumb ? join(dir, `${r.id}.jpg`) : own.find((f) => f.replace(/\.\w+$/, "") === r.id) && join(picDir, own.find((f) => f.replace(/\.\w+$/, "") === r.id));
     if (path && !r.thumb) { path = cardPicture(path, r.id, ff); r.q = shapeOfFile(path) || r.q; }
+    else if (path && !(r.w && r.h)) r.q = shapeOfFile(path) || r.q;
     if (!path || !existsSync(path)) continue;
     const u = dataUri(path);
     if (size + u.length > 3_000_000) chunks.push({}), (size = 0);

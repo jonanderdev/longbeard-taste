@@ -115,8 +115,10 @@ export interface Taste {
     | { what: "tags"; rows: { id: string; why: string; tags: string | string[]; categories: string | string[]; layout?: Layout; type?: TypeStyle; move?: string; sure?: "low" }[] }
     | { what: "parts"; rows: { id: string; parts: string | Part[]; format?: string; sure?: "low" }[] }
     | { what: "look"; rows: { id: string; parts?: string | Part[]; layout: Layout; type: TypeStyle; move: string; sure?: "low" }[] }): { merged: number; problems: string[]; left?: number };
-  /** Candidates found elsewhere, into the dashboard's To review. Known links, and noes, are skipped. */
-  inbox(rows: Candidate[], opts?: { project?: string }): { added: string[]; known: string[]; failed: string[]; waiting: number };
+  /** Candidates found elsewhere, into the dashboard's To review, each thumbnail's shape measured. Known links, and noes, are skipped. */
+  inbox(rows: Candidate[], opts?: { project?: string }): Promise<{ added: string[]; known: string[]; failed: string[]; waiting: number }>;
+  /** Measure the finds still showing their found thumbnail (To review, or liked and not brought in) whose shape is not known yet. */
+  shapes(): Promise<{ measured: string[]; failed: string[] }>;
   /** Live websites, captured full page and measured. */
   add(sites: (string | { url: string; why?: string })[]): Promise<{ added: string[]; known: string[]; failed: string[]; cards: Ref[] }>;
   /** New work from the sources that allow it (feeds, sitemaps, public social feeds), for an agent to look at. */

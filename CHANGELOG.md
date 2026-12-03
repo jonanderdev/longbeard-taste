@@ -3,6 +3,12 @@
 What a person running Taste can do in each version. A site built from a library repo fetches one
 of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the changes.
 
+## Unreleased
+
+- A find whose thumbnail is hosted elsewhere holds its place before it loads, like every other
+  picture: its thumbnail is measured when it goes into To review (`inbox`), and the built site
+  measures the thumbnails it downloads. `npm run -s taste -- shapes` measures older finds once.
+
 ## 0.7.0 — 2026-12-03
 
 - The dashboard is redrawn as a wall: your pictures at their own shape, edge to edge in columns
