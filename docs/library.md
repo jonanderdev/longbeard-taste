@@ -40,9 +40,12 @@ not added again.
 Kinds: site, app, poster, print, packaging, object, type, illustration, brand. Motion is a
 flag (`motion: true`), not a kind. A live website is a site with `source.site`.
 
-Parts (`src/vocab.mjs`): hero, nav, footer, index, article, product, pricing, about, contact,
-gallery, form, cta, features, testimonial, onboarding, settings, dashboard, mobile. Tagged by
-looking on web pages, sections and app screens; a web hero shows a hero.
+Parts (`src/vocab.mjs`): hero, nav, menu, footer, index, article, product, pricing, about,
+contact, gallery, form, cta, features, testimonial, onboarding, settings, dashboard, mobile.
+Tagged by looking on web pages, sections and app screens, and only when someone looking for that
+part would want the picture: a menu is one shown open, a nav a closed bar that is itself a design
+idea. A card can hold a picture of a part (`source.states`: a crop of the page, or a frame of its
+GIF), which leads when that part is searched.
 
 Families (style groups) were dropped: tags and parts find references better. Libraries made
 before that may carry a `figma` field on older cards, from when they were mirrored on a Figma
