@@ -8,6 +8,8 @@ of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the chan
 - A find whose thumbnail is hosted elsewhere holds its place before it loads, like every other
   picture: its thumbnail is measured when it goes into To review (`inbox`), and the built site
   measures the thumbnails it downloads. `npm run -s taste -- shapes` measures older finds once.
+- On a phone, a website's card page shows its first screen (the hero, as captured at 1440 by
+  900), not a tall slice of the page that can be mostly empty.
 
 ## 0.7.0 — 2026-12-03
 
