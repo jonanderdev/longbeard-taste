@@ -1,6 +1,6 @@
 ---
 name: taste
-description: Use the owner's reference library (Taste) for design work. Find references by kind, the parts a page shows (hero, nav, footer…), tags and free words; look at their pictures; add live websites; propose tags and parts by looking; export a slice for a project. Use when the user asks for references, inspiration from their library, "what do I have for…", to add sites or a list of URLs, to tag new references, or to hand references to a design step.
+description: Use the owner's reference library (Taste) for design work. Find references by kind, the parts a page is good for (hero, menu, footer…), tags and free words; look at their pictures; add live websites; propose tags and parts by looking; export a slice for a project. Use when the user asks for references, inspiration from their library, "what do I have for…", to add sites or a list of URLs, to tag new references, or to hand references to a design step.
 ---
 
 # Taste: the owner's reference library
@@ -28,8 +28,8 @@ only proposes.
 
 1. Read `taste_vocabulary` (or `npm run -s taste -- vocabulary`) once before using tag words:
    words have fields and meanings, and some must be written `field:word`.
-2. Filter first, words second: `kind` (site, app, poster…), `part` (hero, nav, footer, index,
-   article, pricing…), `format` (web-hero, web-page, app-screens…), `tag`, `star`, `site` (live
+2. Filter first, words second: `kind` (site, app, poster…), `part` (hero, menu shown open, nav, footer,
+   index, article, pricing…; a card found by a part gives its picture of that part as `part_picture`), `format` (web-hero, web-page, app-screens…), `tag`, `star`, `site` (live
    websites), then `q` for free words; every word in `q` must be found. Measured from each
    picture: `colour` (its ground or an accent: white cream grey black red orange yellow green
    teal blue purple pink brown; `ground` or `accent` for one of them), `tone` (light, dark),

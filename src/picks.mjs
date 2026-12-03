@@ -155,28 +155,36 @@ export const isPick = (c) => !!c.source?.picked && !c.mine && c.status === "acti
 // slices `look` gives carry their top). Each crop is pictures/<id>-<part>.jpg, kept in
 // source.states under the part's name, its top in source.crop_tops (saved keys are sorted, so
 // stateList in view.mjs gives the order: parts top to bottom, then phone, menu and scroll). A part named
-// again replaces its crop. Its parts join the proposed parts until the owner keeps the card.
-export function cropParts(library, id, rows, { parts: known = {}, cut = cutPicture } = {}) {
+// again replaces its crop. Its parts join the proposed parts, unless the owner set the card's parts.
+//
+// A row with `at` (seconds) is cut from that moment of the card's clip instead (a GIF pin's menu
+// opening halfway, say): clip is its file, as look leaves it; top and bottom default to the whole frame.
+export function cropParts(library, id, rows, { parts: known = {}, cut = cutPicture, clip = null } = {}) {
   const c = library.cards.get(String(id));
   if (!c) return { problems: [`${id}: no such card`] };
   const page = join(library.dir, "pictures", `${c.id}.jpg`);
-  if (!existsSync(page)) return { problems: [`${c.id}: no full-page picture`] };
+  const moments = (rows || []).some((r) => r?.at != null);
+  if (moments && !clip) return { problems: [`${c.id}: no clip to cut a moment from (look at the card first)`] };
+  if (!moments && !existsSync(page)) return { problems: [`${c.id}: no full-page picture`] };
   const problems = [], done = [];
+  mkdirSync(join(library.dir, "pictures"), { recursive: true });
   const states = { ...(c.source?.states || {}) };
   const tops = { ...(c.source?.crop_tops || {}) };
   for (const r of rows || []) {
-    const part = String(r?.part || "").trim().toLowerCase(), top = Number(r?.top), bottom = Number(r?.bottom);
+    const at = r?.at == null ? null : Number(r.at);
+    const part = String(r?.part || "").trim().toLowerCase(), top = Number(r?.top ?? (at != null ? 0 : NaN)), bottom = Number(r?.bottom ?? (at != null ? 100 : NaN));
+    if (at != null && !(at >= 0)) { problems.push(`${c.id} ${part}: at is seconds into the clip`); continue; }
     if (!(part in known) || part === "mobile") { problems.push(`${c.id}: ${part || "(no part)"}: not a part of a page`); continue; }
     if (!(top >= 0 && bottom <= 100 && bottom - top >= 1)) { problems.push(`${c.id} ${part}: top and bottom in percent, 0 to 100, top above bottom`); continue; }
     const file = `${c.id}-${part}.jpg`;
-    const err = cut(page, join(library.dir, "pictures", file), top, bottom);
+    const err = cut(at != null ? clip : page, join(library.dir, "pictures", file), top, bottom, at);
     if (err) { problems.push(`${c.id} ${part}: ${err}`); continue; }
     states[part] = file; tops[part] = top; done.push(part);
   }
   if (!done.length) return { problems, cropped: [] };
-  const order = [...Object.keys(tops).filter((k) => states[k]).sort((a, b) => tops[a] - tops[b]), ...["phone", "menu", "scroll"].filter((k) => states[k])];
+  const order = [...new Set([...Object.keys(tops).filter((k) => states[k]).sort((a, b) => tops[a] - tops[b]), ...["phone", "menu", "scroll"].filter((k) => states[k])])];
   c.source = { ...c.source, states: Object.fromEntries(order.map((k) => [k, states[k]])), crop_tops: Object.fromEntries(order.filter((k) => k in tops).map((k) => [k, tops[k]])) };
-  if (!c.mine) {
+  if (!c.mine?.parts) {
     const p = { ...(c.proposed || {}) };
     p.parts = [...new Set([...(p.parts || []), ...done])];
     p.parts_by ||= "look";
@@ -186,9 +194,10 @@ export function cropParts(library, id, rows, { parts: known = {}, cut = cutPictu
   return { problems, cropped: done };
 }
 
-// One band of a tall picture, full width (at most 1440 px), as a JPEG. → null, or why it failed.
-export function cutPicture(src, dest, top, bottom) {
-  const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", src, "-frames:v", "1", "-vf", `scale='min(1440,iw)':-2,crop=iw:trunc(ih*${(bottom - top) / 100}/2)*2:0:trunc(ih*${top / 100})`, "-q:v", "3", dest]);
+// One band of a tall picture, full width (at most 1440 px), as a JPEG; with at, of the clip's frame
+// at that second. → null, or why it failed.
+export function cutPicture(src, dest, top, bottom, at = null) {
+  const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", src, ...(at != null ? ["-ss", String(at)] : []), "-frames:v", "1", "-vf", `scale='min(1440,iw)':-2,crop=iw:trunc(ih*${(bottom - top) / 100}/2)*2:0:trunc(ih*${top / 100})`, "-q:v", "3", dest]);
   if (r.error || r.status !== 0 || !existsSync(dest)) return `ffmpeg: ${String(r.stderr || r.error?.message || "").trim().split("\n").pop() || "no picture"}`;
   return null;
 }

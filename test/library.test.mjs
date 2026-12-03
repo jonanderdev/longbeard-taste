@@ -174,6 +174,37 @@ test("a tags line is read by Long Beard's own parser: old words, new words and a
   assert.ok(words.includes("type:mono") && !words.includes("mono"), "a word in two fields is offered as field:word");
 });
 
+test("parts under the new rules: a menu is its own part, a search for it leads with its picture, a wrong kind is fixed in place", async () => {
+  const { open, PART_RULES } = await import("../src/api.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "taste-api-"));
+  const a = derive(card("0001", { mine: { why: "outlined words over a photo", tags: ["web-hero", "sans"], categories: [], star: false, meta: "" }, source: { pins: [], link: "", states: { menu: "0001-menu.jpg" } } }));
+  a.proposed = { parts: ["hero", "nav"], parts_by: "look" };
+  const b = derive(card("0002", { mine: { why: "two arched cards", tags: ["app-screens", "photo"], categories: [], star: false, meta: "" } }));
+  const p = derive(card("0003", { mine: { why: "a poster", tags: ["poster"], categories: [], star: false, meta: "" } }));
+  saveLibrary({ ...libOf([a, b, p]), dir });
+  let t = open(dir);
+  assert.deepEqual(t.toTag({ what: "parts", redo: true }).cards.map((r) => r.id), ["0001", "0002"], "pages and screens not seen under the current rules");
+  const bad = t.propose({ what: "parts", rows: [{ id: "0001", parts: "hero menu" }, { id: "0002", parts: "none", format: "not-a-format" }] });
+  assert.equal(bad.merged, 0);
+  assert.match(bad.problems.join(" "), /format not-a-format/);
+  const ok = t.propose({ what: "parts", rows: [{ id: "0001", parts: "hero menu" }, { id: "0002", parts: "none", format: "social-post" }] });
+  assert.deepEqual(ok.problems, []);
+  t = open(dir);
+  assert.equal(t.toTag({ what: "parts", redo: true }).total, 0);
+  const one = t.get("0001");
+  assert.deepEqual(one.parts, ["hero", "menu"]);
+  assert.equal(one.record.proposed.parts_rules, PART_RULES);
+  const two = t.get("0002");
+  assert.equal(two.kind, "print", "a social template is not an app");
+  assert.deepEqual(two.record.mine.tags, ["social-post", "photo"], "the format word swapped where it was");
+  assert.deepEqual(two.record.proposed.format_fixed, { from: "app-screens", to: "social-post", date: two.record.proposed.format_fixed.date });
+  const m = t.find({ ask: "menu" });
+  assert.deepEqual(m.cards.map((r) => r.id), ["0001"], "menu means a menu shown open, not any nav");
+  assert.deepEqual(m.cards[0].part_picture, { part: "menu", picture: "library:pictures/0001-menu.jpg" });
+  assert.equal(t.find({ part: "menu" }).cards[0].part_picture.part, "menu");
+  assert.equal(t.find({ part: "hero" }).cards[0].part_picture, undefined, "no hero picture: the card's own picture leads");
+});
+
 test("the agent interface: find ranks by words and filters, propose checks every row first, the schema knows every part", async () => {
   const { open } = await import("../src/api.mjs");
   const { PARTS, KINDS } = await import("../src/vocab.mjs");
@@ -194,7 +225,7 @@ test("the agent interface: find ranks by words and filters, propose checks every
   assert.deepEqual(t.find({ ask: "serif footer poster" }).cards.map((r) => r.id).slice(0, 2), ["0001", "0002"], "any asked word counts, more found ranks higher");
   assert.equal(t.find({ ask: "nothinglikethis" }).total, 0);
   assert.equal(t.find({ ask: "poster", context: "a bakery" }).cards[0].id, "0002", "context only lifts, never filters");
-  assert.deepEqual(t.find({ ask: "menu" }).cards.map((r) => r.id), t.find({ ask: "nav" }).cards.map((r) => r.id), "a part's other name reads as the part");
+  assert.deepEqual(t.find({ ask: "navigation" }).cards.map((r) => r.id), t.find({ ask: "nav" }).cards.map((r) => r.id), "a part's other name reads as the part");
   const near = t.similar("0001");
   assert.equal(near.of.id, "0001");
   assert.ok(!near.cards.some((r) => r.id === "0001"), "never itself");

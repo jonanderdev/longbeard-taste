@@ -6,7 +6,7 @@
 
 A beard like this collects references for years: pins, screenshots, a folder called
 `inspo-final-2`. Taste keeps yours in one library you can search by what a page shows (a hero,
-a nav, a footer), how it is laid out and why you kept it, and hands the right ones to your agent.
+an open menu, a footer), how it is laid out and why you kept it, and hands the right ones to your agent.
 
 It collects and tags the references you choose. When you want new ones, `taste-search` looks on
 design galleries and puts the best in your To review, so what you keep from a search for one

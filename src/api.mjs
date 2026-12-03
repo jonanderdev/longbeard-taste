@@ -35,7 +35,7 @@ import { siteKey } from "./sites.mjs";
 import { exportSlice, matches } from "./export.mjs";
 import { LOOKS, COLOURS, looksFor } from "./looks.mjs";
 import { imageInfo, typeOf } from "./images.mjs";
-import { asImage, slicesOf } from "./look.mjs";
+import { asImage, clipOf, framesOf, slicesOf } from "./look.mjs";
 import { locate } from "./scripts.mjs";
 import { measureCards } from "./measure.mjs";
 import { readTags, vocabulary as tagWords } from "./tagline.mjs";
@@ -45,6 +45,26 @@ import { howOf } from "./how.mjs";
 
 const MIME = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp" };
 
+// The rules parts are tagged under (the tagging brief): 2 since 2026-12-03 (a part is a reason to
+// look; menu shown open; nav only when it is the move). toTag({ what: "parts", redo }) finds the rest.
+export const PART_RULES = 2;
+
+// A card whose kind is wrong: its format word swapped for the right one, where its words are kept
+// (the owner's tags, else the proposed ones), the change noted beside the proposals.
+function fixFormat(c, format) {
+  const own = c.mine?.tags?.length;
+  const tags = own ? c.mine.tags : c.proposed?.board?.tags || [];
+  const from = tags.filter((t) => FACETS.FORMAT.includes(t));
+  if (from.length === 1 && from[0] === format) return;
+  const at = tags.findIndex((t) => FACETS.FORMAT.includes(t));
+  const next = tags.filter((t) => !FACETS.FORMAT.includes(t));
+  next.splice(at < 0 ? next.length : at, 0, format);
+  if (own) c.mine = { ...c.mine, tags: next };
+  else c.proposed = { ...c.proposed, board: { ...(c.proposed?.board || {}), tags: next } };
+  c.proposed = { ...c.proposed, format_fixed: { from: from.join(" ") || null, to: format, date: today() } };
+  derive(c);
+}
+
 export function libraryDir(dir) {
   if (dir) return isAbsolute(dir) ? dir : join(process.cwd(), dir);
   return loadConfig().library;
@@ -53,9 +73,13 @@ export function libraryDir(dir) {
 // One reference, compact: what an agent needs to choose, nothing it has to skip over.
 const hintOf = (c) => { const p = c.source?.pins?.[0] || {}; return [p.title, p.description, p.alt_text, p.section, c.source?.candidate?.why].filter(Boolean).join(" · ").slice(0, 200); };
 
-export function refOf(c) {
+// lead: the parts asked for. When the card has a picture of one (a crop, a menu shown open), that
+// picture leads: `part_picture` names it; the whole card stays one click away.
+export function refOf(c, { lead } = {}) {
   const pin = c.source?.pins?.find((p) => p.image_url) || null;
+  const leadFile = [].concat(lead || []).map((p) => c.source?.states?.[p]).find(Boolean);
   return {
+    ...(leadFile ? { part_picture: { part: [].concat(lead).find((p) => c.source.states[p] === leadFile), picture: `library:pictures/${leadFile}` } } : {}),
     id: c.id,
     kind: c.kind?.value || null,
     format: c.about?.format || [],
@@ -113,7 +137,7 @@ function score(c, words) {
 // how many of the asked words it has (at least one). Words of the context (what the project is:
 // "a bakery in Lisbon") only lift cards that share them.
 const SMALL = new Set("a an the and or of for to in on at with by from my our your me us some any show find give get want need like ideas idea inspiration references reference examples example design section sections page pages".split(" "));
-const OTHER_NAMES = { navigation: "nav", menu: "nav", menus: "nav", header: "nav", services: "features", service: "features", reviews: "testimonial", review: "testimonial", quotes: "testimonial", testimonials: "testimonial", plans: "pricing", prices: "pricing", blog: "article", post: "article", posts: "article", story: "article", signup: "form", checkout: "form", booking: "form", landing: "hero", listing: "index", listings: "index", team: "about", studio: "about", phone: "mobile", charts: "dashboard", admin: "dashboard", onboard: "onboarding" };
+const OTHER_NAMES = { navigation: "nav", header: "nav", menus: "menu", burger: "menu", hamburger: "menu", dropdown: "menu", drawer: "menu", services: "features", service: "features", reviews: "testimonial", review: "testimonial", quotes: "testimonial", testimonials: "testimonial", plans: "pricing", prices: "pricing", blog: "article", post: "article", posts: "article", story: "article", signup: "form", checkout: "form", booking: "form", landing: "hero", listing: "index", listings: "index", team: "about", studio: "about", phone: "mobile", charts: "dashboard", admin: "dashboard", onboard: "onboarding" };
 export function askWords(text) {
   const out = [];
   for (const raw of String(text || "").toLowerCase().split(/[^a-z0-9-]+/)) {
@@ -205,7 +229,9 @@ export function open(dir) {
       const byNew = (a, b) => (b[0].dates?.added || "").localeCompare(a[0].dates?.added || "") || b[0].id.localeCompare(a[0].id, undefined, { numeric: true });
       if ((words.length || asked.length || ctx.length) && sort !== "new" && sort !== "old") hits.sort((a, b) => b[1] - a[1] || byNew(a, b));
       else hits.sort(sort === "old" ? (a, b) => -byNew(a, b) : byNew);
-      return { total: hits.length, offset, cards: hits.slice(offset, offset + Math.max(1, Math.min(200, limit))).map(([c]) => refOf(c)) };
+      // The parts asked for (a filter, or a part's name among the words) choose each card's lead picture.
+      const lead = [...new Set([...String(filter.part ?? filter.parts ?? "").split(/[\s,]+/), ...words, ...asked.flat()].filter((w) => w in PARTS))];
+      return { total: hits.length, offset, cards: hits.slice(offset, offset + Math.max(1, Math.min(200, limit))).map(([c]) => refOf(c, { lead })) };
     },
 
     // More like this one: cards that share its parts and tags, then its kind, layout, type and looks.
@@ -298,7 +324,9 @@ export function open(dir) {
         buf = Buffer.from(p.data, "base64");
       }
       const slices = slicesOf(c.id, buf);
-      return { ...refOf(c), hint: hintOf(c), proposed: c.proposed?.board || null, slices: slices.map((s) => ({ path: s.path, part: s.part, ...(data ? asImage(s) : {}) })) };
+      // A GIF: its frames too, with their time, since a menu or a state may show only partway.
+      const frames = framesOf(c.id, buf);
+      return { ...refOf(c), hint: hintOf(c), proposed: c.proposed?.board || null, slices: slices.map((s) => ({ path: s.path, part: s.part, ...(data ? asImage(s) : {}) })), ...(frames.length ? { frames: frames.map((f) => ({ path: f.path, at: f.at, ...(data ? asImage(f) : {}) })) } : {}) };
     },
 
     // Cards waiting to be looked at, one at a time:
@@ -306,11 +334,13 @@ export function open(dir) {
     //   what "parts": web pages and app screens nobody has looked at for parts
     //   again: also those tagged before from contact sheets (12 to a picture), to look at again one by one
     // With examples: the owner's own tagged cards of the same kinds, to match their style.
-    toTag({ what = "tags", limit = 12, again = false } = {}) {
+    //   redo: pages and screens whose parts were not looked at under the current rules (PART_RULES)
+    toTag({ what = "tags", limit = 12, again = false, redo = false } = {}) {
       const once = (by) => by === "look" || by === "owner";
       const todo = all().filter((c) => {
         // look: one close look per card for its parts (pages and screens) and its fixed fields
         if (what === "look") return inLibrary(c) && !c.mine?.layout && (!c.proposed?.board?.layout || (["site", "app"].includes(c.kind?.value) && !c.mine?.parts && !once(c.proposed?.parts_by)));
+        if (what === "parts" && redo) return inLibrary(c) && ["site", "app"].includes(c.kind?.value) && c.proposed?.parts_rules !== PART_RULES;
         if (what === "parts") return needsParts(c) || (again && inLibrary(c) && !c.mine?.parts && ["site", "app"].includes(c.kind?.value) && !once(c.proposed?.parts_by));
         return inLibrary(c) && !c.mine?.tags?.length && (!c.proposed?.board?.tags || (again && !once(c.proposed.board.by)));
       });
@@ -346,7 +376,7 @@ export function open(dir) {
           const sure = r.sure === "low" ? "low" : null;
           ok.push(() => {
             const p = { ...(c.proposed || {}) };
-            if (ws.length) { p.parts = parts; p.parts_by = "look"; if (sure) p.parts_sure = sure; else delete p.parts_sure; }
+            if (ws.length) { p.parts = parts; p.parts_by = "look"; p.parts_rules = PART_RULES; if (sure) p.parts_sure = sure; else delete p.parts_sure; }
             const board = { ...(p.board || {}), layout, type, move };
             if (sure) board.sure = sure; else delete board.sure;
             if (!p.board) Object.assign(board, { by: "look", date: today() });
@@ -362,7 +392,16 @@ export function open(dir) {
           if (!ws.length) problems.push(`${c.id}: no parts (write "none" if it shows none)`);
           if (bad.length) problems.push(`${c.id}: parts not in the list: ${bad.join(", ")} (see vocabulary().parts)`);
           const sure = r.sure === "low" ? "low" : null;
-          ok.push(() => { c.proposed = { ...(c.proposed || {}), parts, parts_by: "look", ...(sure ? { parts_sure: sure } : {}) }; if (!sure) delete c.proposed.parts_sure; });
+          // format: what the picture is, when its kind is wrong (an app that is a website). The owner
+          // asked (2026-12-03) for these to be fixed in place: the format word is swapped in their
+          // tags (or the proposed ones), and the change is kept in proposed.format_fixed for review.
+          const format = r.format ? String(r.format).trim().toLowerCase() : null;
+          if (format && !FACETS.FORMAT.includes(format)) problems.push(`${c.id}: format ${format}: use ${FACETS.FORMAT.join(" ")}`);
+          ok.push(() => {
+            c.proposed = { ...(c.proposed || {}), parts, parts_by: "look", parts_rules: PART_RULES, ...(sure ? { parts_sure: sure } : {}) };
+            if (!sure) delete c.proposed.parts_sure;
+            if (format) fixFormat(c, format);
+          });
         } else {
           const tags = words(r.tags).map((w) => w.toLowerCase());
           const categories = words(r.categories).map((w) => w.toUpperCase());
@@ -453,14 +492,17 @@ export function open(dir) {
       return { ...r, cards: r.picked.map((id) => refOf(lib.cards.get(id))) };
     },
 
-    // The parts a picked page is good at, cut from its full page: rows [{ id, part, top, bottom }],
-    // top and bottom in percent of the page (look's slices give their top).
+    // The parts a page is good at, cut from its full page: rows [{ id, part, top, bottom }], top and
+    // bottom in percent of the page (look's slices give their top). Or from one moment of a moving
+    // card: [{ id, part, at }], at in seconds as look's frames give it (top and bottom optional).
     crops(rows = []) {
       const byId = new Map();
       for (const r of rows) byId.set(String(r?.id), [...(byId.get(String(r?.id)) || []), r]);
       const out = { cropped: {}, problems: [] };
       for (const [id, rs] of byId) {
-        const r = cropParts(lib, id, rs, { parts: PARTS });
+        const c = lib.cards.get(String(id));
+        const clip = clipOf(String(id)) || (c?.source?.motion && existsSync(join(lib.dir, "motion", c.source.motion)) ? join(lib.dir, "motion", c.source.motion) : null);
+        const r = cropParts(lib, id, rs, { parts: PARTS, clip });
         if (r.cropped?.length) out.cropped[id] = r.cropped;
         out.problems.push(...r.problems);
       }
