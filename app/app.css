@@ -251,6 +251,8 @@ header.top{background:var(--bg);padding-top:env(safe-area-inset-top,0px)}
   .mat .view .pic.sized{width:min(100%,calc((min(70vh,560px) - 76px) / var(--q)))}
   .mat.long .view .pic.sized{width:100%}
   .mat.long .view{height:min(125vw,70vh);max-height:none;overflow:hidden}
+  /* A website's full page shows its first screen, the hero, as it was captured (1440 by 900) */
+  .mat.long.first .view{height:auto;aspect-ratio:1440 / 900}
   .mat .view:has(+ .mat-bar + .pics){padding-bottom:8px}
   .mat-bar{top:12px;left:12px;right:12px}
   .mat .pics{justify-content:flex-start;padding:8px 12px 12px}

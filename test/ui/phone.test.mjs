@@ -64,6 +64,17 @@ describe("phone feedback", { skip, timeout: 300000 }, () => {
     assert.deepEqual(page.errors, []);
     await page.context().close();
   });
+  test("on a phone, a website's full page shows its first screen, the hero, not a slice of empty page", async () => {
+    const page = await open(browser, local.url, PHONE);
+    await settled(page);
+    const id = await page.$eval(".wall .brick[aria-label*='a long landing page']", (el) => el.dataset.id).catch(() => "0004");
+    await page.goto(`${local.url}#card/${id}`);
+    await page.waitForSelector(`.card-page[data-id='${id}'] .mat.long .view`);
+    const q = await page.$eval(".mat .view", (el) => { const b = el.getBoundingClientRect(); return b.height / b.width; });
+    assert.ok(Math.abs(q - 0.625) < 0.02, `the first screen, 1440 by 900: ${q}`);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
   test("on a phone, no field is under 16px, so the iPhone does not zoom in on focus", async () => {
     for (const url of [local.url, `${local.url}#card/0026`]) {
       const page = await open(browser, url, PHONE);

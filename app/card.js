@@ -184,6 +184,8 @@ function Mat({ r, steps }) {
   const q = (cur && (cur.q || measured.get(cur.src))) || null;
   const sized = q ? { class: "pic sized", style: `--q:${q}` } : { class: "pic" };
   const long = !!q && q > TALLEST;
+  // A website's full page on a phone shows its first screen (the hero), not a slice of empty page.
+  const first = long && cur.whole && r.kind === "site";
   const onLoad = (e) => {
     const el = e.currentTarget;
     const w = el.naturalWidth || el.videoWidth, h = el.naturalHeight || el.videoHeight;
@@ -194,7 +196,7 @@ function Mat({ r, steps }) {
   const view = !cur ? null : cur.clip
     ? html`<video key=${cur.src} ...${sized} src=${cur.clip === true ? cur.src : cur.clip} poster=${cur.poster || null} autoplay loop muted playsinline onLoadedMetadata=${onLoad}></video>`
     : html`<img key=${cur.src} ...${sized} ref=${shown} src=${cur.src} alt="" decoding="async" onLoad=${(e) => { e.currentTarget.classList.add("in"); onLoad(e); }} />`;
-  return html`<div class=${cx("mat", long && "long")} data-k=${cur?.k}>
+  return html`<div class=${cx("mat", long && "long", first && "first")} data-k=${cur?.k}>
     <div class="view">${view}</div>
     <div class="mat-bar">
       <button class="pill outline back" onClick=${goWall}><${Icon} name="back" /><span>Back</span></button>
