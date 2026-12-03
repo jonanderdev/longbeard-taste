@@ -447,6 +447,38 @@ function toggleSelected(id) {
   saveSelected();
   changed();
 }
+// Selecting: a selection that is not empty is the selecting state (every brick shows its circle, a
+// click or tap selects, the bar shows). Shift picks the run from the last card picked, in the order
+// of the list it was picked in.
+let lastPicked = null;
+function pick(id, { shift = false, list = null } = {}) {
+  id = String(id);
+  const order = (list || []).map((r) => String(r.id));
+  const i = order.indexOf(id), j = order.indexOf(lastPicked);
+  if (shift && i >= 0 && j >= 0) {
+    for (const x of order.slice(Math.min(i, j), Math.max(i, j) + 1)) S.selected.add(x);
+    lastPicked = id;
+    saveSelected();
+    return changed();
+  }
+  toggleSelected(id);
+  if (S.selected.has(id)) lastPicked = id;
+}
+const selecting = () => S.selected.size > 0;
+function selectAll(list) { for (const r of list) S.selected.add(String(r.id)); saveSelected(); changed(); }
+function clearSelected() { S.selected = new Set(); lastPicked = null; saveSelected(); changed(); }
+// The selected cards still in the library (a removed one drops out of every count).
+const selectedIds = () => [...S.selected].filter((id) => S.rows.has(id));
+// Remove (the selection bar and Edit several): marked removed, never deleted; they leave the selection.
+function removeCards(ids) {
+  if (!editable()) return toast(READ_ONLY);
+  editMany(ids, () => ({ status: "removed" }));
+  for (const id of ids) S.selected.delete(String(id));
+  saveSelected();
+  changed();
+  toast(S.mode === "static" ? `Removed ${ids.length}, in this browser (the cards are kept, marked removed).` : `Removed ${ids.length}. Save to take them out (the cards are kept, marked removed).`, 6000);
+}
+
 // What Claude gets: the links and your whys, which any agent can use, and the ids, which an agent
 // with your Taste library exports as a references folder.
 function selectedText(ids = [...S.selected]) {

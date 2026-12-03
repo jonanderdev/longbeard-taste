@@ -10,7 +10,7 @@
   --row:58px;
   --above:122px; /* everything over the count line: the top bar and the filter row */
   --shadow-float:0 1px 3px rgba(0,0,0,.1);--shadow-bar:0 10px 30px rgba(0,0,0,.22);
-  --ease:cubic-bezier(.2,.7,.2,1);--t-hover:150ms ease;--t-rise:200ms ease;--t-bars:280ms var(--ease);
+  --ease:cubic-bezier(.2,.7,.2,1);--t-hover:150ms ease;--t-rise:200ms ease;--t-bars:280ms var(--ease);--t-sheet:350ms var(--ease);--t-select:180ms var(--ease);
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
@@ -143,7 +143,18 @@ header.top{background:var(--bg);padding-top:env(safe-area-inset-top,0px)}
 .circle.star{right:46px} /* the select circle takes the corner: right 10 */
 .brick:focus-within .caption,.brick:focus-within .circle,.brick.starred .circle.star{opacity:1;transform:none}
 @media (hover:hover){.brick:hover .caption,.brick:hover .circle{opacity:1;transform:none}}
-@media (max-width:640px){.caption,.circle{display:none}}
+/* The select circle: a white circle with a ring (ink at 55%), top right; pressed, ink with a check.
+   While selecting it shows on every brick (on a phone too, at 28). */
+.circle.select{right:10px;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ink) 55%,transparent),var(--shadow-float)}
+.circle.select[aria-pressed="true"]{background:var(--ink);color:var(--on-ink);box-shadow:var(--shadow-float)}
+.wall[data-selecting] .circle.select{opacity:1}
+.brick{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+/* Selected: a 3px ink ring, the picture eased to 94% with an 8 radius. */
+.brick .pic{transition:transform var(--t-select),border-radius var(--t-select)}
+.brick.selected .pic{transform:scale(.94);border-radius:8.5px}
+.brick.selected .edge{box-shadow:inset 0 0 0 3px var(--ink)}
+@media (max-width:640px){.caption,.circle{display:none}
+  .wall[data-selecting] .circle.select{display:grid;width:28px;height:28px;top:8px;right:8px}}
 .badges{position:absolute;top:10px;left:10px;z-index:2;display:flex;gap:var(--s-2xs)}
 .badge{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:var(--r-pill);font-size:12px;line-height:1.3;letter-spacing:.04em}
 .badge.dark{background:var(--ink);color:var(--on-ink)}
@@ -233,6 +244,62 @@ header.top{background:var(--bg);padding-top:env(safe-area-inset-top,0px)}
 @media (max-width:640px){
   .mat-bar .steps{display:none}
   .card-page .more h2{font-size:24px;margin-bottom:12px}
+}
+
+/* A quiet link (Remove from library at the foot of a card's panel) */
+.link{padding:0;border:0;background:transparent;color:var(--muted);font-size:13.5px;line-height:1.3;text-decoration:underline;text-underline-offset:3px;border-radius:4px}
+.link:hover{color:var(--ink)}
+.panel .foot{display:flex;justify-content:flex-end;padding-top:4px}
+.panel .lab .pill.small{margin-left:8px;vertical-align:middle;color:var(--ink)}
+
+/* The selection bar: a black pill at the bottom centre (a phone: full width, 12 from the edges) */
+.selbar{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 24px);padding:6px 6px 6px 18px;border-radius:var(--r-pill);background:var(--ink);color:var(--on-ink);box-shadow:var(--shadow-bar);white-space:nowrap}
+.selbar .count{font-size:15px;line-height:1.4;font-variant-numeric:tabular-nums}
+.selbar .gap{width:6px;flex:none}
+.selbar .bp{flex:none;display:inline-flex;align-items:center;justify-content:center;height:26px;padding:0 11px;border:0;border-radius:var(--r-pill);background:var(--bar-pill);color:var(--on-ink);font-size:13.5px;line-height:1.3;transition:background-color var(--t-hover)}
+.selbar .bp:hover{background:color-mix(in srgb,var(--bar-pill) 85%,var(--on-ink))}
+.selbar .bp.light,.selbar .bp.sure{background:var(--on-ink);color:var(--ink)}
+.selbar .bp.x{width:26px;padding:0}
+.selbar .bp:disabled{opacity:.45;cursor:default}
+.selbar :focus-visible{outline-color:var(--on-ink)}
+.toast{transition:bottom var(--t-hover)}
+body:has(.selbar) .toast{bottom:calc(max(20px,env(safe-area-inset-bottom,0px)) + 50px)}
+@media (max-width:640px){
+  .selbar{left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom,0px));transform:none;max-width:none;justify-content:space-between;gap:0;letter-spacing:-.015em}
+  .selbar .count{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .selbar .gap{display:none}
+}
+
+/* The drawer: 440 from the right over a shaded wall (black at 18%); a bottom sheet on a phone */
+.layer{position:fixed;inset:0;z-index:40}
+.shade{position:absolute;inset:0;background:rgba(0,0,0,.18);animation:fade var(--t-sheet)}
+.drawer{position:absolute;top:0;right:0;bottom:0;display:flex;flex-direction:column;width:440px;max-width:100vw;background:var(--bg);box-shadow:var(--shadow-bar);animation:from-right var(--t-sheet);outline:0}
+.drawer-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:var(--s-md);padding:22px 24px 0}
+.drawer-head h2{margin:0;font:500 24px/1.1 var(--serif);letter-spacing:-.01em}
+.drawer-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:22px;padding:22px 24px}
+.drawer-foot{flex:none;display:flex;align-items:center;gap:var(--s-sm);margin:0 24px;padding:16px 0 28px;border-top:1px solid var(--line)}
+.drawer-foot p{flex:1 1 0;margin:0;font-size:13.5px;line-height:1.3;color:var(--muted)}
+.drawer .group{display:flex;flex-direction:column;gap:8px}
+.drawer .lab{font-size:13.5px;line-height:1.3;color:var(--muted)}
+.drawer .chips{align-items:center}
+.drawer .chips p{margin:0 2px 0 0}
+.drawer .pill .icon{flex:none}
+.drawer .pill.small.some{background:var(--bg);box-shadow:none;outline:1px dashed var(--ink);outline-offset:-1px}
+.drawer .pill.small.some:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.drawer .chips > span.pill{padding-right:8px}
+.drawer .chips > span.pill .w{padding:0;border:0;background:transparent;border-radius:4px}
+.drawer .chips > span.pill .x{display:grid;place-items:center;width:22px;height:22px;margin-left:-2px;padding:0;border:0;border-radius:var(--r-pill);background:transparent}
+.drawer .chips > span.pill .x:hover{background:var(--line)}
+.drawer .projects .addtag{width:200px}
+.drawer textarea.copy{width:100%;padding:14px 16px;border:0;border-radius:var(--r-search);background:var(--mat);font:500 13.5px/1.4 var(--sans);resize:vertical}
+@keyframes fade{from{opacity:0}}
+@keyframes from-right{from{transform:translateX(100%)}}
+@keyframes from-below{from{transform:translateY(100%)}}
+@media (max-width:640px){
+  .drawer{top:auto;left:0;width:100%;max-height:88vh;max-height:88dvh;border-radius:var(--r-mat) var(--r-mat) 0 0;animation-name:from-below}
+  .drawer-head{padding:18px 16px 0}
+  .drawer-body{padding:18px 16px;gap:18px}
+  .drawer-foot{margin:0 16px;padding-bottom:max(16px,env(safe-area-inset-bottom,0px))}
 }
 
 /* The toast */

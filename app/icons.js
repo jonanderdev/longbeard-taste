@@ -15,6 +15,8 @@ const ICONS = {
   left: html`<path d="M14.5 6l-6 6 6 6" />`,
   right: html`<path d="M9.5 6l6 6-6 6" />`,
   out: html`<path d="M8 16L16 8M9.5 8H16v6.5" />`,
+  check: html`<path d="M5.5 12.5l4 4 9-9" />`,
+  plus: html`<path d="M12 5v14M5 12h14" />`,
 };
 // filled: a star that is on.
 const Icon = ({ name, size = 16, filled }) => html`<svg class="icon" width=${size} height=${size} viewBox="0 0 24 24" fill=${filled ? "currentColor" : "none"} stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;

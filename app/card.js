@@ -42,6 +42,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || S.panel || S.card == null || e.defaultPrevented) return;
   // A field being typed in keeps what it holds: it commits as it loses focus.
   if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) document.activeElement.blur();
+  e.preventDefault();
   goWall();
 });
 
@@ -105,21 +106,38 @@ function similarTo(r, limit = 24) {
     .sort((a, b) => b[1] - a[1] || (b[0].star ? 1 : 0) - (a[0].star ? 1 : 0)).slice(0, limit).map(([o]) => o);
 }
 
-// Like / No on a To review card, Keep / Remove on an Agent picked one: then the next card in that
-// tab, or the tab itself after the last. Nothing is deleted: No and Remove mark it removed.
-const ANSWERS = { like: ["active", "Liked"], no: ["removed", "No"], keep: ["active", "Kept"], remove: ["removed", "Removed"] };
+// Like / No on a To review card, Keep / Remove on an Agent picked one, Keep / Drop on a new one:
+// then the next card in that tab (the new ones: the next new card in the wall's order), or the tab
+// itself after the last. Nothing is deleted: No, Remove and Drop mark it removed.
+const ANSWERS = { like: ["active", "Liked"], no: ["removed", "No"], keep: ["active", "Kept"], remove: ["removed", "Removed"], drop: ["removed", "Dropped"] };
 function answer(r, how) {
   if (!editable()) return toast(READ_ONLY);
-  const tab = r.status === "review" ? "review" : "picked";
-  const list = S.F.tab === tab ? shownList() : sorted([...S.rows.values()].filter((x) => inTab(x, tab)));
+  const fresh = r.status === "inbox";
+  const tab = r.status === "review" ? "review" : fresh ? "library" : "picked";
+  const inView = (x) => inTab(x, tab) && (!fresh || x.status === "inbox");
+  const list = (S.F.tab === tab ? shownList() : sorted([...S.rows.values()].filter((x) => inTab(x, tab)))).filter(inView);
   const i = list.findIndex((x) => x.id === r.id);
   const next = list.slice(i + 1).find((x) => x.id !== r.id) || null;
   const [status, word] = ANSWERS[how];
-  edit(r.id, { status });
-  const left = [...S.rows.values()].filter((x) => inTab(x, tab)).length;
-  toast(`${word}. ${fmt(left)} left.`);
+  // A new card kept keeps its tags, and the parts proposed for it, as yours.
+  edit(r.id, fresh && status === "active" ? { status, tags: r.tags, ...(r.parts.length && !r.parts_yours ? { parts: r.parts } : {}) } : { status });
+  const left = [...S.rows.values()].filter(inView).length;
+  toast(`${word}. ${fmt(left)} ${fresh ? "new " : ""}left.`);
   if (next) return goCard(next.id, { replace: true });
   S.F = { ...S.F, tab };
+  goWall();
+}
+// Looks right: what was proposed by looking (unsure) becomes yours, so the card leaves Check these.
+function looksRight(r) {
+  edit(r.id, { parts: r.parts, ...Object.fromEntries([["layout", r.layout], ["type", r.face], ["move", r.move]].filter(([, v]) => v)) });
+  toast(S.mode === "static" ? "Kept as it is, in this browser." : `Kept as it is. ${S.mode === "local" ? "Save" : "Save in this page"} to make it stick.`);
+}
+// Remove from library (a library card's page): marked removed, never deleted; back to the wall.
+function removeCard(r) {
+  edit(r.id, { status: "removed" });
+  S.selected.delete(String(r.id));
+  saveSelected();
+  toast(S.mode === "static" ? "Removed, in this browser (the card is kept, marked removed)." : "Removed. Save to take it out (the card is kept, marked removed).", 6000);
   goWall();
 }
 
@@ -187,30 +205,38 @@ function Mat({ r, steps }) {
 }
 
 // ------------------------------------------------------------------------------------ the panel
+// A word typed to add: a part (hero, nav…) goes on as a part, unless it is also a vocabulary word.
+const isPartWord = (t, part) => !!(part || (S.lib.parts?.[t] && !S.lib.vocabulary.some((x) => x.word === t)));
 // Add a tag: the library's words as you type (the exact word first, then words that start with it);
 // a part typed here goes on as a part; Enter adds, arrows choose, Esc closes the list.
+// has(word, part): already on (left out of the list). onAdd(word, part): the word, trimmed and lower case.
 function AddTag({ r }) {
+  const add = (t, part) => {
+    if (isPartWord(t, part)) { if (!r.parts.includes(t)) edit(r.id, { parts: [...r.parts, t] }); return; }
+    if (!r.tags.includes(t)) edit(r.id, { tags: [...r.tags, t] });
+    if (S.lib.vocabulary.length && !libraryWords(r.id).some((x) => x.word === t)) toast(`"${t}" is a new word: no other card uses it. It is kept as you typed it.`);
+  };
+  return html`<${TagInput} skipId=${r.id} has=${(w, part) => (part ? r.parts : r.tags).includes(w)} onAdd=${add} />`;
+}
+function TagInput({ skipId, has, onAdd, placeholder = "Add a tag" }) {
   const [v, setV] = useState("");
   const [on, setOn] = useState(0);
   const [open, setOpen] = useState(false);
   const word = v.trim().toLowerCase();
   const opts = useMemo(() => {
     if (!word) return [];
-    const words = libraryWords(r.id);
+    const words = libraryWords(skipId);
     const rank = (x) => (x.word === word ? 0 : x.word.startsWith(word) ? 1 : x.word.includes(word) ? 2 : 3);
-    const out = words.filter((x) => (x.word.includes(word) || x.means?.toLowerCase().includes(word)) && !(x.part ? r.parts : r.tags).includes(x.word)).sort((a, b) => rank(a) - rank(b)).slice(0, 8);
+    const out = words.filter((x) => (x.word.includes(word) || x.means?.toLowerCase().includes(word)) && !has(x.word, x.part)).sort((a, b) => rank(a) - rank(b)).slice(0, 8);
     // A word nobody uses yet goes before the words that only mean something close: Enter adds what
     // was typed, unless a known word starts with it.
-    if (!r.tags.includes(word) && !words.some((x) => x.word === word)) out.splice(out.filter((x) => rank(x) <= 1).length, 0, { word, field: "new word", means: "used on no card yet" });
+    if (!has(word, false) && !words.some((x) => x.word === word)) out.splice(out.filter((x) => rank(x) <= 1).length, 0, { word, field: "new word", means: "used on no card yet" });
     return out;
-  }, [word, r]);
+  }, [word, S.rows]);
   const add = (t, part) => {
     t = String(t || "").trim().toLowerCase();
     setV(""); setOpen(false);
-    if (!t) return;
-    if (part || (S.lib.parts?.[t] && !S.lib.vocabulary.some((x) => x.word === t))) { if (!r.parts.includes(t)) edit(r.id, { parts: [...r.parts, t] }); return; }
-    if (!r.tags.includes(t)) edit(r.id, { tags: [...r.tags, t] });
-    if (S.lib.vocabulary.length && !libraryWords(r.id).some((x) => x.word === t)) toast(`"${t}" is a new word: no other card uses it. It is kept as you typed it.`);
+    if (t) onAdd(t, part);
   };
   const key = (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setOpen(true); setOn((on + (e.key === "ArrowDown" ? 1 : opts.length - 1)) % Math.max(1, opts.length)); }
@@ -218,7 +244,7 @@ function AddTag({ r }) {
     else if (e.key === "Escape" && open && opts.length) { e.preventDefault(); e.stopPropagation(); setOpen(false); }
   };
   return html`<div class="addtag">
-    <input type="text" value=${v} placeholder="Add a tag" aria-label="Add a tag" autocomplete="off" spellcheck="false"
+    <input type="text" value=${v} placeholder=${placeholder} aria-label=${placeholder} autocomplete="off" spellcheck="false"
       onInput=${(e) => { setV(e.currentTarget.value); setOn(0); setOpen(true); }} onKeyDown=${key} onBlur=${() => setTimeout(() => setOpen(false), 120)} />
     ${open && opts.length > 0 && html`<div class="list" role="listbox" aria-label="Words">
       ${opts.map((o, i) => html`<button role="option" key=${o.word} aria-selected=${i === on} onMouseDown=${(e) => { e.preventDefault(); add(o.word, o.part); }}>
@@ -226,6 +252,18 @@ function AddTag({ r }) {
       </button>`)}
     </div>`}
   </div>`;
+}
+
+// A field that commits when it loses focus (move, projects). What is typed is kept as a draft, so a
+// render in between (a save landing) never puts the old value back under your cursor.
+function Draft({ value, onCommit, ...rest }) {
+  const [v, setV] = useState(value);
+  const typing = useRef(false);
+  useEffect(() => { if (!typing.current) setV(value); }, [value]);
+  return html`<input type="text" autocomplete="off" ...${rest} value=${v}
+    onInput=${(e) => { typing.current = true; setV(e.currentTarget.value); }}
+    onChange=${(e) => { typing.current = false; if (e.currentTarget.value !== value) onCommit(e.currentTarget.value); }}
+    onBlur=${() => { typing.current = false; }} />`;
 }
 
 function SelectField({ label, cls, value, options, disabled, onChange }) {
@@ -251,6 +289,9 @@ function Panel({ r }) {
   const open = r.site ? ["Open the site", r.site] : r.link ? [review ? "Open where it was found" : "Open the pin", r.link] : null;
   const toggle = (list, w) => (list.includes(w) ? list.filter((x) => x !== w) : [...list, w]);
   const proposedFields = !r.fields_yours && !!(r.layout || r.face || r.move);
+  const [sure, setSure] = useState(false);
+  // A library card (not new, not to review, not picked) can be removed from its page.
+  const removable = ed && !fresh && r.status !== "inbox";
   const looks = r.looks ? [r.looks.ground && `${r.looks.ground} ground`, ...(r.looks.accents || []).map((a) => `${a} accent`), ...LOOK_KEYS.map((k) => r.looks[k] && LOOK_NAMES[r.looks[k]])].filter(Boolean) : [];
   return html`<div class="panel">
     <div class="head">
@@ -264,6 +305,7 @@ function Panel({ r }) {
     <div class="actions">
       ${review && ed && html`<button class="pill black" onClick=${() => answer(r, "like")}>Like</button><button class="pill outline" onClick=${() => answer(r, "no")}>No</button>`}
       ${!review && r.picked && ed && html`<button class="pill black" onClick=${() => answer(r, "keep")}>Keep</button><button class="pill outline" onClick=${() => answer(r, "remove")}>Remove</button>`}
+      ${r.status === "inbox" && !r.picked && ed && html`<button class="pill black" onClick=${() => answer(r, "keep")}>Keep</button><button class="pill outline" onClick=${() => answer(r, "drop")}>Drop</button>`}
       ${!fresh && html`<button class=${cx("pill", r.star ? "black" : "outline")} aria-pressed=${r.star} disabled=${!ed} onClick=${() => edit(r.id, { star: !r.star })}><${Icon} name="star" filled=${r.star} /><span>${r.star ? "Starred" : "Star"}</span></button>`}
       <button class=${cx("pill", selected ? "on" : "outline")} aria-pressed=${selected} onClick=${() => toggleSelected(r.id)}>${selected ? "Selected" : "Select"}</button>
       <button class=${cx("pill", fresh ? "outline" : "black")} onClick=${() => copyCard(r)}>Copy for Claude</button>
@@ -278,10 +320,14 @@ function Panel({ r }) {
         : html`<p class="none">No tags yet.</p>`}
       ${ed && html`<${AddTag} r=${r} />`}
     </div>
-    <div class="field">
-      <span class="lab">Parts it shows${r.parts.length && !r.parts_yours ? " · proposed by looking" : ""}</span>
+    <div class="field parts-field">
+      <span class="lab">Parts it shows${r.parts.length && !r.parts_yours ? " · proposed by looking" : ""}${r.unsure && ed && html`<button class="pill small outline" title="What was proposed by looking is right: make it yours" onClick=${() => looksRight(r)}>Looks right</button>`}</span>
       <div class="chips parts">${Object.entries(S.lib?.parts || {}).map(([p, what]) => html`<button class=${cx("pill", "small", r.parts.includes(p) && "on")} key=${p} title=${what} aria-pressed=${r.parts.includes(p)} disabled=${!ed} onClick=${() => edit(r.id, { parts: toggle(r.parts, p) })}>${p}</button>`)}</div>
     </div>
+    ${S.lib?.categories?.length > 0 && html`<div class="field">
+      <span class="lab">What a designer comes to it for</span>
+      <div class="chips cats">${S.lib.categories.map((c) => html`<button class=${cx("pill", "small", r.cats.includes(c) && "on")} key=${c} aria-pressed=${r.cats.includes(c)} disabled=${!ed} onClick=${() => edit(r.id, { categories: toggle(r.cats, c) })}>${fieldName(c.toLowerCase())}</button>`)}</div>
+    </div>`}
     <div class="field">
       <span class="lab">Layout, type and move${proposedFields ? " · proposed by looking" : ""}</span>
       <div class="pair">
@@ -289,18 +335,19 @@ function Panel({ r }) {
         <${SelectField} label="Type" cls="type" value=${r.face} options=${S.lib?.types} disabled=${!ed} onChange=${(v) => edit(r.id, { type: v })} />
       </div>
       <label class="sub-field"><span class="sub">Move</span>
-        <input type="text" class="input move" readonly=${!ed} value=${r.move || ""} placeholder="The move, in a few words" autocomplete="off" onChange=${(e) => edit(r.id, { move: e.currentTarget.value })} />
+        <${Draft} class="input move" readonly=${!ed} value=${r.move || ""} placeholder="The move, in a few words" onCommit=${(v) => edit(r.id, { move: v })} />
       </label>
     </div>
     <div class="field">
       <label class="lab" for="card-projects">Projects</label>
-      <input id="card-projects" type="text" class="input projects" readonly=${!ed} value=${(r.projects || []).join(", ")} placeholder="Picked for… (comma between)" autocomplete="off"
-        onChange=${(e) => edit(r.id, { projects: e.currentTarget.value.split(",").map((w) => w.trim()).filter(Boolean) })} />
+      <${Draft} id="card-projects" class="input projects" readonly=${!ed} value=${(r.projects || []).join(", ")} placeholder="Picked for… (comma between)"
+        onCommit=${(v) => edit(r.id, { projects: v.split(",").map((w) => w.trim()).filter(Boolean) })} />
     </div>
     ${looks.length > 0 && html`<div class="field">
       <span class="lab">Measured</span>
       <div class="chips measured">${looks.map((w) => html`<span class="pill small">${w}</span>`)}</div>
     </div>`}
+    ${removable && html`<div class="foot"><button class="link" onClick=${() => (sure ? removeCard(r) : setSure(true))}>${sure ? "Press again to remove" : "Remove from library"}</button></div>`}
   </div>`;
 }
 

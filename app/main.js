@@ -31,7 +31,7 @@ function App() {
     </main>
     ${onCard && (r ? html`<${CardPage} key=${r.id} r=${r} />`
       : html`<div class="card-missing"><${Message} title=${`No card ${S.card}`} line="It may have been removed, or the address is not quite right." action="Show the library" onAction=${goWall} /></div>`)}
-    <${Panels} />
+    <${Panels} list=${list} />
     <${Toast} />`;
 }
 

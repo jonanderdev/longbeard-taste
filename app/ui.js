@@ -7,7 +7,7 @@
 //   bars.js     the top bar (mark, tabs, search, Add websites, Export, "···"), the bars stepping aside, the toast
 //   row.js      the filter row (All, the row's pills, More filters, columns, Sort) and the count line
 //   card.js     a card's own page (#card/<id>), the route, To review / Agent picked answers
-//   panels.js   drawers, sheets and the "···" menu      (a later ticket)
+//   panels.js   the Drawer, the selection bar, Edit several (the "···" menu, More filters, Add websites: later)
 //   main.js     the App, routing and wiring; starts loading
 // Each file is plain script in one shared scope (no modules, no build step), after the standalone
 // Preact + htm file (preact-htm.js), which sets window.htmPreact.

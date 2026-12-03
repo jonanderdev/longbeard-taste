@@ -3,6 +3,7 @@
 //   npm run test:ui                       all of test/ui/*.test.mjs
 //   TASTE_SHOTS=<dir> npm run test:ui     also writes the screenshots the tests take
 import { spawn, spawnSync } from "node:child_process";
+import { after } from "node:test";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync } from "node:fs";
@@ -27,6 +28,14 @@ export function playwright() {
 export const fixture = () => makeLibrary(LIBRARY);
 export const tmp = (name = "taste-ui-") => mkdtempSync(join(tmpdir(), name));
 
+// Every server and dashboard the harness starts is stopped when the file's tests end, also when a
+// test fails before its own stop(): an open server keeps the file's process alive and `node --test`
+// would wait on it for ever.
+const open_ = new Set();
+const track = (stop) => { const s = () => { open_.delete(s); stop(); }; open_.add(s); return s; };
+after(() => { for (const s of [...open_]) s(); });
+process.on("exit", () => { for (const s of [...open_]) { try { s(); } catch { /* exiting */ } } });
+
 let nextPort = 4400 + Math.floor(Math.random() * 400);
 // `npm run dashboard` on a free port; resolves once it listens.
 export function serveDashboard(args = []) {
@@ -35,7 +44,7 @@ export function serveDashboard(args = []) {
   let out = "";
   return new Promise((ok, no) => {
     const t = setTimeout(() => no(new Error(`dashboard did not start: ${out}`)), 15000);
-    const seen = (d) => { out += d; if (out.includes("Taste dashboard:")) { clearTimeout(t); ok({ url: `http://127.0.0.1:${port}/`, stop: () => p.kill(), log: () => out }); } };
+    const seen = (d) => { out += d; if (out.includes("Taste dashboard:")) { clearTimeout(t); ok({ url: `http://127.0.0.1:${port}/`, stop: track(() => p.kill()), log: () => out }); } };
     p.stdout.on("data", seen);
     p.stderr.on("data", (d) => (out += d));
     p.on("exit", (c) => { clearTimeout(t); no(new Error(`dashboard exited ${c}: ${out}`)); });
@@ -58,7 +67,7 @@ export function serveDir(dir) {
     res.writeHead(200, { "content-type": TYPES[extname(f)] || "application/octet-stream", "cache-control": "no-store" });
     res.end(readFileSync(f));
   });
-  return new Promise((ok) => server.listen(0, "127.0.0.1", () => ok({ url: `http://127.0.0.1:${server.address().port}/`, stop: () => server.close() })));
+  return new Promise((ok) => server.listen(0, "127.0.0.1", () => ok({ url: `http://127.0.0.1:${server.address().port}/`, stop: track(() => { server.close(); server.closeAllConnections(); }) })));
 }
 
 // A page at a size and colour scheme; collects page errors so a test can assert there are none.

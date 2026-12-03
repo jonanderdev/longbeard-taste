@@ -62,7 +62,28 @@ function Badges({ r }) {
   return html`<span class="badges">${lead && html`<span class="badge dark">${lead}</span>`}${clip && html`<span class="badge light">CLIP</span>`}</span>`;
 }
 
-function Brick({ r }) {
+// A long press (450ms) on a touch screen selects and starts selecting; a move first cancels it. The
+// click a long press would end in is swallowed, so it neither opens nor unselects the card.
+const LONG_PRESS = 450;
+function useLongPress(id) {
+  const t = useRef(null), at = useRef(null), fired = useRef(0);
+  const stop = () => { clearTimeout(t.current); t.current = null; };
+  return {
+    onPointerDown: (e) => {
+      if (e.pointerType !== "touch" || selecting()) return;
+      at.current = [e.clientX, e.clientY];
+      stop();
+      t.current = setTimeout(() => { t.current = null; fired.current = Date.now(); if (!S.selected.has(String(id))) pick(id); }, LONG_PRESS);
+    },
+    onPointerMove: (e) => { if (t.current && Math.hypot(e.clientX - at.current[0], e.clientY - at.current[1]) > 10) stop(); },
+    onPointerUp: stop,
+    onPointerCancel: stop,
+    onContextMenu: (e) => { if (t.current || Date.now() - fired.current < 1000) e.preventDefault(); },
+    swallow: () => Date.now() - fired.current < 1000 && (fired.current = 0, true),
+  };
+}
+
+function Brick({ r, list }) {
   const ref = useRef(null);
   const lead = leadPicture(r);
   const src = lead.src;
@@ -82,14 +103,25 @@ function Brick({ r }) {
   // A To review or Agent picked card has no star until it is kept.
   const starrable = r.status !== "review" && !r.picked;
   const star = (e) => { e.preventDefault(); e.stopPropagation(); edit(r.id, { star: !r.star }); };
-  return html`<div class=${cx("brick", long && "long", r.star && "starred")} data-part=${lead.part} data-changed=${isChanged(r.id) || null} ref=${ref} data-id=${r.id} style=${`aspect-ratio: 1 / ${shownShape(shape, lead.part)}`}>
+  const on = S.selected.has(String(r.id));
+  const press = useLongPress(r.id);
+  const { swallow, ...touch } = press;
+  // The circle, shift-click, or any click while selecting selects; else the link opens the card.
+  const select = (e) => { e.preventDefault(); e.stopPropagation(); pick(r.id, { shift: e.shiftKey, list }); };
+  const open = (e) => {
+    if (swallow()) return e.preventDefault();
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (selecting() || e.shiftKey) select(e);
+  };
+  return html`<div class=${cx("brick", long && "long", r.star && "starred", on && "selected")} data-part=${lead.part} data-changed=${isChanged(r.id) || null} ref=${ref} data-id=${r.id} style=${`aspect-ratio: 1 / ${shownShape(shape, lead.part)}`} ...${touch}>
     ${src && html`<img class="pic" src=${src} alt="" loading="lazy" decoding="async" onLoad=${onLoad} />`}
     ${clip && playing && (/\.mp4($|\?)/i.test(r.anim) ? html`<video class="pic" src=${r.anim} autoplay loop muted playsinline aria-hidden="true"></video>` : html`<img class="pic" src=${r.anim} alt="" />`)}
     <span class="edge"></span>
-    <a class="open" href=${`#card/${encodeURIComponent(r.id)}`} aria-label=${label}></a>
+    <a class="open" href=${`#card/${encodeURIComponent(r.id)}`} aria-label=${label} onClick=${open}></a>
     <${Badges} r=${r} />
     <${Caption} r=${r} name=${label} />
     ${starrable && html`<button class="circle star" aria-pressed=${r.star} aria-label=${r.star ? "Starred" : "Star"} onClick=${star}><${Icon} name="star" filled=${r.star} /></button>`}
+    <button class="circle select" aria-pressed=${on} aria-label=${on ? "Selected" : "Select"} onClick=${select}>${on && html`<${Icon} name="check" />`}</button>
   </div>`;
 }
 
@@ -114,8 +146,8 @@ function Wall({ list, listKey }) {
     return () => io.disconnect();
   }, [limit, list.length]);
   const cols = useMemo(() => distribute(list.slice(0, limit), n), [list, limit, n]);
-  return html`<div class="wall" data-cols=${n}>
-    ${cols.map((c, i) => html`<div class="col" key=${i}>${c.map((r) => html`<${Brick} key=${r.id} r=${r} />`)}</div>`)}
+  return html`<div class="wall" data-cols=${n} data-selecting=${selecting() || null}>
+    ${cols.map((c, i) => html`<div class="col" key=${i}>${c.map((r) => html`<${Brick} key=${r.id} r=${r} list=${list} />`)}</div>`)}
   </div><div class="wall-end" ref=${end}></div>`;
 }
 

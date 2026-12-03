@@ -143,7 +143,12 @@ describe("a card's own page", { skip, timeout: 240000 }, () => {
     await page.press(".card-page input.projects", "Tab");
     await button(page, "Select").click();
     assert.equal(await button(page, "Selected").getAttribute("aria-pressed"), "true");
-    await page.waitForTimeout(300);
+    // The page keeps each edit in IndexedDB as it is made: wait for the last one to land, not a fixed time.
+    await page.waitForFunction(() => new Promise((ok) => {
+      const q = indexedDB.open("taste", 1);
+      q.onerror = () => ok(false);
+      q.onsuccess = () => { const g = q.result.transaction("kv").objectStore("kv").get("edits"); g.onsuccess = () => ok(!!g.result?.edits?.some((e) => e.id === "0003" && e.projects?.length === 2)); g.onerror = () => ok(false); };
+    }));
     await page.reload();
     await page.waitForSelector(".card-page[data-id='0003']");
     const look = await page.evaluate(() => {
