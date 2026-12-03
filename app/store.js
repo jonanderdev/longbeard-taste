@@ -11,7 +11,7 @@
 //
 // Components read S through useStore() and call the functions below; each change calls changed().
 const KIND_NAMES = { site: "Website", app: "App", poster: "Poster", print: "Print", packaging: "Packaging", object: "Object", type: "Type", illustration: "Illustration", brand: "Brand" };
-const STATE_NAMES = { phone: "On a phone", menu: "Menu open", scroll: "Scrolling" };
+const STATE_NAMES = { phone: "On a phone", menu: "Menu open", entry: "On entry", scroll: "Scrolling" };
 const READ_ONLY = "This library was opened from a file: it can be read and exported, not edited.";
 
 const S = {
@@ -71,11 +71,13 @@ const isChanged = (id) => S.pending.has(id) || S.stored.has(String(id));
 // once it is read only), its pin, or served.
 const picOf = (r, big) => (r.pic ? r.pic : S.thumbs[r.id] ? S.thumbs[r.id] : S.lib?.thumbs ? "" : r.thumb ? (big && r.big) || r.thumb : S.mode === "static" || S.mode === "file" ? "" : `pictures/${encodeURIComponent(r.id)}`);
 // A card's lead picture, on the wall and its page: a crop of one of its parts when it has one
-// (the hero first, else the first part), shown at its own shape; else its picture.
+// (the part being filtered by, else the hero, else the first part), shown at its own shape; else its picture.
 const leadPicture = (r) => {
   const parts = S.lib?.parts || {};
   const crops = statesOf(r).filter((s) => parts[s.k] && !/\.mp4$/i.test(s.file));
-  const crop = crops.find((s) => s.k === "hero") || crops[0];
+  // With a part filter on (a row pill or the Parts list), its picture of that part leads.
+  const want = S.F?.row?.key === "part" ? S.F.row.value : S.F?.part;
+  const crop = (want && crops.find((s) => s.k === want)) || crops.find((s) => s.k === "hero") || crops[0];
   // q: the picture's shape (height over width) when the library knows it, so its place holds.
   return crop ? { src: stateSrc(crop.file), part: crop.k, q: crop.q || null } : { src: picOf(r), part: null, q: r.w && r.h ? r.h / r.w : r.q || null };
 };

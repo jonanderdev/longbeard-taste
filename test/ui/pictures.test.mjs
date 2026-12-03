@@ -41,4 +41,17 @@ describe("pictures", { skip, timeout: 300000 }, () => {
     assert.deepEqual(page.errors, []);
     await page.context().close();
   });
+  test("with a part filter on, a card leads with its picture of that part, else its usual one", async () => {
+    const page = await open(browser, local.url, { width: 1440, height: 900 });
+    await page.waitForSelector("main.page:not([data-phase=loading]) .wall .brick");
+    const lead = () => page.$eval(".brick[data-id='0026']", (el) => ({ part: el.dataset.part, src: el.querySelector("img.pic").getAttribute("src") }));
+    assert.equal((await lead()).part, "hero");
+    await page.locator(".strip").getByRole("button", { name: /^Footer/ }).click();
+    await page.waitForSelector(".brick[data-id='0026'][data-part='footer']");
+    assert.match((await lead()).src, /footer/);
+    await page.locator(".strip").getByRole("button", { name: /^Footer/ }).click();
+    await page.waitForSelector(".brick[data-id='0026'][data-part='hero']");
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
 });

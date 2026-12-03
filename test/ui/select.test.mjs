@@ -272,7 +272,7 @@ describe("selecting cards and Edit several", { skip, timeout: 240000 }, () => {
     await page.goto(`${local.url}#card/0009`);
     await page.waitForSelector(".card-page[data-id='0009']");
     assert.deepEqual(await page.$$eval(".card-page .tags .pill .w", (els) => els.map((el) => el.textContent)), ["web-page", "warm"]);
-    assert.deepEqual(await page.$$eval(".card-page .parts .pill.on", (els) => els.map((el) => el.textContent)), ["nav"]);
+    assert.deepEqual(await page.$$eval(".card-page .parts .pill.on", (els) => els.map((el) => el.textContent)), ["nav", "menu"], "nav put on all; its own menu kept");
     assert.equal(await cardButton(page, "Starred").getAttribute("aria-pressed"), "true");
     assert.equal(await page.inputValue(".card-page input.projects"), "Bakery");
     assert.deepEqual(page.errors, []);

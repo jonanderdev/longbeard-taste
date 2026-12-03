@@ -28,7 +28,7 @@ export function runReport(lib, { run, picks = [], review = [], dir, url = null, 
   for (const c of picks) {
     // The lead picture is the first part the page is good at (its crop), else the page's top.
     const st = c.source?.states || {};
-    const parts = stateList(c.source).map((x) => x.k).filter((k) => !["phone", "menu", "scroll"].includes(k) && /\.jpe?g$/i.test(st[k]));
+    const parts = stateList(c.source).map((x) => x.k).filter((k) => !["phone", "menu", "entry", "scroll"].includes(k) && /\.jpe?g$/i.test(st[k]));
     const lead = parts[0] && existsSync(join(pictures, st[parts[0]])) ? join(pictures, st[parts[0]]) : join(pictures, `${c.id}.jpg`);
     const s = { c, main: existsSync(lead) ? crop(lead, join(dir, `${c.id}.jpg`), 640, 800) : null, states: [] };
     for (const k of [...parts.slice(1), "phone", "menu"]) {

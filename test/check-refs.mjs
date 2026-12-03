@@ -15,7 +15,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const KINDS = ["site", "app", "poster", "print", "packaging", "object", "type", "illustration", "brand"];
-export const PARTS = ["hero", "nav", "footer", "index", "article", "product", "pricing", "about", "contact", "gallery", "form", "cta", "features", "testimonial", "onboarding", "settings", "dashboard", "mobile"];
+export const PARTS = ["hero", "nav", "menu", "footer", "index", "article", "product", "pricing", "about", "contact", "gallery", "form", "cta", "features", "testimonial", "onboarding", "settings", "dashboard", "mobile"];
 const LINES = ["link", "shot", "frames", "kind", "parts", "part", "tags", "pattern", "move", "like", "avoid", "star", "topic", "measured", "also", "screen", "why"];
 
 // board.md → [{ name, fields }]; also is a list, every other line one value.

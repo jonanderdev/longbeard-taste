@@ -40,3 +40,32 @@ export function slicesOf(id, buf, { dir = cacheAt("look") } = {}) {
 }
 
 export const asImage = (s) => { const buf = readFileSync(s.path); return { mime: typeOf(buf)?.[1] || "image/jpeg", data: buf.toString("base64") }; };
+
+// A moving picture (a GIF pin, a clip) seen frame by frame: its first frame is rarely what it is
+// about (a menu opens halfway, a page scrolls). Writes the clip to dir as <id>-clip.<ext>, so a
+// part can later be cut from one moment of it (crops with `at`), and returns evenly spaced frames,
+// each with its time: [{ path, at }], or [] when the picture does not move or ffmpeg is missing.
+export function framesOf(id, buf, { dir = cacheAt("look"), count = 8, width = 960 } = {}) {
+  const t = typeOf(buf)?.[0];
+  if (!hasFfmpeg() || ![".gif", ".mp4", ".webm"].includes(t)) return [];
+  mkdirSync(dir, { recursive: true });
+  const clip = join(dir, `${id}-clip${t}`);
+  writeFileSync(clip, buf);
+  const seconds = clipSeconds(clip);
+  if (!(seconds > 0.2)) return [];
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const at = Math.round(((seconds * (i + 0.5)) / count) * 100) / 100;
+    const file = join(dir, `${id}-f${i + 1}.jpg`);
+    const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", clip, "-ss", String(at), "-frames:v", "1", "-vf", `scale='min(${width},iw)':-2`, "-q:v", "4", file]);
+    if (r.status === 0 && existsSync(file)) out.push({ path: file, at });
+  }
+  return out;
+}
+
+export const clipOf = (id, dir = cacheAt("look")) => [".gif", ".mp4", ".webm"].map((e) => join(dir, `${id}-clip${e}`)).find((p) => existsSync(p)) || null;
+
+export function clipSeconds(file) {
+  const p = spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { encoding: "utf8" });
+  return p.status === 0 ? parseFloat(p.stdout) || 0 : 0;
+}

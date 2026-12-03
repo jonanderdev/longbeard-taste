@@ -493,8 +493,8 @@ async function settle() {
 // Clicks a consent button, which can be any element, or else strips a short
 // privacy notice. Rejecting comes first: a script has no use for tracking,
 // and accepting can start scripts that redraw the page.
-// A local page is a state someone set up on purpose, so it is left as it is, and
-// so is a record of motion (--frames): nothing there is cleaned up.
+// A local page is a state someone set up on purpose, so it is left as it is. A record of
+// motion (--frames) answers it only before a click or a scroll; nothing else there is cleaned up.
 const dismissConsent = () =>
   local ? Promise.resolve(false) : evalValue(`(() => {
     // The common consent tools first, by their own ids: reject, then accept.
@@ -588,9 +588,17 @@ if (frames) {
   const folder = out.replace(/\.(png|jpe?g|webp)$/i, "");
   mkdirSync(folder, { recursive: true });
   let t0 = navigateStarted;
+  let answered = false;
   if (scrollFrames || clickArg) {
     const why = await settle();
     if (why) console.error(`waited ${maxWait} ms: ${why}`);
+    // A cookie notice is not the motion: one left up (often with a blur over the page) hides
+    // the menu or the scroll, so it is answered first, as a person would.
+    if (await dismissConsent()) {
+      await sleep(800);
+      const again = await settle();
+      if (again) console.error(`after the consent click, waited ${maxWait} ms: ${again}`);
+    }
     await sleep(600);
     t0 = Date.now();
   }
@@ -612,6 +620,9 @@ if (frames) {
     writeFileSync(file, Buffer.from(data, "base64"));
     // The first frame is the page before the click; the rest are what it does.
     if (clickArg && i === 0) await clickOn(clickArg);
+    // A page recorded as it arrives answers its cookie notice as soon as one shows, as a person
+    // would, so the notice (and any blur it lays over the page) leaves the clip early.
+    if (!clickArg && !scrollFrames && !answered) answered = await dismissConsent();
   }
   console.log(folder);
   drop();

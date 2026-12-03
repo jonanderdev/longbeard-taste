@@ -55,6 +55,7 @@
       "enum": [
        "hero",
        "nav",
+       "menu",
        "footer",
        "index",
        "article",
@@ -214,6 +215,7 @@
       "enum": [
        "hero",
        "nav",
+       "menu",
        "footer",
        "index",
        "article",
@@ -246,6 +248,15 @@
       "board",
       "proposed"
      ]
+    },
+    "parts_rules": {
+     "description": "The tagging rules the parts were seen under (2: since 2026-12-03, a part is a reason to look)",
+     "type": "integer"
+    },
+    "format_fixed": {
+     "description": "A wrong kind fixed in place by looking: the format word before and after",
+     "type": "object",
+     "properties": { "from": { "type": ["string", "null"] }, "to": { "type": "string" }, "date": { "type": "string" } }
     },
     "parts_sure": {
      "enum": [

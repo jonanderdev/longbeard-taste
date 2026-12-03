@@ -50,6 +50,7 @@
          "enum": [
           "hero",
           "nav",
+          "menu",
           "footer",
           "index",
           "article",

@@ -89,7 +89,9 @@ function Brick({ r, list }) {
   const ref = useRef(null);
   const lead = leadPicture(r);
   const src = lead.src;
-  const [shape, setShape] = useState(() => shapeOf(r, lead));
+  // The lead picture can change (a part filter): its known shape wins over one measured earlier.
+  const [loaded, setShape] = useState(null);
+  const shape = shapeOf(r, lead) || loaded;
   const clip = isClip(r) && !calm.matches;
   const playing = useOnScreen(ref, clip);
   const onLoad = (e) => {
@@ -117,7 +119,7 @@ function Brick({ r, list }) {
     if (selecting() || e.shiftKey) select(e);
   };
   return html`<div class=${cx("brick", long && "long", r.star && "starred", on && "selected")} data-part=${lead.part} data-changed=${isChanged(r.id) || null} ref=${ref} data-id=${r.id} style=${`aspect-ratio: 1 / ${shownShape(shape, lead.part)}`} ...${touch}>
-    ${src && html`<img class="pic" ref=${shown} src=${src} alt="" loading="lazy" decoding="async" onLoad=${onLoad} />`}
+    ${src && html`<img class="pic" key=${src} ref=${shown} src=${src} alt="" loading="lazy" decoding="async" onLoad=${onLoad} />`}
     ${clip && playing && (/\.mp4($|\?)/i.test(r.anim) ? html`<video class="pic" src=${r.anim} autoplay loop muted playsinline aria-hidden="true"></video>` : html`<img class="pic" src=${r.anim} alt="" />`)}
     <span class="edge"></span>
     <a class="open" href=${`#card/${encodeURIComponent(r.id)}`} aria-label=${label} onClick=${open}></a>

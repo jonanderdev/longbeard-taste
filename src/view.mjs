@@ -86,8 +86,8 @@ function shapesOf(cards, dir) {
   }
 }
 
-const LAST = ["phone", "menu", "scroll"];
-// A card's states to show, in order: part crops top to bottom, then phone, menu open, scroll.
+const LAST = ["phone", "menu", "entry", "scroll"];
+// A card's states to show, in order: part crops top to bottom, then phone, menu open, entry, scroll.
 export function stateList(src) {
   const st = src?.states || {}, tops = src?.crop_tops || {};
   const rank = (k) => (LAST.includes(k) ? 1000 + LAST.indexOf(k) : tops[k] ?? 500);

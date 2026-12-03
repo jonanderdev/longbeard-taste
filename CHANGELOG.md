@@ -24,9 +24,25 @@ of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the chan
   Add websites opens a drawer; Switch library, Open a file and Export edits are in the ··· menu
   (on a phone, the menu also holds Add websites, Export and Sort).
 - The bars step aside as you scroll down and come back as you scroll up.
+- Parts are a reason to look, not an inventory: a part is tagged only when someone looking for it
+  would want the picture. New part `menu`, a menu shown open; `nav` is kept for a closed nav bar
+  that is itself a design idea, and a search for "menu" no longer reads as nav. The tagging brief
+  says how, and that App means app screens.
+- A GIF is seen frame by frame: `look` gives its frames with their time, and `crops` cuts a part
+  from one moment (`[{ id, part: "menu", at }]`), so a menu that opens halfway can lead the card.
+- A search by part gives each card's picture of that part as `part_picture`.
+- `to-tag --what parts --redo` lists pages and screens tagged under the older rules;
+  `propose --what parts` takes a `format` that fixes a wrong kind in place, noted in
+  `proposed.format_fixed`.
+- The daily run always opens a pick's menu and keeps it when the menu is itself a design.
+
 - A picked site leads with the parts it is good at: `crops` cuts them from its full page (a hero,
   a gallery, a post, a footer), one card per site, kept in `source.states` by part and shown before
   the phone, menu and scroll views. The report leads with the first one.
+- A pick keeps only the states worth keeping, named in its row (`states`: phone, menu, entry,
+  scroll), none by default. `entry` records the page arriving, 10 frames a second for 5 s, and
+  keeps a clip only when the page really moves, cut a beat after it stops. The menu and motion
+  captures answer a cookie notice, so its blur no longer hides the menu, the scroll or the entry.
 
 ## 0.6.1 — 2026-12-02
 

@@ -15,12 +15,14 @@ export const FACETS = {
   MOOD: ["cinematic", "nostalgic", "calm", "playful", "luxe", "raw", "editorial", "minimal", "tech", "bold"],
   IMAGERY: ["portrait", "close-crop", "landscape", "still-life", "classical-art", "cutout", "illustration", "3d-render", "product", "type-only"],
 };
-// The parts of a product a reference shows. A card can show several (a full page shows a hero,
-// a nav and a footer). Tagged by eye (npm run tag-board -- --parts), edited in the dashboard.
+// The parts of a product a reference is good for. A card can have several (a full page can show a
+// hero, an index and a footer worth borrowing). A part is tagged only when someone looking for that
+// part would want this picture: not an inventory of everything on the page. Tagged by eye (npm run tag-board -- --parts), edited in the dashboard.
 export const PARTS = {
   hero: "the first screen: headline, opening picture",
-  nav: "navigation or menu, open or closed",
-  footer: "the end of a page",
+  nav: "a closed navigation bar that is itself a design idea (placement, type, shape); a row of plain links or a logo and a menu button is not one",
+  menu: "a menu shown open: full screen, dropdown, mega menu, a phone's drawer, in the picture or in a frame of its clip",
+  footer: "the end of a page, when its closing band is a design idea; a plain strip of links and copyright is not one",
   index: "a listing: work, products, posts in a grid or list",
   article: "a long read: blog post, case study, story",
   product: "one product or item in detail",

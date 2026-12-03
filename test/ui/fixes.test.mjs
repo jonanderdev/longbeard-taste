@@ -127,7 +127,7 @@ describe("code-review fixes", { skip, timeout: 300000 }, () => {
     await page.context().close();
   });
 
-  test("a state-based row pill's empty state says what it matches", async () => {
+  test("the Menu pill's empty state says what it matches (menu is a part you tag, or a menu shown open)", async () => {
     const file = join(tmp(), "lib.json");
     dashboard(["--file", file]);
     const v = JSON.parse(readFileSync(file, "utf8"));
@@ -139,7 +139,7 @@ describe("code-review fixes", { skip, timeout: 300000 }, () => {
     await page.waitForSelector("main.page[data-mode=file]");
     await page.locator(".row .strip .pill", { hasText: /^Menu/ }).click();
     await page.waitForSelector(".message h2");
-    assert.equal(await page.textContent(".message p"), "Cards with a \"menu open\" picture show here.");
+    assert.equal(await page.textContent(".message p"), "Cards you tag with the Menu part show here.");
     await page.context().close();
   });
 

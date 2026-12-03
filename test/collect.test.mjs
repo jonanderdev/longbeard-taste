@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { blueskyRows, collect, feedItems, linkItems, liveLink, metaOf, scoreOf, siteFromImage, sitemapItems, strongOf } from "../src/collect.mjs";
@@ -76,7 +76,7 @@ test("a press that changes nothing on screen is not a menu", async () => {
     writeFileSync(file, "jpg");
     return null;
   };
-  const r = await pickSites(lib, [{ site: "https://gate.example/" }], { shoot, now: NOW });
+  const r = await pickSites(lib, [{ site: "https://gate.example/", states: ["phone", "menu"] }], { shoot, now: NOW });
   assert.deepEqual(r.states["0001"], ["phone"]);
 });
 
@@ -93,7 +93,7 @@ test("a pick goes straight in, marked, with its states; keeping makes it yours; 
     return null;
   };
   const clip = (frames, file) => { writeFileSync(file, "mp4"); return null; };
-  const r = await pickSites(lib, [{ site: "https://pick.example/", link: "https://awards.example/w/pick", from: "Awards", signal: { type: "award" }, why: "type set huge over a grid" }], { run: "daily-2026-12-02", shoot, clip, now: NOW });
+  const r = await pickSites(lib, [{ site: "https://pick.example/", link: "https://awards.example/w/pick", from: "Awards", signal: { type: "award" }, why: "type set huge over a grid", states: ["phone", "menu", "scroll"] }], { run: "daily-2026-12-02", shoot, clip, now: NOW });
   assert.deepEqual(r.picked, ["0001"]);
   const c = lib.cards.get("0001");
   assert.equal(c.status, "active");
@@ -114,6 +114,32 @@ test("a pick goes straight in, marked, with its states; keeping makes it yours; 
   assert.match(again.known[0], /removed/);
 });
 
+test("a pick keeps only the states asked for: none by default, an entry clip only when the page moves", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "taste-lib-"));
+  const lib = { dir, cards: new Map(), state: { schema: 1, next: null } };
+  const shot = [];
+  // A page that animates as it arrives on moves.example, and holds still on still.example.
+  const shoot = async (url, file, how) => {
+    shot.push(how);
+    if (!how.frames) { writeFileSync(file, "jpg"); return null; }
+    mkdirSync(file, { recursive: true });
+    for (let i = 0; i < how.frames; i++) writeFileSync(join(file, `${String(i + 1).padStart(2, "0")}.jpg`), url.includes("moves") && i < 8 ? "x".repeat(100 + i * 10) : "settled");
+    return null;
+  };
+  const kept = [];
+  const clip = (frames, file) => { kept.push(readdirSync(frames).length); writeFileSync(file, "mp4"); return null; };
+  const r = await pickSites(lib, [{ site: "https://plain.example/" }], { shoot, clip, now: NOW });
+  assert.deepEqual(r.states["0001"], []);
+  assert.equal(lib.cards.get("0001").source.states, undefined);
+  assert.equal(shot.length, 1, "only the full page");
+  const e = await pickSites(lib, [{ site: "https://moves.example/", states: ["entry"] }], { shoot, clip, now: NOW });
+  assert.deepEqual(lib.cards.get(e.picked[0]).source.states, { entry: `${e.picked[0]}-entry.mp4` });
+  assert.equal(shot.at(-1).scroll, undefined, "entry records the page arriving, no scroll");
+  assert.equal(kept.at(-1), 12, "cut a beat after the last change");
+  const s = await pickSites(lib, [{ site: "https://still.example/", states: ["entry"] }], { shoot, clip, now: NOW });
+  assert.deepEqual(s.states[s.picked[0]], [], "a page that does not move keeps no entry clip");
+});
+
 test("a listing page gives its item links once each, in page order, and a source's part rides on its rows", async () => {
   const html = `<a href="/hero/one">1</a><a href="/hero/two?x=1">2</a><a href="/hero/one">1 again</a><a href="/hero/">all</a><a href="https://other.example/hero/x">off</a>`;
   assert.deepEqual(linkItems(html, { match: "/hero/", base: "https://heroes.example/" }).map((r) => r.link), ["https://heroes.example/hero/one", "https://heroes.example/hero/two"]);
@@ -127,7 +153,7 @@ test("a pick keeps the parts it is good at as crops on its one card, in page ord
   const dir = mkdtempSync(join(tmpdir(), "taste-lib-"));
   const lib = { dir, cards: new Map(), state: { schema: 1, next: null } };
   const shoot = async (url, file, how) => { if (how.frames || how.click) return "no"; writeFileSync(file, "jpg"); return null; };
-  await pickSites(lib, [{ site: "https://parts.example/" }], { shoot, now: NOW });
+  await pickSites(lib, [{ site: "https://parts.example/", states: ["phone"] }], { shoot, now: NOW });
   const cut = (src, dest) => { writeFileSync(dest, "crop"); return null; };
   const parts = { hero: "", gallery: "", footer: "", mobile: "" };
   let r = cropParts(lib, "0001", [{ part: "footer", top: 90, bottom: 100 }, { part: "hero", top: 0, bottom: 12 }, { part: "mobile", top: 0, bottom: 5 }, { part: "hero", top: 40, bottom: 30 }], { parts, cut });
@@ -140,4 +166,22 @@ test("a pick keeps the parts it is good at as crops on its one card, in page ord
   assert.deepEqual(c.proposed.parts, ["footer", "hero", "gallery"]);
   assert.equal(lib.cards.size, 1);
   assert.deepEqual(rowOf(c, {}).states.map((s) => s.k), ["hero", "gallery", "footer", "phone"]);
+});
+
+test("a part from one moment of a clip: a GIF's menu, open halfway, becomes the card's menu picture", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "taste-lib-"));
+  const lib = { dir, cards: new Map([["0007", { id: "0007", status: "active", mine: { why: "w", tags: ["web-hero"], categories: [], star: false, meta: "" }, source: { pins: [] }, dates: {} }]]), state: { schema: 1, next: null } };
+  const seen = [];
+  const cut = (src, dest, top, bottom, at) => { seen.push({ src, top, bottom, at }); writeFileSync(dest, "frame"); return null; };
+  const parts = { hero: "", menu: "" };
+  let r = cropParts(lib, "0007", [{ part: "menu", at: 3.2 }], { parts, cut });
+  assert.match(r.problems[0], /no clip/, "a moment needs the clip look left");
+  r = cropParts(lib, "0007", [{ part: "menu", at: 3.2 }, { part: "menu", at: -1 }], { parts, cut, clip: "/clips/0007-clip.gif" });
+  assert.deepEqual(r.cropped, ["menu"]);
+  assert.equal(r.problems.length, 1);
+  assert.deepEqual(seen, [{ src: "/clips/0007-clip.gif", top: 0, bottom: 100, at: 3.2 }], "the whole frame at that second");
+  const c = lib.cards.get("0007");
+  assert.deepEqual(c.source.states, { menu: "0007-menu.jpg" });
+  assert.deepEqual(Object.keys(c.source.crop_tops), ["menu"]);
+  assert.equal(c.mine.parts, undefined, "the owner's parts are never written");
 });

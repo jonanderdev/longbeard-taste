@@ -63,10 +63,16 @@ run asks them nothing and reports with pictures, never a list of links.
    A loose fit: To review. Neither: dropped. A weak day means fewer picks, never a lower bar.
    A part gallery's find (it carries `part`: footer, hero; a 404 page) is judged by that part,
    not the whole page, and keeps the part on its row.
-6. **Pick.** Write `picks.json` (`[{ site, link, from, signal, title, why }]`; the why is the
-   move in their words, not praise; `menu` is the menu button's CSS when you saw it) and run
-   `npm run -s taste -- pick picks.json --run daily-<date>`. Each pick is captured full page, on
-   a phone, with its menu open on a phone, and as a scroll clip, then measured. Then tag each one
+6. **Pick.** Write `picks.json` (`[{ site, link, from, signal, title, why, states }]`; the why is
+   the move in their words, not praise; `menu` is the menu button's CSS when you saw it) and run
+   `npm run -s taste -- pick picks.json --run daily-<date>`. Each pick is captured full page and
+   measured. Capture only what is interesting about it, never everything: `states` lists what you
+   saw worth keeping, from `menu` (always ask for it: the menu hides behind its button, so it is
+   seen only once captured; keep it, with the part `menu`, when it is itself a design), `entry` (the page may animate
+   as it arrives: it is recorded 10 frames a second and kept only when it really moves, cut where
+   it stops), `scroll` (motion on scroll) and `phone` (when the page changes on a phone); most
+   picks need one or none, since the part crops carry the rest. Look at each state you kept: a
+   cookie notice, a popup or a blur in it means it is wrong, so drop it. Then tag each one
    by looking (`to-tag`, `look`, `propose --what tags`, then `--what look` for parts): proposals,
    never their lines. Then cut the parts each page is good at, so its card leads with them and not
    the whole scroll: from `look <id>` (each slice gives its top, in percent of the page), pick 1 to
