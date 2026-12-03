@@ -1,5 +1,5 @@
 // The App: the bars, then the wall or its Empty / Loading / Error message, the panels and the toast.
-// Routing is the hash: #card/<id> opens a card (card.js), anything else is the wall.
+// Routing is the hash: #card/<id> opens a card (card.js: route, goCard, goWall), anything else is the wall.
 function emptyMessage() {
   if (filtersOn()) return { title: "Nothing matches", line: `No card in ${TABS.find(([k]) => k === S.F.tab)[1]} has all of that.`, action: "Show everything", onAction: clearFilters };
   if (S.F.tab === "review") return { title: "Nothing to review", line: "Finds from a search wait here until you like them.", action: "Show the library", onAction: () => setFilter({ tab: "library" }) };
@@ -19,12 +19,18 @@ function App() {
   else if (S.phase === "open") body = html`<${Message} title="Open your library to start" line="Pick a Taste library file. It stays in this browser, with your edits." action="Open a file" black onAction=${pickFile} />`;
   else if (!list.length) body = html`<${Message} ...${emptyMessage()} />`;
   else body = html`<${Wall} list=${list} listKey=${listKey} />`;
-  return html`<${Bars} list=${list} counts=${counts} />
-    <main class="page" data-phase=${S.phase} data-mode=${S.mode} aria-busy=${S.phase === "loading"}>
+  // A card's page (card.js) takes the wall's place; the wall stays as it was underneath, so Back
+  // finds it at the same scroll with the same bricks.
+  const onCard = S.card != null && S.phase === "ready";
+  const r = onCard ? S.rows.get(S.card) : null;
+  useWallScroll(onCard);
+  return html`<${Bars} list=${list} counts=${counts} card=${onCard} />
+    <main class="page" hidden=${onCard} data-phase=${S.phase} data-mode=${S.mode} aria-busy=${S.phase === "loading"}>
       <${CountLine} n=${list.length} />
       ${body}
     </main>
-    <${CardPage} />
+    ${onCard && (r ? html`<${CardPage} key=${r.id} r=${r} />`
+      : html`<div class="card-missing"><${Message} title=${`No card ${S.card}`} line="It may have been removed, or the address is not quite right." action="Show the library" onAction=${goWall} /></div>`)}
     <${Panels} />
     <${Toast} />`;
 }

@@ -84,11 +84,12 @@ function useBarsAway() {
 }
 
 // The top bar and the filter row, as one block that sticks to the top.
-function Bars({ list, counts }) {
+// On a card's page, the top bar alone.
+function Bars({ list, counts, card }) {
   const away = useBarsAway();
   return html`<div class="bars" data-away=${away || null}>
     <${TopBar} list=${list} counts=${counts} />
-    <${FilterRow} />
+    ${!card && html`<${FilterRow} />`}
   </div>`;
 }
 

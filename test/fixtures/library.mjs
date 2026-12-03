@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // A made-up library for the browser tests and for trying the dashboard: made-up names, example
 // addresses, small generated pictures of every shape (portrait, landscape, square, very tall
-// pages, one with a crop of its hero), clips, some To review, some Agent picked, some new, some starred.
+// pages, one with crops of its hero, gallery and footer and its phone view), clips, some To review, some Agent picked, some new, some starred.
 //
 //   node test/fixtures/library.mjs [dir]     default: the test config's library (cache/test/library)
 //
@@ -143,10 +143,14 @@ export function makeLibrary(dir, { clips = true } = {}) {
     picture(id, "tall", COLOURS[n % COLOURS.length]);
     shapes[id] = "tall";
     writeFileSync(join(dir, "pictures", `${id}-hero.png`), png(...SHAPES.wide, COLOURS[(n + 3) % COLOURS.length]));
+    // Its other parts, cropped too, and the page on a phone: the card page switches between them.
+    writeFileSync(join(dir, "pictures", `${id}-gallery.png`), png(...SHAPES.square, COLOURS[(n + 4) % COLOURS.length]));
+    writeFileSync(join(dir, "pictures", `${id}-footer.png`), png(640, 240, COLOURS[(n + 5) % COLOURS.length]));
+    writeFileSync(join(dir, "pictures", `${id}-phone.png`), png(...SHAPES.phone, COLOURS[(n + 6) % COLOURS.length]));
     const c = {
       id, key: `fx${id}`.padEnd(12, "0"), status: "active",
-      mine: { why: "a long page whose hero is cropped out", tags: ["web-page"], categories: [], star: false, meta: "", parts: ["hero", "footer"] },
-      source: { pins: [], link: "", site: "https://cropped.example.com", states: { hero: `${id}-hero.png` } },
+      mine: { why: "a long page whose hero is cropped out", tags: ["web-page"], categories: [], star: false, meta: "", parts: ["hero", "footer", "gallery"] },
+      source: { pins: [], link: "", site: "https://cropped.example.com", states: { hero: `${id}-hero.png`, gallery: `${id}-gallery.png`, footer: `${id}-footer.png`, phone: `${id}-phone.png` } },
       dates: { added: day(n) },
     };
     cards.set(id, derive(c));

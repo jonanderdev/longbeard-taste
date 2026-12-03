@@ -10,6 +10,11 @@ const ICONS = {
   star: html`<path d="M12 4l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z" />`,
   filter: html`<path d="M4 7h16M7 12h10M10 17h4" />`,
   close: html`<path d="M6 6l12 12M18 6L6 18" />`,
+  x: html`<path d="M8 8l8 8M16 8l-8 8" />`,
+  back: html`<path d="M19 12H5M11 6l-6 6 6 6" />`,
+  left: html`<path d="M14.5 6l-6 6 6 6" />`,
+  right: html`<path d="M9.5 6l6 6-6 6" />`,
+  out: html`<path d="M8 16L16 8M9.5 8H16v6.5" />`,
 };
 // filled: a star that is on.
 const Icon = ({ name, size = 16, filled }) => html`<svg class="icon" width=${size} height=${size} viewBox="0 0 24 24" fill=${filled ? "currentColor" : "none"} stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;

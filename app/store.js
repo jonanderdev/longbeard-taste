@@ -312,6 +312,8 @@ async function save({ quiet = false } = {}) {
   } finally {
     saving = false;
   }
+  // Edits made while this save was on its way (a hosted page saves as you type) go next.
+  if (S.mode === "static" && S.pending.size) save({ quiet: true });
 }
 
 // Websites to add (the Add websites drawer): parse the lines, then add them the way this mode can.

@@ -65,10 +65,10 @@ describe("the filter row, columns, bars and the brick's caption", { skip, timeou
     assert.deepEqual(ids(await bricks(page)), ["0004", "0011", "0026"]);
     await page.click(".countline .drop button:has-text('Parts')");
     const parts = await page.$$eval(".drop .list [role=option]", (els) => els.map((el) => el.textContent.trim()));
-    assert.ok(parts.includes("Gallery1"), `the Parts list counts with the other filters on: ${parts}`);
+    assert.ok(parts.includes("Gallery2"), `the Parts list counts with the other filters on: ${parts}`);
     await page.click(".drop .list [role=option]:has-text('Gallery')");
-    assert.deepEqual(ids(await bricks(page)), ["0004"]);
-    assert.equal(await countLine(page), "1");
+    assert.deepEqual(ids(await bricks(page)), ["0004", "0026"]);
+    assert.equal(await countLine(page), "2");
     assert.match(await page.textContent(".countline .drop .pill.on"), /Gallery/);
     await page.fill(".search input", "");
     await page.click(".countline .drop button:has-text('Gallery')");
