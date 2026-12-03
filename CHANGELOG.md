@@ -3,6 +3,28 @@
 What a person running Taste can do in each version. A site built from a library repo fetches one
 of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the changes.
 
+## Unreleased
+
+- The dashboard is redrawn as a wall: your pictures at their own shape, edge to edge in columns
+  (two, three or four, your pick; five on a very wide screen; two on a phone), each on the same
+  warm grey. A card with part crops leads with its hero (or its first part); a page taller than
+  2:1 shows its top. Light and dark follow the system.
+- The side rail and the quick finds are gone. A filter row holds the kinds and parts used most;
+  More filters has the rest (Show, Kind, Format, Layout, Type style, Light or dark, Shape,
+  Density, Led by, Project, Tags) and pins any of them to your own row, which you can reorder or
+  reset. Parts and Colour sit under the row with the count.
+- Each card has its own page and address (`#card/<id>`): the picture on a large mat with a strip
+  of its crops, phone and menu states and the full page; the why, tags, parts, layout, type and
+  move, projects and what was measured beside it; then More like this. ‹ › step through the
+  wall, Back and Esc return to it at the same scroll. To review cards start with Like and No,
+  Agent picked with Keep and Remove, and answering moves to the next card.
+- Select with the circle on a picture (shift-click for a run, a long press on a phone). The
+  selection bar has Select all shown, Edit (the Edit several drawer), Remove and Copy for Claude.
+- On a laptop, changes wait in a save bar (Save, Discard) instead of being written at once.
+  Add websites opens a drawer; Switch library, Open a file and Export edits are in the ··· menu
+  (on a phone, the menu also holds Add websites, Export and Sort).
+- The bars step aside as you scroll down and come back as you scroll up.
+
 ## 0.6.1 — 2026-12-02
 
 - The hosted MCP has a rate limit: more than 300 requests a minute from one address are turned

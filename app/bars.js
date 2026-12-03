@@ -1,8 +1,12 @@
 // The top bar: the mark, the three tabs with their counts, search, Add websites, Export and the
 // "···" menu. On a phone: the mark, search and the round "···" on top, the tabs under them.
+// On a card's page the tab marked is the card's own (a To review card opened from its address), and
+// a tab goes back to the wall on that tab.
 function Tabs({ counts }) {
+  const r = S.card != null ? S.rows.get(S.card) : null;
+  const here = r && !inTab(r, S.F.tab) ? TABS.find(([k]) => inTab(r, k))[0] : S.F.tab;
   return html`<nav class="tabs" aria-label="Show">
-    ${TABS.map(([k, label]) => html`<button class="tab" key=${k} data-tab=${k} aria-current=${S.F.tab === k ? "page" : null} onClick=${() => setFilter({ tab: k })}>
+    ${TABS.map(([k, label]) => html`<button class="tab" key=${k} data-tab=${k} aria-current=${here === k ? "page" : null} onClick=${() => { setFilter({ tab: k }); if (S.card != null) goWall(); }}>
       <span>${label}</span>${counts && html`<span class="n">${fmt(counts[k])}</span>`}
     </button>`)}
   </nav>`;

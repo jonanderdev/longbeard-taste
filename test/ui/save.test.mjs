@@ -125,6 +125,9 @@ describe("saving, the ··· menu, Export and Add websites", { skip, timeout: 30
     assert.equal(box.w, 240);
     assert.equal(box.right, 20);
     await page.waitForTimeout(250);
+    // While open, the ··· button is pressed: ink, as its frame draws it.
+    const pressed = await menuButton(page).evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]);
+    assert.deepEqual(pressed, ["rgb(15, 15, 15)", "rgb(255, 255, 255)"]);
     await shot(page, "menu-1440-light");
     await page.getByRole("menuitem", { name: /Switch library/ }).click();
     await page.waitForSelector(".menu-card .libs");

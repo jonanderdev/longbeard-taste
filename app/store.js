@@ -66,7 +66,6 @@ function toast(text, ms = 4200) {
 
 const editable = () => S.mode !== "file";
 const isChanged = (id) => S.pending.has(id) || S.stored.has(String(id));
-const clone = (x) => JSON.parse(JSON.stringify(x));
 // A card's picture: inside the row (a file's own pictures), the page's thumbs (a cloud page, even
 // once it is read only), its pin, or served.
 const picOf = (r, big) => (r.pic ? r.pic : S.thumbs[r.id] ? S.thumbs[r.id] : S.lib?.thumbs ? "" : r.thumb ? (big && r.big) || r.thumb : S.mode === "static" || S.mode === "file" ? "" : `pictures/${encodeURIComponent(r.id)}`);

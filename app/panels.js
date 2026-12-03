@@ -147,9 +147,9 @@ function EditSeveral() {
       </div>
     </div>
     <div class="group">
-      <span class="lab">Tags · press to put on all, × to take off all</span>
+      <label class="lab" for="bulk-tag">Tags · press to put on all, × to take off all</label>
       ${tags.length > 0 && html`<div class="chips tags">${tags.map(([w, k]) => html`<${CountPill} key=${w} word=${w} k=${k} n=${n} onAll=${() => onAll("tags", w)} onOff=${() => offAll("tags", w)} />`)}</div>`}
-      <${TagInput} placeholder="Add a tag to all" has=${(w, part) => rs.every((r) => (part ? r.parts : r.tags).includes(w))} onAdd=${addWord} />
+      <${TagInput} id="bulk-tag" placeholder="Add a tag to all" has=${(w, part) => rs.every((r) => (part ? r.parts : r.tags).includes(w))} onAdd=${addWord} />
     </div>
     <div class="group">
       <span class="lab">Parts</span>

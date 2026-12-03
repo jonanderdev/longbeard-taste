@@ -76,8 +76,8 @@ function FilterRow() {
   </div>`;
 }
 
-// A small outline pill that opens a short list (Parts, Colour). One value at a time, as the rail
-// had; choosing the one that is on, or Any, takes it off.
+// A small outline pill that opens a short list (Parts, Colour). One value at a time; choosing the
+// one that is on, or Any, takes it off.
 function Dropdown({ label, value, valueLabel, items, onPick, swatches }) {
   const [open, setOpen] = useState(false);
   const box = useRef(null);

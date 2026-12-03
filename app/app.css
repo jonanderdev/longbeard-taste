@@ -49,6 +49,7 @@ a{color:inherit}
 .round.outline:hover{box-shadow:inset 0 0 0 1px var(--line-strong)}
 .round.chip{width:32px;height:32px;background:var(--chip)}
 .round.chip:hover{background:var(--mat-2)}
+.round[aria-expanded=true],.round[aria-expanded=true]:hover{background:var(--ink);color:var(--on-ink);box-shadow:none}
 
 /* The bars: the top bar and the filter row stick together, and step aside on scroll down */
 .bars{position:sticky;top:0;z-index:10;background:var(--bg);transition:transform var(--t-bars)}
@@ -68,12 +69,12 @@ header.top{background:var(--bg);padding-top:env(safe-area-inset-top,0px)}
 .tab .n,.pill .n{font-size:12.5px;line-height:1.2;font-variant-numeric:tabular-nums}
 .search{flex:0 1 400px;min-width:180px;display:flex;align-items:center;gap:var(--s-md);height:44px;padding:0 16px;border-radius:var(--r-search);background:var(--mat);color:var(--muted);cursor:text}
 .search:focus-within{outline:2px solid var(--ink);outline-offset:2px}
-.search input{flex:1;min-width:0;border:0;padding:0;background:transparent;color:var(--ink);outline:0}
+.search input{flex:1;align-self:stretch;min-width:0;border:0;padding:0;background:transparent;color:var(--ink);outline:0}
 .search input::placeholder{color:var(--muted);opacity:1}
 .search input::-webkit-search-cancel-button{-webkit-appearance:none}
 .search kbd{font:500 12px/1.3 var(--sans);color:var(--muted);background:var(--bg);border-radius:6px;padding:2px 7px}
 .top.phone .bar{gap:var(--s-sm)}
-.top.phone .logo{padding-right:0}
+.top.phone .logo{padding:0 5px;margin:0 -5px}
 .top.phone .search{flex:1;height:40px}
 .top.phone .tabs{gap:2px;padding:0 var(--edge) var(--s-sm);overflow-x:auto;scrollbar-width:none}
 .top.phone .tab{padding:0 11px}
@@ -208,7 +209,7 @@ header.top{background:var(--bg);padding-top:env(safe-area-inset-top,0px)}
 .panel textarea::placeholder,.panel input::placeholder{color:var(--muted);opacity:1}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .pill.tag{padding-right:8px;gap:2px}
-.pill.tag .x{display:grid;place-items:center;width:22px;height:22px;padding:0;border:0;border-radius:var(--r-pill);background:transparent}
+.pill.tag .x{display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:var(--r-pill);background:transparent}
 .pill.tag .x:hover{background:var(--line)}
 .chips.measured .pill{cursor:default}
 .chips.measured .pill:hover{background:var(--chip)}
@@ -294,8 +295,8 @@ body:has(.selbar:not([hidden])) .savebar{bottom:calc(max(20px,env(safe-area-inse
 .drawer .pill.small.some{background:var(--bg);box-shadow:none;outline:1px dashed var(--ink);outline-offset:-1px}
 .drawer .pill.small.some:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .drawer .chips > span.pill{padding-right:8px}
-.drawer .chips > span.pill .w{padding:0;border:0;background:transparent;border-radius:4px}
-.drawer .chips > span.pill .x{display:grid;place-items:center;width:22px;height:22px;margin-left:-2px;padding:0;border:0;border-radius:var(--r-pill);background:transparent}
+.drawer .chips > span.pill .w{align-self:stretch;display:inline-flex;align-items:center;padding:0;border:0;background:transparent;border-radius:4px}
+.drawer .chips > span.pill .x{display:grid;place-items:center;width:24px;height:24px;margin-left:-3px;padding:0;border:0;border-radius:var(--r-pill);background:transparent}
 .drawer .chips > span.pill .x:hover{background:var(--line)}
 .drawer .projects .addtag{width:200px}
 .drawer textarea.copy{width:100%;padding:14px 16px;border:0;border-radius:var(--r-search);background:var(--mat);font:500 13.5px/1.4 var(--sans);resize:vertical}
@@ -315,12 +316,12 @@ body:has(.selbar:not([hidden])) .savebar{bottom:calc(max(20px,env(safe-area-inse
 .drawer .chips > span.pill.fp .w{display:inline-flex;align-items:center;gap:var(--s-xs);height:100%;padding:0 14px;border:0;background:transparent;color:inherit;border-radius:var(--r-pill)}
 .fp .w:focus-visible,.yours .pill .w:focus-visible{outline:0}
 .fp:has(.w:focus-visible),.fp:has(.pin:focus-visible),.yours .pill:has(.w:focus-visible){outline:2px solid var(--ink);outline-offset:2px}
-.fp .pin{display:none;place-items:center;width:22px;height:22px;margin:0 6px 0 0;padding:0;border:0;border-radius:var(--r-pill);background:transparent;color:inherit}
+.fp .pin{display:none;place-items:center;width:24px;height:24px;margin:0 5px 0 0;padding:0;border:0;border-radius:var(--r-pill);background:transparent;color:inherit}
 .fp .pin:focus-visible{outline:0}
 .fp .pin:hover{background:var(--line)}
 /* The + adds 20px; the pill takes them from the gap and its neighbour's padding, so nothing reflows. */
 .drawer .chips > span.pill.fp{position:relative;gap:0}
-.fp:hover:has(.pin),.fp:focus-within:has(.pin){z-index:1;margin-right:-20px}
+.fp:hover:has(.pin),.fp:focus-within:has(.pin){z-index:1;margin-right:-21px}
 .drawer .chips > span.pill.fp:is(:hover,:focus-within):has(.pin) .w{padding-right:6px}
 .fp:hover .pin,.fp:focus-within .pin{display:grid}
 @media (hover:none){.fp .pin{display:grid}.fp:hover:has(.pin),.fp:focus-within:has(.pin){margin-right:0}.drawer .chips > span.pill.fp:has(.pin) .w{padding-right:6px}}
@@ -344,7 +345,8 @@ body:has(.selbar:not([hidden])) .savebar{bottom:calc(max(20px,env(safe-area-inse
 .menu-wrap{position:relative;display:inline-flex;flex:none}
 .menu-card{position:absolute;top:calc(100% + 8px);right:0;z-index:30;display:flex;flex-direction:column;gap:2px;width:240px;padding:6px;border:1px solid var(--line);border-radius:var(--r-search);background:var(--float);box-shadow:var(--shadow-float);animation:fade var(--t-hover)}
 .menu-card .item,.drawer.menu .item{display:flex;align-items:center;justify-content:space-between;gap:var(--s-xs);width:100%;height:34px;padding:0 14px;border:0;border-radius:var(--r-pill);background:transparent;color:var(--ink);text-align:left;white-space:nowrap;transition:background-color var(--t-hover)}
-.menu-card .item:hover,.menu-card .item:focus-visible{background:var(--mat);outline:0}
+.menu-card .item:hover{background:var(--mat)}
+.menu-card .item:focus-visible{background:var(--mat);outline-offset:-2px}
 .menu-card .item .n,.drawer.menu .item .n{font-size:12.5px;line-height:1.2;color:var(--muted);font-variant-numeric:tabular-nums}
 .menu-card .item .w,.drawer.menu .item .w{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .menu-card .libs,.drawer.menu .libs{display:flex;flex-direction:column;gap:2px}

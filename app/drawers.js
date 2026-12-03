@@ -8,7 +8,7 @@
 const SHOW = [["new", "New"], ["unsure", "Check these"], ["edited", "Changed"], ["untagged", "No tags"]];
 const cap = (w) => { const s = String(w).replace(/-/g, " "); return s.charAt(0).toUpperCase() + s.slice(1); };
 // Each facet: its key (the filter, and the row's key when pinned), its label, the values a card has,
-// and a name for a value. One value at a time, as the rail had; tags take many.
+// and a name for a value. One value at a time; tags take many.
 const FACETS = [
   { key: "kind", label: "Kind", of: (r) => (r.kind ? [r.kind] : []), name: (k) => KIND_NAMES[k] || cap(k) },
   { key: "format", label: "Format", of: (r) => r.format, name: cap },

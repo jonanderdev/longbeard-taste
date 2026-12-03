@@ -195,7 +195,7 @@ function Mat({ r, steps }) {
         <button class="round float" aria-label="Next card" disabled=${!steps.next} onClick=${() => steps.next && goCard(steps.next.id, { replace: true })}><${Icon} name="right" /></button>
       </span>
     </div>
-    ${all.length > 1 && html`<div class="pics" role="group" aria-label="Pictures">
+    ${all.length > 1 && html`<div class="pics" role="group" aria-label="Pictures" data-crop>
       ${all.map((p) => html`<button key=${p.k} data-k=${p.k} aria-pressed=${p.k === cur.k} onClick=${() => setK(p.k)}>
         <span class="thumb">${p.clip && !p.poster ? html`<video src=${p.src} muted playsinline preload="metadata"></video>` : html`<img src=${p.clip ? p.poster : p.src} alt="" loading="lazy" decoding="async" />`}</span>
         <span class="w">${p.label}</span>
@@ -216,9 +216,9 @@ function AddTag({ r }) {
     if (!r.tags.includes(t)) edit(r.id, { tags: [...r.tags, t] });
     if (S.lib.vocabulary.length && !libraryWords(r.id).some((x) => x.word === t)) toast(`"${t}" is a new word: no other card uses it. It is kept as you typed it.`);
   };
-  return html`<${TagInput} skipId=${r.id} has=${(w, part) => (part ? r.parts : r.tags).includes(w)} onAdd=${add} />`;
+  return html`<${TagInput} id="card-tag" skipId=${r.id} has=${(w, part) => (part ? r.parts : r.tags).includes(w)} onAdd=${add} />`;
 }
-function TagInput({ skipId, has, onAdd, placeholder = "Add a tag" }) {
+function TagInput({ id, skipId, has, onAdd, placeholder = "Add a tag" }) {
   const [v, setV] = useState("");
   const [on, setOn] = useState(0);
   const [open, setOpen] = useState(false);
@@ -244,7 +244,7 @@ function TagInput({ skipId, has, onAdd, placeholder = "Add a tag" }) {
     else if (e.key === "Escape" && open && opts.length) { e.preventDefault(); e.stopPropagation(); setOpen(false); }
   };
   return html`<div class="addtag">
-    <input type="text" value=${v} placeholder=${placeholder} aria-label=${placeholder} autocomplete="off" spellcheck="false"
+    <input type="text" id=${id} value=${v} placeholder=${placeholder} aria-label=${id ? null : placeholder} autocomplete="off" spellcheck="false"
       onInput=${(e) => { setV(e.currentTarget.value); setOn(0); setOpen(true); }} onKeyDown=${key} onBlur=${() => setTimeout(() => setOpen(false), 120)} />
     ${open && opts.length > 0 && html`<div class="list" role="listbox" aria-label="Words">
       ${opts.map((o, i) => html`<button role="option" key=${o.word} aria-selected=${i === on} onMouseDown=${(e) => { e.preventDefault(); add(o.word, o.part); }}>
@@ -300,7 +300,7 @@ function Panel({ r }) {
         ${open && html`<a class="pill small outline" href=${open[1]} target="_blank" rel="noopener">${open[0]}<${Icon} name="out" size=${14} /></a>`}
       </div>
       <p class="meta">${meta}</p>
-      ${found && html`<p class="found">${found}</p>`}
+      ${found && html`<p class="found" data-board-size>${found}</p>`}
     </div>
     <div class="actions">
       ${review && ed && html`<button class="pill black" onClick=${() => answer(r, "like")}>Like</button><button class="pill outline" onClick=${() => answer(r, "no")}>No</button>`}
@@ -315,7 +315,7 @@ function Panel({ r }) {
       <textarea id="card-why" class="why" rows="2" readonly=${!ed} placeholder="The move that makes it work" value=${r.why} onInput=${(e) => edit(r.id, { why: e.currentTarget.value })}></textarea>
     </div>
     <div class="field">
-      <span class="lab">Tags${!r.yours && r.tags.length ? " · proposed by looking" : ""}</span>
+      <${ed ? "label" : "span"} class="lab" for=${ed ? "card-tag" : null}>Tags${!r.yours && r.tags.length ? " · proposed by looking" : ""}<//>
       ${r.tags.length ? html`<div class="chips tags">${r.tags.map((t) => html`<span class="pill tag" key=${t}><span class="w">${t}</span>${ed && html`<button class="x" aria-label=${`Remove ${t}`} onClick=${() => edit(r.id, { tags: r.tags.filter((x) => x !== t) })}><${Icon} name="x" size=${14} /></button>`}</span>`)}</div>`
         : html`<p class="none">No tags yet.</p>`}
       ${ed && html`<${AddTag} r=${r} />`}

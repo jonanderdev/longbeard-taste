@@ -26,8 +26,8 @@ async function withLooks(page) {
   });
 }
 
-// Today's rail (before the redesign): one test per facet, all of them on at once.
-function railHas(r, key, v) {
+// What each facet means, written out apart from the app: one test per facet, all of them on at once.
+function facetHas(r, key, v) {
   switch (key) {
     case "show": return v === "new" ? r.status === "inbox" : v === "unsure" ? !!r.unsure : v === "untagged" ? !r.tags.length : v === "edited" ? false : true;
     case "kind": return r.kind === v;
@@ -39,7 +39,7 @@ function railHas(r, key, v) {
     default: return r.looks?.[key] === v;
   }
 }
-const railShows = (cards, on) => cards.filter((r) => r.status !== "review" && on.every(([k, v]) => railHas(r, k, v))).map((r) => r.id).sort();
+const facetShows = (cards, on) => cards.filter((r) => r.status !== "review" && on.every(([k, v]) => facetHas(r, k, v))).map((r) => r.id).sort();
 
 const drawer = (page) => page.getByRole("dialog", { name: "More filters" });
 const openFilters = async (page) => { await page.getByRole("button", { name: "More filters" }).click(); await drawer(page).waitFor(); };
@@ -89,7 +89,7 @@ describe("More filters and your own row", { skip, timeout: 240000 }, () => {
     await page.context().close();
   });
 
-  test("every facet filters as today's rail did, alone and together, and counts with the others on", async () => {
+  test("every facet filters as it means, alone and together, and counts with the others on", async () => {
     const page = await open(browser, null);
     await withLooks(page);
     await page.goto(local.url);
@@ -98,19 +98,19 @@ describe("More filters and your own row", { skip, timeout: 240000 }, () => {
     const tries = [["show", "new"], ["show", "unsure"], ["show", "untagged"], ["kind", "poster"], ["format", "web-page"], ["layout", "split"], ["face", "sans"], ["tone", "dark"], ["shape", "landscape"], ["density", "airy"], ["lead", "type"], ["project", "Sample project"], ["tag", "poster"]];
     for (const [k, v] of tries) {
       await facetPill(page, k, v).locator(".w").click();
-      assert.deepEqual(ids(await bricks(page)), railShows(cards, [[k, v]]), `${k} ${v}`);
+      assert.deepEqual(ids(await bricks(page)), facetShows(cards, [[k, v]]), `${k} ${v}`);
       await facetPill(page, k, v).locator(".w").click();
       assert.equal((await bricks(page)).length, fx.counts.library, `${k} ${v} comes off`);
     }
     // Several at once: each facet adds to the others, and a facet's counts follow the rest.
     await facetPill(page, "lead", "type").locator(".w").click();
     await facetPill(page, "shape", "landscape").locator(".w").click();
-    assert.deepEqual(ids(await bricks(page)), railShows(cards, [["lead", "type"], ["shape", "landscape"]]));
-    assert.equal(await facetPill(page, "tone", "dark").locator(".n").textContent(), String(railShows(cards, [["lead", "type"], ["shape", "landscape"], ["tone", "dark"]]).length));
+    assert.deepEqual(ids(await bricks(page)), facetShows(cards, [["lead", "type"], ["shape", "landscape"]]));
+    assert.equal(await facetPill(page, "tone", "dark").locator(".n").textContent(), String(facetShows(cards, [["lead", "type"], ["shape", "landscape"], ["tone", "dark"]]).length));
     assert.equal(await facetPill(page, "tone", "light").locator(".n").count(), 0, "a value no card shown has stays, with no count");
     await facetPill(page, "tone", "dark").locator(".w").click();
     await facetPill(page, "tag", "web-page").locator(".w").click();
-    assert.deepEqual(ids(await bricks(page)), railShows(cards, [["lead", "type"], ["shape", "landscape"], ["tone", "dark"], ["tag", "web-page"]]));
+    assert.deepEqual(ids(await bricks(page)), facetShows(cards, [["lead", "type"], ["shape", "landscape"], ["tone", "dark"], ["tag", "web-page"]]));
     assert.deepEqual(ids(await bricks(page)), ["0009", "0011"]);
     // A single-value facet: another value takes the place of the first.
     await facetPill(page, "tone", "light").locator(".w").click();

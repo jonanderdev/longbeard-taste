@@ -146,6 +146,23 @@ describe("the wall", { skip, timeout: 120000 }, () => {
     await page.context().close();
   });
 
+  test("empty for one part: the frame's words, naming the part; Show everything takes it off", async () => {
+    const page = await open(browser, null);
+    await page.addInitScript(() => localStorage.setItem("taste.row", JSON.stringify([{ key: "part", value: "pricing", label: "Pricing" }, { key: "part", value: "onboarding", label: "Onboarding" }])));
+    await page.goto(local.url);
+    await settled(page);
+    await page.locator(".row .strip .pill", { hasText: /^Pricing/ }).click();
+    await page.waitForSelector(".message");
+    assert.deepEqual(await page.$eval(".message", (el) => [el.querySelector("h2").textContent, el.querySelector("p").textContent, el.querySelector("button").textContent]),
+      ["Nothing with a pricing yet", "Cards you tag with the Pricing part show here.", "Show everything"]);
+    await page.locator(".row .strip .pill", { hasText: /^Onboarding/ }).click();
+    assert.equal(await page.textContent(".message h2"), "Nothing with an onboarding yet");
+    await page.click(".message button");
+    assert.equal((await bricks(page)).length, fx.counts.library);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+
   test("error: the library does not come; Try again brings it", async () => {
     const page = await open(browser, null);
     let fail = true;

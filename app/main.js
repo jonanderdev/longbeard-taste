@@ -1,6 +1,15 @@
 // The App: the bars, then the wall or its Empty / Loading / Error message, the panels and the toast.
 // Routing is the hash: #card/<id> opens a card (card.js: route, goCard, goWall), anything else is the wall.
+// The one part on, when a part is the only filter: its empty state names it.
+function onlyPart() {
+  const { row, part, tab } = S.F;
+  const parts = [row?.key === "part" && row.value, part].filter(Boolean);
+  const rest = { ...S.F, row: row?.key === "part" ? null : row, part: null };
+  return tab === "library" && parts.length === 1 && !filtersOn(rest) ? parts[0] : null;
+}
 function emptyMessage() {
+  const part = onlyPart();
+  if (part) { const name = partName(part); return { title: `Nothing with ${/^[aeiou]/i.test(part) ? "an" : "a"} ${name.toLowerCase()} yet`, line: `Cards you tag with the ${name} part show here.`, action: "Show everything", onAction: clearFilters }; }
   if (filtersOn()) return { title: "Nothing matches", line: `No card in ${TABS.find(([k]) => k === S.F.tab)[1]} has all of that.`, action: "Show everything", onAction: clearFilters };
   if (S.F.tab === "review") return { title: "Nothing to review", line: "Finds from a search wait here until you like them.", action: "Show the library", onAction: () => setFilter({ tab: "library" }) };
   if (S.F.tab === "picked") return { title: "Nothing picked yet", line: "The daily run's picks show here, each one click to keep or remove.", action: "Show the library", onAction: () => setFilter({ tab: "library" }) };

@@ -295,6 +295,20 @@ describe("a card's own page", { skip, timeout: 240000 }, () => {
     await page.context().close();
   });
 
+  test("a To review card opened from its address marks To review; a tab on a card page goes to that tab's wall", async () => {
+    const page = await open(browser, null);
+    await openCard(page, local.url, "0022");
+    assert.equal(await page.$eval(".tab[aria-current]", (el) => el.dataset.tab), "review");
+    await page.click(".tab[data-tab=picked]");
+    await page.waitForSelector(".card-page", { state: "detached" });
+    await settled(page);
+    assert.equal(await hashId(page), null);
+    assert.equal(await page.$eval(".tab[aria-current]", (el) => el.dataset.tab), "picked");
+    assert.deepEqual((await bricks(page)).map((b) => b.id).sort(), ["0019", "0020", "0021"]);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+
   test("Agent picked: Keep and Remove first; the found line; answering moves on", async () => {
     const page = await open(browser, local.url);
     await settled(page);
