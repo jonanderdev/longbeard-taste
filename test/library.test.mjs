@@ -276,8 +276,15 @@ test("the To review inbox: candidates wait apart from the library; a like brings
   saveLibrary({ ...libOf([derive(card("0001", { source: { pins: [], link: "", site: "https://known.example/" } }))]), dir });
   const t = open(dir);
   const rows = candidatesOf("title\tthumbnail\tlink\tsource\tmeta\nA shot\thttps://img.example/a.jpg\thttps://gallery.example/a\tgallery\t\nA site\thttps://img.example/b.jpg\thttps://gallery.example/b\tgallery\t\thttps://studio.example/\nKnown\thttps://img.example/c.jpg\thttps://www.known.example\tgallery\t\n");
-  const r = t.inbox(rows, { project: "bakery" });
+  // Each new find's thumbnail is measured from its first bytes (a ranged request), so it holds its place.
+  const png = (w, h) => { const b = Buffer.alloc(33); b.writeUInt32BE(0x89504e47, 0); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return b; };
+  const asked = [];
+  const head = async (url, o) => (asked.push(o?.headers?.range), url.endsWith("a.jpg") ? new Response(png(400, 600)) : new Response("nope", { status: 404 }));
+  const r = await t.inbox(rows, { project: "bakery", fetchImpl: head });
   assert.deepEqual(r.added, ["0002", "0003"]);
+  assert.deepEqual(asked, ["bytes=0-98303", "bytes=0-98303"]);
+  assert.equal(viewOf(t.library).cards.find((c) => c.id === "0002").q, 1.5, "its shape travels with the find");
+  assert.equal(viewOf(t.library).cards.find((c) => c.id === "0003").q, undefined, "no shape when the thumbnail cannot be read");
   assert.equal(r.known.length, 1, "a link the library has is skipped");
   assert.equal(r.waiting, 2);
   assert.equal(t.find({}).total, 1, "candidates are not in the library");
@@ -293,8 +300,26 @@ test("the To review inbox: candidates wait apart from the library; a like brings
   assert.deepEqual(liked.projects, ["bakery"]);
   assert.equal(liked.why, "the crop");
   assert.equal(open(dir).find({ project: "bakery" }).total, 1);
-  assert.equal(open(dir).inbox(rows).added.length, 0, "a no, a like and a known link are never offered again");
-  assert.match(open(dir).inbox(rows).known.join(), /you said no/);
+  assert.equal((await open(dir).inbox(rows)).added.length, 0, "a no, a like and a known link are never offered again");
+  assert.match((await open(dir).inbox(rows)).known.join(), /you said no/);
+});
+
+test("shapes: older finds in To review get their thumbnail's shape once; measured ones are skipped", async () => {
+  const { open } = await import("../src/api.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "taste-shapes-"));
+  const find = (id, cand, status = "review") => derive(card(id, { status, mine: null, source: { pins: [], link: cand.link, candidate: cand } }));
+  saveLibrary({ ...libOf([
+    find("0001", { link: "https://gallery.example/a", thumb: "https://img.example/a.gif" }),
+    find("0002", { link: "https://gallery.example/b", thumb: "https://img.example/b.gif", q: 2 }),
+    find("0003", { link: "https://gallery.example/c", thumb: "https://img.example/c.gif" }, "removed"),
+  ]), dir });
+  const gif = (w, h) => { const b = Buffer.alloc(13); b.write("GIF89a", 0, "latin1"); b.writeUInt16LE(w, 6); b.writeUInt16LE(h, 8); return b; };
+  const asked = [];
+  const fetchImpl = async (url) => (asked.push(url), new Response(gif(300, 100)));
+  assert.deepEqual(await open(dir).shapes({ fetchImpl }), { measured: ["0001"], failed: [] });
+  assert.deepEqual(asked, ["https://img.example/a.gif"]);
+  assert.equal(viewOf(open(dir).library).cards.find((c) => c.id === "0001").q, 0.3333);
+  assert.deepEqual(await open(dir).shapes({ fetchImpl }), { measured: [], failed: [] }, "a second run has nothing to do");
 });
 
 test("looks: measured colour, tone, shape, density and what leads, as filter words", async () => {

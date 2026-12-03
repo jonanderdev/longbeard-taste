@@ -13,6 +13,7 @@ import { derive } from "./cards.mjs";
 import { siteKey } from "./sites.mjs";
 import { typeOf } from "./images.mjs";
 import { today } from "./util.mjs";
+import { sizeOf } from "./imagesize.mjs";
 
 const pad = (n) => String(n).padStart(4, "0");
 const web = (u) => (siteKey(u) ? String(u).trim() : null);
@@ -65,6 +66,48 @@ export function addCandidates(library, rows, { project = null, now = new Date() 
     library.cards.set(id, card);
     known.set(k, card);
     out.added.push(id);
+  }
+  return out;
+}
+
+// A remote picture's shape (height over width, four places) from its first bytes, or null: a
+// ranged request, read no further than the header needs, so a find's place holds before it loads.
+export async function shapeOfUrl(url, { fetchImpl = fetch, bytes = 96 * 1024 } = {}) {
+  try {
+    const res = await fetchImpl(url, { headers: { range: `bytes=0-${bytes - 1}` }, signal: AbortSignal.timeout(15000) });
+    if (!res.ok) return null;
+    const parts = [];
+    let n = 0;
+    if (res.body?.getReader) {
+      const reader = res.body.getReader();
+      while (n < bytes) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        parts.push(Buffer.from(value));
+        n += value.length;
+        const s = sizeOf(Buffer.concat(parts));
+        if (s) { reader.cancel().catch(() => {}); return qOf(s); }
+      }
+      reader.cancel().catch(() => {});
+    } else parts.push(Buffer.from(await res.arrayBuffer()));
+    return qOf(sizeOf(Buffer.concat(parts)));
+  } catch { return null; }
+}
+const qOf = (s) => (s && s.w && s.h ? Math.round((s.h / s.w) * 1e4) / 1e4 : null);
+
+// Finds still showing the thumbnail they were found with (waiting in To review, or liked but not
+// brought in yet) whose shape is not known (or only these ids): each measured from the address it
+// shows, its shape kept as candidate.q. Run when finds come in, and once over older ones.
+export async function measureFinds(library, ids = null, { fetchImpl = fetch } = {}) {
+  const out = { measured: [], failed: [] };
+  const todo = (ids ? ids.map((id) => library.cards.get(String(id))) : [...library.cards.values()])
+    .filter((c) => c && c.status !== "removed" && c.source?.candidate && !c.source.candidate.in && !c.source.candidate.q && (c.source.candidate.thumb || c.source.candidate.image));
+  for (let i = 0; i < todo.length; i += 8) {
+    await Promise.all(todo.slice(i, i + 8).map(async (c) => {
+      const cand = c.source.candidate;
+      const q = await shapeOfUrl(cand.thumb || cand.image, { fetchImpl });
+      if (q) { cand.q = q; out.measured.push(c.id); } else out.failed.push(c.id);
+    }));
   }
   return out;
 }

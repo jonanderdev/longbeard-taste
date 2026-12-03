@@ -2,6 +2,7 @@
 import test, { after, before, describe } from "node:test";
 import assert from "node:assert/strict";
 import { fixture, open, playwright, serveDashboard } from "./harness.mjs";
+import { REMOTE, remoteThumb } from "../fixtures/library.mjs";
 
 const pw = playwright();
 const skip = pw ? false : "Playwright is not installed here";
@@ -40,6 +41,32 @@ describe("pictures", { skip, timeout: 300000 }, () => {
     assert.equal(await page.locator(".wall .brick img.pic.in").count(), pics, "each fades in once loaded");
     assert.deepEqual(page.errors, []);
     await page.context().close();
+  });
+  test("To review: a find whose thumbnail is hosted elsewhere keeps its shape from before it loads to after", async () => {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+    let hold = true;
+    const waiting = [];
+    await context.route(/\/pictures\//, (route) => route.continue());
+    await context.route(`${REMOTE}**`, async (route) => {
+      if (hold) await new Promise((ok) => waiting.push(ok));
+      return route.fulfill({ contentType: "image/png", body: remoteThumb() });
+    });
+    const page = await open(browser, local.url, { context });
+    await page.waitForSelector("main.page:not([data-phase=loading]) .wall .brick");
+    await page.click(".tab[data-tab=review]");
+    await page.waitForFunction(() => document.querySelectorAll(".wall .brick img.pic").length && [...document.querySelectorAll(".wall .brick img.pic")].every((i) => !/^https:/.test(i.src) ? i.complete : true));
+    await page.waitForTimeout(300);
+    const remote = await page.$$eval(".wall .brick", (els) => els.filter((el) => el.querySelector("img.pic")?.src.startsWith("https://thumbs.example.org/")).map((el) => el.dataset.id));
+    assert.equal(remote.length, 1, "the fixture has one find with a remote thumbnail");
+    const sizes = () => page.$$eval(".wall .brick", (els) => els.map((el) => `${el.dataset.id}:${Math.round(el.getBoundingClientRect().height)}`));
+    const before = await sizes();
+    hold = false;
+    waiting.splice(0).forEach((ok) => ok());
+    await page.waitForFunction(() => [...document.querySelectorAll(".wall .brick img.pic")].every((i) => i.complete));
+    await page.waitForTimeout(300);
+    assert.deepEqual(await sizes(), before);
+    assert.deepEqual(page.errors, []);
+    await context.close();
   });
   test("with a part filter on, a card leads with its picture of that part, else its usual one", async () => {
     const page = await open(browser, local.url, { width: 1440, height: 900 });

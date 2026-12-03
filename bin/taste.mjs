@@ -17,6 +17,7 @@
 //   propose --what parts --json '{"rows":[{"id":"0421","parts":"hero nav"}]}'   (or --rows rows.json)
 //   add <url> [<url> …] [--why "…"]
 //   inbox <candidates.tsv|.json> [--project <name>]   candidates found elsewhere, into To review
+//   shapes                                            measure found thumbnails not measured yet
 //        (Long Beard's candidates.tsv: title, thumbnail, link, source, meta, and optionally a live site to capture)
 //   pick <picks.json> [--run daily-<date>]   Agent picked: live sites straight in, marked, with
 //        the states worth keeping ([{ site, link?, from, signal?, why?, title?, menu?, states?: [phone|menu|entry|scroll] }])
@@ -78,7 +79,9 @@ try {
     process.exitCode = r.failed.length ? 1 : 0;
   } else if (cmd === "inbox") {
     const rows = rest.length ? candidatesOf(readFileSync(rest[0], "utf8")) : extra.candidates || [];
-    out(taste.inbox(rows, { project: opts.project || extra.project || null }));
+    out(await taste.inbox(rows, { project: opts.project || extra.project || null }));
+  } else if (cmd === "shapes") {
+    out(await taste.shapes());
   } else if (cmd === "pick") {
     const rows = rest.length ? JSON.parse(readFileSync(rest[0], "utf8")) : extra.rows || [];
     out(await taste.pick(Array.isArray(rows) ? rows : rows.rows || [], { run: opts.run || extra.run || null, log: (s) => console.error(s) }));

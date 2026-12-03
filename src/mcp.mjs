@@ -107,7 +107,7 @@ export function server({ library, curate = false, log = () => {}, clipBase = nul
     }
     if (name === "taste_add") return [text(await t.add(a.sites || [], { log }))];
     if (name === "taste_edit") return [text(await t.edit(a.edits || [], { log }))];
-    if (name === "taste_inbox") return [text(t.inbox(a.candidates || [], { project: a.project || null }))];
+    if (name === "taste_inbox") return [text(await t.inbox(a.candidates || [], { project: a.project || null }))];
     if (name === "taste_export") {
       const r = t.export(a);
       return [text({ refs: r.refs, skipped: r.skipped }), text(r.board)];

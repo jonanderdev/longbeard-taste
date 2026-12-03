@@ -78,8 +78,12 @@ const REVIEW = [
   ["a bakery site with hand-drawn type", "portrait"],
   ["a museum page with a black grid", "landscape"],
   ["a festival poster in neon", "portrait"],
-  ["a quiet hotel site in beige", "square"],
+  // Its thumbnail is someone else's: no local picture, its shape measured when it came in.
+  ["a quiet hotel site in beige", "landscape", { remote: true }],
 ];
+// Where the fixture's remote thumbnails live; the UI harness serves them.
+export const REMOTE = "https://thumbs.example.org/";
+export const remoteThumb = () => png(...SHAPES.landscape, COLOURS[3]);
 
 const pad = (n) => String(n).padStart(4, "0");
 const day = (i) => `2026-11-${String(28 - (i % 27)).padStart(2, "0")}`;
@@ -125,14 +129,16 @@ export function makeLibrary(dir, { clips = true } = {}) {
     };
     cards.set(id, derive(c));
   }
-  for (const [why, shape] of REVIEW) {
+  for (const [why, shape, x = {}] of REVIEW) {
     const id = pad(++n);
-    picture(id, shape, COLOURS[n % COLOURS.length]);
+    const [w, h] = SHAPES[shape];
+    const remote = x.remote ? { thumb: `${REMOTE}${id}.png`, q: Math.round((h / w) * 1e4) / 1e4 } : {};
+    if (!x.remote) picture(id, shape, COLOURS[n % COLOURS.length]);
     shapes[id] = shape;
     const c = {
       id, key: `fx${id}`.padEnd(12, "0"), status: "review", mine: null,
       proposed: { board: { why, tags: [], categories: [], by: "search" } },
-      source: { pins: [], link: `https://finds.example.org/${id}`, candidate: { title: why, from: "Example Finds", link: `https://finds.example.org/${id}`, site: `https://review-${id}.example.org`, why: "close to the starred heroes", kind: "site", project: "Sample project" } },
+      source: { pins: [], link: `https://finds.example.org/${id}`, candidate: { title: why, from: "Example Finds", link: `https://finds.example.org/${id}`, site: `https://review-${id}.example.org`, why: "close to the starred heroes", kind: "site", project: "Sample project", ...remote } },
       dates: { added: day(n) },
     };
     cards.set(id, derive(c));

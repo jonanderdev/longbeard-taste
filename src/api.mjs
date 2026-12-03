@@ -27,7 +27,7 @@ import { loadLibrary, saveLibrary } from "./library.mjs";
 import { derive, fieldOf, inLibrary, needsParts, partsOf, tagsOf, unsureOf } from "./cards.mjs";
 import { applyEdits } from "./edits.mjs";
 import { addSites, captureWithLongBeard } from "./sites.mjs";
-import { addCandidates, bringIn, knownLinks } from "./inbox.mjs";
+import { addCandidates, bringIn, knownLinks, measureFinds } from "./inbox.mjs";
 import { collect as collectNew } from "./collect.mjs";
 import { cropParts, isPick, pickSites } from "./picks.mjs";
 import { runReport, saveThumbs } from "./report.mjs";
@@ -455,12 +455,22 @@ export function open(dir) {
 
     // Candidates found elsewhere, for the owner to like or no in the dashboard's To review:
     // [{ link, thumb, image?, title?, from?, site?, kind?, part?, why? }]. A link the library
-    // already has, or one they said no to, is skipped.
-    inbox(rows, { project = null } = {}) {
+    // already has, or one they said no to, is skipped. Each new find's thumbnail is measured, so
+    // its place holds in To review before it loads.
+    async inbox(rows, { project = null, fetchImpl } = {}) {
       const r = addCandidates(lib, rows, { project });
+      if (r.added.length) await measureFinds(lib, r.added, { fetchImpl });
       saveLibrary(lib);
       const waiting = all().filter((c) => c.status === "review").length;
       return { ...r, waiting };
+    },
+
+    // Measure every find still showing its found thumbnail whose shape is not known yet (finds from
+    // before they were measured on the way in). Safe to run again: it skips the measured ones.
+    async shapes({ fetchImpl } = {}) {
+      const r = await measureFinds(lib, null, { fetchImpl });
+      if (r.measured.length) saveLibrary(lib);
+      return r;
     },
 
     // New work from the sources that allow it (feeds, sitemaps, public social feeds), as candidates
