@@ -18,6 +18,9 @@ Read every slice before writing its row.
   Write a word that belongs to two fields as `field:word`: ui, collage, none, mono, duotone,
   bold, editorial (`type:mono`, `mood:editorial`). Leave none out. Example:
   `photo serif weight:bold split muted grain large · poster film mood:editorial red airy portrait`
+  A recorded page transition (a clip of the click from one page to the next) also takes
+  `page-transition` and the move it makes, from the about layer's `transition`: mask slats
+  curtain zoom webgl type-led slide fade (one or two), and `motion:ui` in the look.
 - **categories**: 1–3, primary first, separated by ` · `, from HERO LAYOUT TYPE COLOUR IMAGERY
   ILLUSTRATION EFFECTS MOTION APP DATA NAV COMPONENTS EDITORIAL BRAND: what a designer would
   come to this card for. Movie posters are usually IMAGERY · TYPE; logos BRAND.
