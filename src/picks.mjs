@@ -6,8 +6,8 @@
 // A pick is an active card with source.site (captured full page, like any added site) and
 // source.picked = { from, link, signal, why, run, date }. It has no mine: its why, tags and parts
 // are proposals until the owner keeps it (mine is then theirs) or removes it (status "removed",
-// kept, never offered again). Its other states sit beside it: source.states = { phone, menu,
-// scroll }, file names in pictures/ and motion/.
+// kept, never offered again). Its other states, only those worth keeping, sit beside it:
+// source.states = { phone?, menu?, entry?, scroll? }, file names in pictures/ and motion/.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
@@ -50,17 +50,27 @@ export function sameScreen(a, b) {
   return x.equals(y) || Math.abs(x.length - y.length) / Math.max(x.length, y.length) < 0.005;
 }
 
-// Frames → a small looping MP4 (ffmpeg), the way the library keeps its clips.
-export function framesToClip(dir, file) {
+// An entry animation, from frames taken as the page arrives: the frames up to its last change
+// (and a beat after), or null when the screen barely moves, so a still page keeps no clip.
+export function entryFrames(dir) {
+  const frames = existsSync(dir) ? readdirSync(dir).filter((f) => /\.jpe?g$/i.test(f)).sort().map((f) => join(dir, f)) : [];
+  const changes = frames.map((f, i) => i > 0 && !sameScreen(frames[i - 1], f)).reduce((a, c, i) => (c ? [...a, i] : a), []);
+  if (changes.length < 3) return null;
+  return frames.slice(0, Math.min(frames.length, changes.at(-1) + 4));
+}
+
+// Frames → a small looping MP4 (ffmpeg), the way the library keeps its clips. fps is how fast
+// they were taken, so the clip plays at the speed the page moved.
+export function framesToClip(dir, file, { fps = 4 } = {}) {
   const frames = existsSync(dir) ? readdirSync(dir).filter((f) => /\.jpe?g$/i.test(f)).sort() : [];
   if (frames.length < 2) return "no frames";
-  const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", "4", "-pattern_type", "glob", "-i", join(dir, "*.jpg"), "-movflags", "faststart", "-pix_fmt", "yuv420p", "-vf", "scale='min(1280,iw)':-2", "-c:v", "libx264", "-crf", "28", "-an", file]);
+  const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(fps), "-pattern_type", "glob", "-i", join(dir, "*.jpg"), "-movflags", "faststart", "-pix_fmt", "yuv420p", "-vf", "scale='min(1280,iw)':-2", "-c:v", "libx264", "-crf", "28", "-an", file]);
   if (r.error || r.status !== 0) return `ffmpeg: ${String(r.stderr || r.error?.message || "").trim().split("\n").pop()}`;
   return null;
 }
 
 // Rows: [{ site, link?, from, signal?, why?, title?, menu? (a CSS selector seen when looking),
-// states? (false for none) }]. shoot(url, file, how) is injectable for the tests.
+// states? (the ones worth keeping: phone, menu, entry, scroll; none when left out) }]. shoot(url, file, how) is injectable for the tests.
 export async function pickSites(library, rows, { run: runName = null, shoot = null, clip = framesToClip, now = new Date(), log = () => {} } = {}) {
   const out = { picked: [], known: [], failed: [], states: {} };
   const known = knownLinks(library);
@@ -87,34 +97,50 @@ export async function pickSites(library, rows, { run: runName = null, shoot = nu
     library.cards.set(id, derive(card));
     known.set(key, card);
     out.picked.push(id);
-    if (r.states === false) continue;
-    // The states a person meets: the page on a phone, its menu open there, a scroll through it.
+    // Only the states worth keeping, chosen by looking (the owner, 2026-12-03): a distinctive menu,
+    // motion on entry or on scroll, the page on a phone when it changes there. None by default:
+    // the full page and the part crops carry most picks.
+    const want = new Set(Array.isArray(r.states) ? r.states : []);
     const states = {};
-    const phone = join(pictures, `${id}-phone.jpg`);
-    if (!(await capture(r.site, phone, { width: 390 }))) states.phone = `${id}-phone.jpg`;
-    rmSync(join(pictures, `${id}-phone-full.jpg`), { force: true });
+    if (want.has("phone")) {
+      const phone = join(pictures, `${id}-phone.jpg`);
+      if (!(await capture(r.site, phone, { width: 390 }))) states.phone = `${id}-phone.jpg`;
+      rmSync(join(pictures, `${id}-phone-full.jpg`), { force: true });
+    }
     // Two frames, before and after the press: a press that changes nothing on screen (a gate, a
     // cookie button, the wrong button) is not a menu, and the next button is tried.
-    const menu = join(pictures, `${id}-menu.jpg`);
-    for (const sel of r.menu ? [r.menu] : MENU_BUTTONS) {
-      const two = cacheAt("picks", `${id}-menu`);
-      rmSync(two, { recursive: true, force: true });
-      const err = await capture(r.site, two, { width: 390, click: sel, frames: 2, every: 1500 });
-      const [before, after] = existsSync(two) ? readdirSync(two).filter((f) => /\.jpe?g$/i.test(f)).sort().map((f) => join(two, f)) : [];
-      const changed = !err && after && !sameScreen(before, after);
-      if (changed) copyFileSync(after, menu);
-      rmSync(two, { recursive: true, force: true });
-      if (changed) { states.menu = `${id}-menu.jpg`; break; }
+    if (want.has("menu")) {
+      const menu = join(pictures, `${id}-menu.jpg`);
+      for (const sel of r.menu ? [r.menu] : MENU_BUTTONS) {
+        const two = cacheAt("picks", `${id}-menu`);
+        rmSync(two, { recursive: true, force: true });
+        const err = await capture(r.site, two, { width: 390, click: sel, frames: 2, every: 1500 });
+        const [before, after] = existsSync(two) ? readdirSync(two).filter((f) => /\.jpe?g$/i.test(f)).sort().map((f) => join(two, f)) : [];
+        const changed = !err && after && !sameScreen(before, after);
+        if (changed) copyFileSync(after, menu);
+        rmSync(two, { recursive: true, force: true });
+        if (changed) { states.menu = `${id}-menu.jpg`; break; }
+      }
     }
-    const frames = cacheAt("picks", `${id}-scroll`);
-    rmSync(frames, { recursive: true, force: true });
-    if (!(await capture(r.site, frames, { frames: 12, every: 400, scroll: true }))) {
-      mkdirSync(motion, { recursive: true });
-      const e = clip(frames, join(motion, `${id}-scroll.mp4`));
-      if (!e) states.scroll = `${id}-scroll.mp4`;
-      else log(`${id}: no scroll clip: ${e}`);
+    // Motion: the page arriving (entry) or a scroll through it, each a short clip. An entry is
+    // taken 10 frames a second for 5 s, and kept only when the page really moves, cut where it stops.
+    for (const k of ["entry", "scroll"].filter((x) => want.has(x))) {
+      const frames = cacheAt("picks", `${id}-${k}`);
+      rmSync(frames, { recursive: true, force: true });
+      const how = k === "scroll" ? { frames: 12, every: 400, scroll: true } : { frames: 50, every: 100 };
+      if (!(await capture(r.site, frames, how))) {
+        if (k === "entry") {
+          const keep = entryFrames(frames);
+          if (!keep) { log(`${id}: no entry animation`); rmSync(frames, { recursive: true, force: true }); continue; }
+          for (const f of readdirSync(frames).map((f) => join(frames, f))) if (!keep.includes(f)) rmSync(f, { force: true });
+        }
+        mkdirSync(motion, { recursive: true });
+        const e = clip(frames, join(motion, `${id}-${k}.mp4`), { fps: k === "entry" ? 10 : 4 });
+        if (!e) states[k] = `${id}-${k}.mp4`;
+        else log(`${id}: no ${k} clip: ${e}`);
+      }
+      rmSync(frames, { recursive: true, force: true });
     }
-    rmSync(frames, { recursive: true, force: true });
     if (Object.keys(states).length) card.source.states = states;
     out.states[id] = Object.keys(states);
   }

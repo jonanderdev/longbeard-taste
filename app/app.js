@@ -75,7 +75,7 @@
   const partName = (p) => (p === "none" ? "No parts yet" : p);
   const editable = () => mode !== "file";
   // An Agent picked card's other states: its pictures sit in pictures/ (served) or states/ (baked).
-  const STATE_NAMES = { phone: "On a phone", menu: "Menu open", scroll: "Scrolling" };
+  const STATE_NAMES = { phone: "On a phone", menu: "Menu open", entry: "On entry", scroll: "Scrolling" };
   const stateSrc = (file) => (mode === "local" ? `pictures/${encodeURIComponent(file.replace(/\.\w+$/, ""))}` : `states/${encodeURIComponent(file)}`);
   const picOf = (r, big) => (r.pic ? r.pic : mode === "cloud" ? thumbs[r.id] || "" : r.thumb ? (big && r.big) || r.thumb : mode === "static" || mode === "file" ? "" : `pictures/${encodeURIComponent(r.id)}`);
 

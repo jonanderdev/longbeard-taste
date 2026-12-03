@@ -443,8 +443,8 @@ export function open(dir) {
       return { screened: Object.keys(seen).length };
     },
 
-    // Agent picked: live sites straight into the library, marked, each with its phone view, its
-    // menu open and a scroll clip. Only for finds with a public signal that fit the owner's taste.
+    // Agent picked: live sites straight into the library, marked, each with only the states
+    // worth keeping (phone, menu open, entry or scroll clip; none by default). Only for finds with a public signal that fit the owner's taste.
     async pick(rows, { run = null, shoot, clip, log } = {}) {
       const r = await pickSites(lib, rows, { run, shoot, clip, log });
       const lb = r.picked.length && !shoot ? locate() : null;
