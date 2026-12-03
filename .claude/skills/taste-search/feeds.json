@@ -7,6 +7,9 @@
   { "name": "Internet Gems", "type": "rss", "url": "https://www.ilovecreatives.com/internet-gem-websites?format=rss", "site": "description", "signal": "editor", "checked": "2026-12-02" },
   { "name": "Codrops", "type": "rss", "url": "https://tympanus.net/codrops/feed/", "page": true, "signal": "editor", "checked": "2026-12-02" },
   { "name": "Recent", "type": "sitemap", "url": "https://recent.design/sitemap.xml", "match": "/i/", "page": true, "site": "page", "signal": "editor", "limit": 15, "pace": 1000, "checked": "2026-12-02" },
+  { "name": "Footer Design", "type": "sitemap", "url": "https://www.footer.design/sitemap.xml", "match": "/sites/", "page": true, "site": "page", "signal": "editor", "part": "footer", "not": ["footr.substack.com"], "limit": 10, "pace": 1000, "checked": "2026-12-02" },
+  { "name": "Supahero", "type": "links", "url": "https://supahero.io/", "match": "/hero/", "page": true, "site": "page", "signal": "editor", "part": "hero", "not": ["screensdesign.com"], "limit": 10, "pace": 1000, "checked": "2026-12-02" },
+  { "name": "404s", "type": "sitemap", "url": "https://404s.design/sitemap.xml", "match": "/sites/", "page": true, "site": "page", "signal": "editor", "limit": 10, "pace": 1000, "checked": "2026-12-02", "note": "the site is the page's 404 address: the find is that page" },
   { "name": "Minimal Gallery", "type": "rss", "url": "https://minimal.gallery/feed/", "site": "image", "signal": "editor", "checked": "2026-12-02", "note": "answered with a bot check on 2026-12-02: collect skips it until it answers" }
  ]
 }

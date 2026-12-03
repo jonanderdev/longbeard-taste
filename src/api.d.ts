@@ -124,6 +124,8 @@ export interface Taste {
   /** Agent picked: live sites straight into the library, marked, with phone, menu-open and scroll states. Only finds with a public signal that fit. */
   pick(rows: { site: string; link?: string; from?: string; signal?: Signal; why?: string; title?: string; menu?: string; states?: false }[], opts?: { run?: string }): Promise<{ picked: string[]; known: string[]; failed: string[]; states: Record<string, string[]>; cards: Ref[] }>;
   /** A run's picks and To review finds as pictures: an HTML page (pictures inside) and Markdown for the PR. */
+  /** Cut the parts a picked page is good at from its full page (top and bottom in percent); one card, several parts. */
+  crops(rows: { id: string; part: string; top: number; bottom: number }[]): { cropped: Record<string, string[]>; problems: string[]; cards: Ref[] };
   report(opts: { run: string; dir: string; url?: (file: string) => string }): Promise<{ html: string; markdown: string | null; picks: number }>;
   /** The owner's edits, as the dashboard makes them (schema/taste-edits.schema.json). Only on their word. */
   edit(edits: object[]): Promise<{ edited: string[]; skipped: string[]; warnings: string[]; added?: string[]; failed?: string[]; brought_in?: string[]; not_brought_in?: string[] }>;
@@ -132,8 +134,8 @@ export interface Taste {
 }
 
 export type Signal = { type: "award" | "score" | "editor" | "likes" | "studio"; score?: number; design?: number; likes?: number; reposts?: number; top?: boolean };
-export type Source = { name: string; type: "rss" | "sitemap"; url: string; match?: string; page?: boolean; site?: "description" | "page" | "image"; signal: "award" | "score" | "editor"; min?: { score?: number; design?: number }; since?: number; limit?: number; pace?: number };
-export type Found = { link: string; site?: string; title?: string; thumb?: string; from: string; date?: string; signal: Signal; also?: string[]; strong: boolean; about?: string; by?: string };
+export type Source = { name: string; type: "rss" | "sitemap" | "links"; url: string; match?: string; part?: string; not?: string[]; page?: boolean; site?: "description" | "page" | "image"; signal: "award" | "score" | "editor"; min?: { score?: number; design?: number }; since?: number; limit?: number; pace?: number };
+export type Found = { link: string; site?: string; title?: string; thumb?: string; from: string; date?: string; signal: Signal; also?: string[]; strong: boolean; about?: string; by?: string; part?: string };
 
 /** The library in taste.config.json, or the folder given. */
 export function open(dir?: string): Taste;

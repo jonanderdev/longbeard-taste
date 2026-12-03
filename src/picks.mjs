@@ -123,3 +123,46 @@ export async function pickSites(library, rows, { run: runName = null, shoot = nu
 
 // Picks the owner has not looked at yet: no mine, not removed.
 export const isPick = (c) => !!c.source?.picked && !c.mine && c.status === "active";
+
+// The parts a page is good at, cut from its full-page picture so a card leads with them, not the
+// whole scroll: rows [{ part, top, bottom }], top and bottom in percent of the page's height (the
+// slices `look` gives carry their top). Each crop is pictures/<id>-<part>.jpg, kept in
+// source.states under the part's name, its top in source.crop_tops (saved keys are sorted, so
+// stateList in view.mjs gives the order: parts top to bottom, then phone, menu and scroll). A part named
+// again replaces its crop. Its parts join the proposed parts until the owner keeps the card.
+export function cropParts(library, id, rows, { parts: known = {}, cut = cutPicture } = {}) {
+  const c = library.cards.get(String(id));
+  if (!c) return { problems: [`${id}: no such card`] };
+  const page = join(library.dir, "pictures", `${c.id}.jpg`);
+  if (!existsSync(page)) return { problems: [`${c.id}: no full-page picture`] };
+  const problems = [], done = [];
+  const states = { ...(c.source?.states || {}) };
+  const tops = { ...(c.source?.crop_tops || {}) };
+  for (const r of rows || []) {
+    const part = String(r?.part || "").trim().toLowerCase(), top = Number(r?.top), bottom = Number(r?.bottom);
+    if (!(part in known) || part === "mobile") { problems.push(`${c.id}: ${part || "(no part)"}: not a part of a page`); continue; }
+    if (!(top >= 0 && bottom <= 100 && bottom - top >= 1)) { problems.push(`${c.id} ${part}: top and bottom in percent, 0 to 100, top above bottom`); continue; }
+    const file = `${c.id}-${part}.jpg`;
+    const err = cut(page, join(library.dir, "pictures", file), top, bottom);
+    if (err) { problems.push(`${c.id} ${part}: ${err}`); continue; }
+    states[part] = file; tops[part] = top; done.push(part);
+  }
+  if (!done.length) return { problems, cropped: [] };
+  const order = [...Object.keys(tops).filter((k) => states[k]).sort((a, b) => tops[a] - tops[b]), ...["phone", "menu", "scroll"].filter((k) => states[k])];
+  c.source = { ...c.source, states: Object.fromEntries(order.map((k) => [k, states[k]])), crop_tops: Object.fromEntries(order.filter((k) => k in tops).map((k) => [k, tops[k]])) };
+  if (!c.mine) {
+    const p = { ...(c.proposed || {}) };
+    p.parts = [...new Set([...(p.parts || []), ...done])];
+    p.parts_by ||= "look";
+    c.proposed = p;
+  }
+  library.cards.set(c.id, derive(c));
+  return { problems, cropped: done };
+}
+
+// One band of a tall picture, full width (at most 1440 px), as a JPEG. → null, or why it failed.
+export function cutPicture(src, dest, top, bottom) {
+  const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", src, "-frames:v", "1", "-vf", `scale='min(1440,iw)':-2,crop=iw:trunc(ih*${(bottom - top) / 100}/2)*2:0:trunc(ih*${top / 100})`, "-q:v", "3", dest]);
+  if (r.error || r.status !== 0 || !existsSync(dest)) return `ffmpeg: ${String(r.stderr || r.error?.message || "").trim().split("\n").pop() || "no picture"}`;
+  return null;
+}

@@ -24,6 +24,9 @@ of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the chan
   Add websites opens a drawer; Switch library, Open a file and Export edits are in the ··· menu
   (on a phone, the menu also holds Add websites, Export and Sort).
 - The bars step aside as you scroll down and come back as you scroll up.
+- A picked site leads with the parts it is good at: `crops` cuts them from its full page (a hero,
+  a gallery, a post, a footer), one card per site, kept in `source.states` by part and shown before
+  the phone, menu and scroll views. The report leads with the first one.
 
 ## 0.6.1 — 2026-12-02
 

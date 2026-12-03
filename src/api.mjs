@@ -29,7 +29,7 @@ import { applyEdits } from "./edits.mjs";
 import { addSites, captureWithLongBeard } from "./sites.mjs";
 import { addCandidates, bringIn, knownLinks } from "./inbox.mjs";
 import { collect as collectNew } from "./collect.mjs";
-import { isPick, pickSites } from "./picks.mjs";
+import { cropParts, isPick, pickSites } from "./picks.mjs";
 import { runReport, saveThumbs } from "./report.mjs";
 import { siteKey } from "./sites.mjs";
 import { exportSlice, matches } from "./export.mjs";
@@ -451,6 +451,21 @@ export function open(dir) {
       if (lb?.dir) measureCards(r.picked.map((id) => lib.cards.get(id)), lb, { log });
       saveLibrary(lib);
       return { ...r, cards: r.picked.map((id) => refOf(lib.cards.get(id))) };
+    },
+
+    // The parts a picked page is good at, cut from its full page: rows [{ id, part, top, bottom }],
+    // top and bottom in percent of the page (look's slices give their top).
+    crops(rows = []) {
+      const byId = new Map();
+      for (const r of rows) byId.set(String(r?.id), [...(byId.get(String(r?.id)) || []), r]);
+      const out = { cropped: {}, problems: [] };
+      for (const [id, rs] of byId) {
+        const r = cropParts(lib, id, rs, { parts: PARTS });
+        if (r.cropped?.length) out.cropped[id] = r.cropped;
+        out.problems.push(...r.problems);
+      }
+      if (Object.keys(out.cropped).length) saveLibrary(lib);
+      return { ...out, cards: Object.keys(out.cropped).map((id) => refOf(lib.cards.get(id))) };
     },
 
     // A run's picks (and its To review finds) as pictures: an HTML page, and Markdown for the PR.
