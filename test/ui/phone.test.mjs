@@ -92,4 +92,27 @@ describe("phone feedback", { skip, timeout: 300000 }, () => {
     assert.deepEqual(page.errors, []);
     await page.context().close();
   });
+  test("a phone's sheet closes when dragged down by its handle, and goes back after a short drag", async () => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+    const page = await open(browser, local.url, { context });
+    await settled(page);
+    const cdp = await context.newCDPSession(page);
+    const drag = async (dy) => {
+      const b = await page.locator(".drawer .grip").boundingBox();
+      const x = Math.round(b.x + b.width / 2), y = Math.round(b.y + b.height / 2);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      for (let i = 1; i <= 6; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + (dy * i) / 6 }] }); await page.waitForTimeout(40); }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.waitForTimeout(400);
+    };
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page.waitForSelector(".drawer.menu");
+    await drag(30);
+    assert.ok(await page.$(".drawer.menu"), "a short drag leaves it open");
+    assert.equal(await page.$eval(".drawer.menu", (el) => el.style.transform), "");
+    await drag(200);
+    await page.waitForSelector(".drawer.menu", { state: "detached", timeout: 3000 });
+    assert.deepEqual(page.errors, []);
+    await context.close();
+  });
 });

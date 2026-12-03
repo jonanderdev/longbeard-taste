@@ -29,10 +29,12 @@ function Drawer({ title, onClose, foot, children, cls }) {
     if (e.shiftKey && (document.activeElement === first || document.activeElement === ref.current)) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   };
+  const drag = useSheetDrag(ref, onClose);
   return html`<div class="layer">
     <div class="shade" onClick=${onClose}></div>
     <section class=${cx("drawer", cls)} role="dialog" aria-modal="true" aria-labelledby=${id} tabindex="-1" ref=${ref} onKeyDown=${key}>
-      <div class="drawer-head">
+      <div class="grip" aria-hidden="true" ...${drag}></div>
+      <div class="drawer-head" ...${drag}>
         <h2 id=${id}>${title}</h2>
         <button class="round float" aria-label="Close" onClick=${onClose}><${Icon} name="close" /></button>
       </div>
@@ -42,6 +44,34 @@ function Drawer({ title, onClose, foot, children, cls }) {
   </div>`;
 }
 const closePanel = () => { S.panel = null; changed(); };
+
+// A phone's sheet follows a finger down from its handle or its head; let go past 80px (or with a
+// flick) and it closes, else it goes back. A button in the head still takes its press.
+function useSheetDrag(ref, onClose) {
+  const at = useRef(null);
+  const set = (y, ease) => { const el = ref.current; if (!el) return; el.style.transition = ease ? "transform 220ms cubic-bezier(.2,.7,.2,1)" : "none"; el.style.transform = y ? `translateY(${y}px)` : ""; };
+  return {
+    onPointerDown: (e) => {
+      if (!window.matchMedia(PHONE).matches || e.button > 0 || e.target.closest("button")) return;
+      at.current = { y: e.clientY, t: performance.now(), dy: 0 };
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    },
+    onPointerMove: (e) => {
+      if (!at.current) return;
+      at.current.dy = Math.max(0, e.clientY - at.current.y);
+      set(at.current.dy, false);
+    },
+    onPointerUp: () => {
+      const a = at.current;
+      at.current = null;
+      if (!a) return;
+      const fast = a.dy / Math.max(1, performance.now() - a.t) > 0.6;
+      if (a.dy > 80 || (fast && a.dy > 20)) { set(ref.current?.offsetHeight || 600, true); setTimeout(onClose, 200); }
+      else set(0, true);
+    },
+    onPointerCancel: () => { at.current = null; set(0, true); },
+  };
+}
 
 // A press that asks first: the first press says what will happen, the second does it. Any change
 // to what it acts on (another selection) starts over.
