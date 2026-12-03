@@ -86,7 +86,7 @@ header.top{background:var(--bg);padding-top:env(safe-area-inset-top,0px)}
 .strip::-webkit-scrollbar{display:none}
 .strip .pill{flex:none}
 /* The pills go under a soft shadow that ends in a hairline, both the pills' height (never past them) */
-.strip-wrap .edge{position:absolute;top:50%;right:0;height:34px;transform:translateY(-50%);width:24px;pointer-events:none;background:linear-gradient(to right,rgba(0,0,0,0),rgba(0,0,0,.08) 60%,rgba(0,0,0,.2));box-shadow:inset -1px 0 0 color-mix(in srgb,var(--ink) 30%,transparent);opacity:0}
+.strip-wrap .edge{position:absolute;top:50%;right:0;height:34px;transform:translateY(-50%);width:24px;pointer-events:none;background:linear-gradient(to right,rgba(0,0,0,0),rgba(0,0,0,.08) 60%,rgba(0,0,0,.2));box-shadow:inset -1px 0 0 rgba(0,0,0,.32);opacity:0}
 .strip-wrap[data-more] .edge{opacity:1}
 .row .divider{flex:none;width:1px;height:18px;background:var(--line)}
 .strip .divider{height:20px}
@@ -406,6 +406,18 @@ body:has(.selbar:not([hidden])) .savebar{bottom:calc(max(20px,env(safe-area-inse
   .top.phone .search{height:44px}
   .mat-bar{display:none}
   .mat .view{padding-top:16px}
+  .pill.small{height:34px;padding:0 12px}
+  .addtag input,.select-field select{height:40px}
+  .select-field .icon{top:12px}
+  .pill.tag .x,.drawer .chips > span.pill .x{width:32px;height:32px}
+  .link{padding:9px 0}
   /* iPhone zooms into a field whose text is under 16px: every field is 16 or more on a phone */
   .search input,.addtag input,.panel .input,.panel input,.drawer input,.drawer .field-box,.drawer textarea.copy,.sort select,.select-field select{font-size:16px}
 }
+
+/* The menu icon: two lines, the lower shorter and to the right, crossing into an × while open */
+.icon .l1,.icon .l2{transform-box:view-box;transform-origin:12px 12px;transition:transform var(--t-rise)}
+.icon .l1{transform:translateY(-3.5px)}
+.icon .l2{transform:translate(3.2px,3.5px) scaleX(.6)}
+[aria-expanded="true"] > .icon .l1{transform:rotate(45deg)}
+[aria-expanded="true"] > .icon .l2{transform:rotate(-45deg)}
