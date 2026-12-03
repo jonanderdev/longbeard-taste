@@ -90,6 +90,18 @@ export const ABOUT = {
   // What the picture shows.
   // What the picture shows. Not "subject": that word is the product's own world, in design-direction.
   shows: words("portrait close-crop landscape still-life classical-art cutout type-only"),
+  // A page transition, recorded from the live site: page-transition, then the move it makes.
+  transition: {
+    "page-transition": "a recorded move from one page to the next",
+    mask: "the new page shows through a shape that grows or wipes (clip, circle, blob)",
+    slats: "bands or tiles cover or uncover the page one after another",
+    curtain: "a solid panel slides over the old page, then off the new one",
+    zoom: "a picture or the page scales up into the next page",
+    webgl: "drawn in WebGL: distortion, dissolve, 3D",
+    "type-led": "the words lead: letters slide, split or stay as the page changes",
+    slide: "one page slides away as the next slides in, both whole",
+    fade: "a plain cross-fade or fade through a colour",
+  },
 };
 // Every look field; the first eight are required in every row, and are the old row's columns in order.
 export const FIELDS = Object.keys(VOCABULARY);
