@@ -53,22 +53,25 @@ function FilterRow() {
   const phone = useMedia(PHONE);
   const ready = S.phase === "ready";
   const n = useMemo(() => (ready ? rowCounts() : S.row.map(() => 0)), [S.rows, S.F, S.row, ready, S.selected.size]);
+  const ons = ready ? filtersPicked() : [];
   const strip = useRef(null);
-  const more = useMoreRight(strip, [phone, ready, S.row, n.join()]);
+  const more = useMoreRight(strip, [phone, ready, S.row, n.join(), ons.length]);
   const pick = (p) => setFilter({ row: samePill(p, S.F.row) ? null : { key: p.key, value: p.value } });
   const filters = () => { S.panel = S.panel === "filters" ? null : "filters"; changed(); };
   return html`<div class=${cx("row", phone && "phone")} aria-label="Filters" role="toolbar">
     <div class="strip-wrap" data-more=${more || null}>
       <div class="strip" ref=${strip}>
-        <${RowPill} on=${!S.F.row} label="All" onClick=${() => setFilter({ row: null })} />
+        <${RowPill} on=${!S.F.row && !ons.length} label="All" onClick=${() => (ons.length ? clearFilters() : setFilter({ row: null }))} />
+        ${ons.map((o) => html`<button class="pill on picked" key=${`${o.key}:${o.v}`} aria-label=${`Take off ${o.label}`} onClick=${o.off}><span>${o.label}</span><${Icon} name="close" size=${14} /></button>`)}
+        ${ons.length > 0 && html`<span class="divider" aria-hidden="true"></span>`}
         ${S.row.map((p, i) => html`<${RowPill} key=${`${p.key}:${p.value}`} on=${samePill(p, S.F.row)} label=${p.label} n=${phone ? 0 : n[i]} onClick=${() => pick(p)} />`)}
         <span class="divider" aria-hidden="true"></span>
       </div>
       <span class="edge" aria-hidden="true"></span>
     </div>
     ${phone
-      ? html`<button class="round outline" aria-label="More filters" aria-expanded=${S.panel === "filters"} onClick=${filters}><${Icon} name="filter" /></button>`
-      : html`<button class="pill outline" aria-expanded=${S.panel === "filters"} onClick=${filters}><${Icon} name="more" /><span>More filters</span></button>
+      ? html`<button class="round outline" aria-label=${ons.length ? `More filters, ${ons.length} on` : "More filters"} aria-expanded=${S.panel === "filters"} onClick=${filters}><${Icon} name="filter" />${ons.length > 0 && html`<span class="dot" aria-hidden="true">${ons.length}</span>`}</button>`
+      : html`<button class="pill outline" aria-expanded=${S.panel === "filters"} onClick=${filters}><${Icon} name="more" /><span>More filters</span>${ons.length > 0 && html`<span class="n">${ons.length} on</span>`}</button>
         <span class="space" aria-hidden="true"></span>
         <span class="divider" aria-hidden="true"></span>
         <${Columns} />

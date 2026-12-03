@@ -1,0 +1,67 @@
+// Feedback from the owner's phone: bigger targets, the filters picked in More filters seen on the row,
+// Back kept at the top of a card's page.
+import test, { after, before, describe } from "node:test";
+import assert from "node:assert/strict";
+import { fixture, open, playwright, serveDashboard, settled } from "./harness.mjs";
+
+const pw = playwright();
+const skip = pw ? false : "Playwright is not installed here";
+const PHONE = { width: 390, height: 844 };
+
+describe("phone feedback", { skip, timeout: 300000 }, () => {
+  let browser, local;
+  before(async () => {
+    fixture();
+    browser = await pw.chromium.launch();
+    local = await serveDashboard();
+  });
+  after(async () => { local?.stop(); await browser?.close(); });
+
+  test("on a phone, the row's buttons and the menu are at least 44 wide and 40 high", async () => {
+    const page = await open(browser, local.url, PHONE);
+    await settled(page);
+    for (const name of ["More filters", "More"]) {
+      const b = await page.getByRole("button", { name, exact: true }).boundingBox();
+      assert.ok(b.width >= 44 && b.height >= 44, `${name}: ${b.width}x${b.height}`);
+    }
+    const pill = await page.locator(".strip .pill").first().boundingBox();
+    assert.ok(pill.height >= 40, `pill ${pill.height}`);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+
+  test("a filter picked in More filters shows on the row, and its × takes it off", async () => {
+    const page = await open(browser, local.url, PHONE);
+    await settled(page);
+    const all = await page.locator(".brick").count();
+    await page.getByRole("button", { name: "More filters", exact: true }).click();
+    const first = page.locator(".drawer .group:not(.yours) .chips .fp .w").first();
+    const label = (await first.locator("span").first().textContent()).trim();
+    await first.click();
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".drawer", { state: "detached" });
+    const on = page.getByRole("button", { name: `Take off ${label}`, exact: true });
+    assert.equal(await on.isVisible(), true, "the picked filter is on the row");
+    assert.match(await page.getByRole("button", { name: /^More filters, 1 on$/ }).textContent(), /1/);
+    assert.ok((await page.locator(".brick").count()) < all);
+    await on.click();
+    assert.equal(await on.count(), 0);
+    assert.equal(await page.locator(".brick").count(), all);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+
+  test("on a phone, a card's page keeps Back at the top as you scroll", async () => {
+    const page = await open(browser, `${local.url}#card/0001`, PHONE);
+    await page.waitForSelector(".card-page[data-id='0001']");
+    await page.mouse.wheel(0, 1500);
+    await page.waitForTimeout(500);
+    const back = page.getByRole("button", { name: "Back to the wall", exact: true });
+    const b = await back.boundingBox();
+    assert.ok(b && b.y >= 0 && b.y < 80, `Back at ${b?.y}`);
+    await back.click();
+    await page.waitForSelector(".card-page", { state: "detached", timeout: 5000 });
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+});

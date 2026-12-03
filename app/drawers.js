@@ -183,3 +183,15 @@ function EditsExported() {
     ${!window.TASTE_BAKED && html`<div><button class=${cx("pill", sure ? "black" : "outline")} onClick=${clear}>${sure ? "Press again to clear them" : "They are in my library: clear them"}</button></div>`}
   <//>`;
 }
+
+// The filters picked in More filters (not the row's pill, not Parts or Colour, which show under the
+// row), each with a name and a way off: the row shows them so they are seen without opening it.
+function filtersPicked() {
+  const F = S.F, out = [];
+  if (F.show) out.push({ key: "show", v: F.show, label: SHOW.find(([k]) => k === F.show)?.[1] || cap(F.show), off: () => setFilter({ show: null }) });
+  for (const f of FACETS) {
+    if (f.many) for (const t of F.tags) out.push({ key: "tag", v: t, label: t, off: () => { const tags = new Set(S.F.tags); tags.delete(t); setFilter({ tags }); } });
+    else if (F[f.key] != null) out.push({ key: f.key, v: F[f.key], label: f.name ? f.name(F[f.key]) : cap(F[f.key]), off: () => setFilter({ [f.key]: null }) });
+  }
+  return out;
+}

@@ -47,7 +47,9 @@ function TopBar({ list, counts: n }) {
   </span>`;
   if (phone) return html`<header class="top phone">
     <div class="bar">
-      <a class="logo" href="#" aria-label="Taste"><${Mark} /></a>
+      ${S.card != null
+        ? html`<button class="round chip back" aria-label="Back to the wall" onClick=${goWall}><${Icon} name="back" /></button>`
+        : html`<a class="logo" href="#" aria-label="Taste"><${Mark} /></a>`}
       <${Search} phone />
       ${menu}
     </div>
@@ -94,7 +96,9 @@ function useBarsAway() {
 // The top bar and the filter row, as one block that sticks to the top.
 // On a card's page, the top bar alone.
 function Bars({ list, counts, card }) {
-  const away = useBarsAway();
+  const phone = useMedia(PHONE);
+  // On a phone, a card's page keeps its bars: Back is in them.
+  const away = useBarsAway() && !(card && phone);
   return html`<div class="bars" data-away=${away || null}>
     <${TopBar} list=${list} counts=${counts} />
     ${!card && html`<${FilterRow} />`}

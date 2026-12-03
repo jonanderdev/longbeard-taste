@@ -141,7 +141,7 @@ describe("the filter row, columns, bars and the brick's caption", { skip, timeou
   });
 
   test("the bars: under them the count line; away past 220px down, back on any scroll up; put with reduced motion", async () => {
-    for (const [width, height, above] of [[1440, 900, 122], [390, 844, 150]]) {
+    for (const [width, height, above] of [[1440, 900, 122], [390, 844, 164]]) {
       const page = await open(browser, local.url, { width, height });
       await settled(page);
       assert.equal(await page.$eval(".bars", (el) => el.getBoundingClientRect().height), above);
