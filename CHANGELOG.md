@@ -8,7 +8,7 @@ of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the chan
 - The dashboard is redrawn as a wall: your pictures at their own shape, edge to edge in columns
   (two, three or four, your pick; five on a very wide screen; two on a phone), each on the same
   warm grey. A card with part crops leads with its hero (or its first part); a page taller than
-  2:1 shows its top. Light and dark follow the system.
+  2:1 shows its top. Light and dark follow the system, or pick one under Theme in the ··· menu.
 - The side rail and the quick finds are gone. A filter row holds the kinds and parts used most;
   More filters has the rest (Show, Kind, Format, Layout, Type style, Light or dark, Shape,
   Density, Led by, Project, Tags) and pins any of them to your own row, which you can reorder or

@@ -26,7 +26,7 @@ the API, the MCP tools and the commands do not change.
   like this below.
 - Panels: More filters, Edit several and Add websites are one drawer shape on desktop, a bottom
   sheet on a phone. Export stays one press: it downloads what the wall shows.
-- Light and dark follow the system.
+- Light and dark follow the system, or a Theme switch in the "···" menu (System, Light, Dark).
 
 ## User stories
 
@@ -62,7 +62,7 @@ the API, the MCP tools and the commands do not change.
 30. As the owner, Export downloads what the wall shows (all, or the filtered view), as today, with a toast saying how many.
 31. As the owner, an empty library, a load in progress and a failed load each show one serif line, one sentence and one pill, as drawn.
 32. As the owner, a library opened from a file can be read and exported, and every edit control says it cannot be edited.
-33. As the owner, the whole app follows my system's light or dark setting, with the colours in DESIGN.md.
+33. As the owner, the whole app follows my system's light or dark setting, with the colours in DESIGN.md, unless I pick Light or Dark under Theme in the "···" menu (kept in this browser; added 2026-12-03).
 34. As the owner on a phone, the page is the wall: search and "···" on top, tabs, the row, then two columns; the card page is picture, panel, More like this.
 35. As a keyboard user, every control is reachable, shows a 2px focus ring, and Esc closes a drawer or leaves a card page.
 
@@ -87,7 +87,6 @@ the API, the MCP tools and the commands do not change.
 ## Out of scope
 
 - Any change to the library format, the API, the MCP tools, sync, tagging or collect.
-- A light/dark toggle.
 - Motion beyond DESIGN.md's tokens.
 - The release itself (0.7.0) and moving the site to it: done after the owner has looked at the merged build.
 

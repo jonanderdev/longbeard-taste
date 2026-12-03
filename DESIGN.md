@@ -198,7 +198,7 @@ Contrast (scripts/contrast.mjs, at AA):
 - Edit several: a 440 drawer from the right over a shaded wall (black at 18%). Star all / Unstar all; tags with how many carry each (k/n), × takes one off all; Add a tag to all; parts as small pills, on (all), dashed ink outline (some), rest (none); projects; Keep them for new, picked or to-review cards; Remove N from library at the foot, asking twice.
 - Round button: a 32 floating circle (color/float at 95%, shadow/float) for previous, next and close.
 - Select field: a label above an outline pill with a chevron (Layout, Type, Sort).
-- Menu ("···"): an icon-only outline pill at the end of the top bar (desktop) or the round button top right (phone). Desktop: a 240 float card under it (radius/search, shadow/float, hairline) with Switch library (chevron), Open a file, Export edits (count; only when there are edits). Phone: a bottom sheet with Add websites, Export, Sort, Switch library, Open a file, Export edits; the row's More filters then takes the filter icon.
+- Menu ("···"): an icon-only outline pill at the end of the top bar (desktop) or the round button top right (phone). Desktop: a 272 float card under it (radius/search, shadow/float, hairline) with Switch library (chevron), Open a file, Export edits (count; only when there are edits), Theme (System, Light, Dark as three segments, drawn like the columns switch). Phone: a bottom sheet with Add websites, Export, Sort, Switch library, Open a file, Export edits, Theme; the row's More filters then takes the filter icon.
 - Save bar (local only): drawn like the selection bar: "3 changes, not saved", Discard (bar pill), Save (on-ink pill). Stacks above the selection bar when both show.
 - More filters: the same 440 drawer as Edit several. Your row first (the pinned pills with ×, drag to reorder, Reset row), then Show, Format, Layout, Type style, Light or dark, Shape, Density, Led by, Project, Tags, each pills with counts; a hovered pill shows + to pin it. Foot: count, Clear, Show N.
 - Add websites: the same drawer. Addresses one per line (a why after a tab), a Why for all, a muted line on what happens next in this mode, a black Add N sites.
@@ -208,7 +208,7 @@ Contrast (scripts/contrast.mjs, at AA):
 - Card page: split. Left, the picture on a large mat (sticky on desktop). Right, the name, where it is from, actions, then Why, Tags, Parts, Layout / Type / Move, Projects, Measured. Then More like this as a wall. On a phone, picture first, panel below.
 - Card page scroll: the whole page scrolls as one. The bars step aside on scroll down and return on scroll up, as on the library. On desktop the picture's mat stays pinned under the bars while the panel scrolls beside it, and lets go when the panel ends; More like this follows at full width. On a phone nothing is pinned: picture, panel, then More like this. There is no bottom bar.
 - Filter pills show their count; a pinned filter with no cards yet shows none.
-- Mark: a vector in color/ink, so it turns light in dark mode.
+- Mark: logo.svg as drawn, a white sticker (face and 2px edge) under the black drawing, in both themes.
 - Icons: one drawn set, 24 grid, 1.8 stroke, round caps and joins; filled for star and play. No text glyphs as icons.
 
 ## Motion
@@ -233,10 +233,12 @@ Contrast (scripts/contrast.mjs, at AA):
 - Finish: none. A shadow only on floating things: `box-shadow: 0 1px 3px rgba(0,0,0,.1)` on circles, `0 10px 30px rgba(0,0,0,.22)` on the selection bar.
 
 ## Still to supply
-- Dark mode: the Figma Dark mode is its first full drawing; never seen in a browser yet — assumed. The build shows it.
+- Dark mode: the owner has seen it in the browser (2026-12-03, on the preview of the build).
 - Figma type: Inter stands in for Inter Tight in the Figma file (not installed there) — stand-in. Switching the text styles' face replaces it everywhere.
 
 ## Decisions
+
+- 2026-12-03 (owner, from the phone preview): a Theme switch in the ··· menu (System by default); the mark keeps its white sticker in dark; on a phone, round buttons 44, pills 40, fields 16px (no zoom on focus), the selection bar shows the number alone with 38 buttons; filters picked in More filters show on the row with ×; a card's page keeps Back in the phone's top bar; filter icon = two sliders.
 - 2026-12-02: the Wall direction, its type and colours as first built — Jon's pick.
 - 2026-12-02: plain wall with the 2px overscan and inner hairline, not a light mat around each picture — keeps pictures at full size; the mat variant stays in Explorations.
 - 2026-12-02: placeholders use color/muted, not a lighter grey — the lighter one read at 3.2:1.
