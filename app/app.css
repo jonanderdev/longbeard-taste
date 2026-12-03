@@ -278,7 +278,15 @@ body:has(.selbar:not([hidden])) .savebar{bottom:calc(max(20px,env(safe-area-inse
   .selbar .gap{display:none}
   .savebar{left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom,0px));transform:none;max-width:none;justify-content:space-between}
   .savebar .gap{flex:1 1 0}
-  body:has(.selbar:not([hidden])) .savebar{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 46px)}
+  body:has(.selbar:not([hidden])) .savebar{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 58px)}
+  /* A thumb's buttons: 38 high; the count is the number alone, in a round */
+  .selbar,.savebar{padding:6px}
+  .savebar{padding-left:16px}
+  .selbar .bp,.savebar .bp{height:38px;padding:0 14px;font-size:15px}
+  .selbar .bp.x,.savebar .bp.x{width:38px}
+  body:has(.selbar) .toast,body:has(.savebar:not([hidden])) .toast{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 60px)}
+  body:has(.selbar:not([hidden])):has(.savebar:not([hidden])) .toast{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 118px)}
+  .selbar .count .num{display:grid;place-items:center;min-width:38px;height:38px;padding:0 6px;font-weight:600;font-size:17px}
 }
 
 /* The drawer: 440 from the right over a shaded wall (black at 18%); a bottom sheet on a phone */
@@ -346,7 +354,7 @@ body:has(.selbar:not([hidden])) .savebar{bottom:calc(max(20px,env(safe-area-inse
 
 /* The "···" menu: a 240 float card under its button (desktop); a bottom sheet on a phone */
 .menu-wrap{position:relative;display:inline-flex;flex:none}
-.menu-card{position:absolute;top:calc(100% + 8px);right:0;z-index:30;display:flex;flex-direction:column;gap:2px;width:240px;padding:6px;border:1px solid var(--line);border-radius:var(--r-search);background:var(--float);box-shadow:var(--shadow-float);animation:fade var(--t-hover)}
+.menu-card{position:absolute;top:calc(100% + 8px);right:0;z-index:30;display:flex;flex-direction:column;gap:2px;width:272px;padding:6px;border:1px solid var(--line);border-radius:var(--r-search);background:var(--float);box-shadow:var(--shadow-float);animation:fade var(--t-hover)}
 .menu-card .item,.drawer.menu .item{display:flex;align-items:center;justify-content:space-between;gap:var(--s-xs);width:100%;height:34px;padding:0 14px;border:0;border-radius:var(--r-pill);background:transparent;color:var(--ink);text-align:left;white-space:nowrap;transition:background-color var(--t-hover)}
 .menu-card .item:hover{background:var(--mat)}
 .menu-card .item:focus-visible{background:var(--mat);outline-offset:-2px}
@@ -362,6 +370,16 @@ body:has(.selbar:not([hidden])) .savebar{bottom:calc(max(20px,env(safe-area-inse
 .drawer.menu .item:active{background:var(--mat)}
 .drawer.menu .item:focus-visible{outline-offset:-2px}
 .drawer.menu .item.sub{padding-left:40px}
+/* Theme: three small segments, the one on lifted (as the columns switch) */
+.item.theme,.item.theme:hover{background:transparent;cursor:default}
+.menu-card .item.theme{padding-right:4px}
+.item.theme .w{flex:none;overflow:visible}
+.themes{display:flex;gap:2px;padding:3px;border-radius:var(--r-pill);background:var(--chip)}
+.themes button{height:26px;padding:0 9px;border:0;border-radius:var(--r-pill);background:transparent;color:var(--muted);font-size:13px;line-height:1.2;transition:background-color var(--t-hover),color var(--t-hover)}
+.themes button:hover{color:var(--ink)}
+.themes button[aria-checked="true"]{background:var(--bg);color:var(--ink)}
+.drawer.menu .item.theme{height:52px}
+.drawer.menu .themes button{height:36px;padding:0 14px;font-size:15px}
 .drawer.menu .sortrow{position:relative;justify-content:flex-start;gap:0;cursor:pointer}
 .drawer.menu .sortrow .v{white-space:pre}
 .drawer.menu .sortrow .icon{margin-left:auto}

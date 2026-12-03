@@ -64,13 +64,13 @@ function SelectionBar({ list, under }) {
   const remove = () => { if (!sure) return setSure(true); removeCards(ids); };
   const allShown = list.length > 0 && list.every((r) => S.selected.has(String(r.id)));
   return html`<div class="selbar" role="toolbar" aria-label="Selection" hidden=${under}>
-    <span class="count">${fmt(ids.length)} selected</span>
+    <span class="count" aria-label=${`${fmt(ids.length)} selected`}>${phone ? html`<b class="num">${fmt(ids.length)}</b>` : `${fmt(ids.length)} selected`}</span>
     <span class="gap"></span>
     ${list.length > 0 && !allShown && html`<button class="bp" onClick=${() => selectAll(list)}>${phone ? "Select all" : `Select all ${fmt(list.length)} shown`}</button>`}
     ${ed && html`<button class="bp" disabled=${!ids.length} onClick=${() => { S.panel = "bulk"; changed(); }}>Edit</button>`}
     ${ed && !phone && html`<button class=${cx("bp", sure && "sure")} disabled=${!ids.length} onClick=${remove}>${sure ? `Press again to remove ${fmt(ids.length)}` : "Remove"}</button>`}
     <button class="bp light" onClick=${copy}>Copy for Claude</button>
-    <button class="bp x" aria-label="Clear the selection" onClick=${clearSelected}><${Icon} name="x" size=${14} /></button>
+    <button class="bp x" aria-label="Clear the selection" onClick=${clearSelected}><${Icon} name="x" size=${phone ? 20 : 14} /></button>
   </div>`;
 }
 

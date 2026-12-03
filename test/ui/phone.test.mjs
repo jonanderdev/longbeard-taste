@@ -73,4 +73,23 @@ describe("phone feedback", { skip, timeout: 300000 }, () => {
       await page.context().close();
     }
   });
+  test("the ··· menu switches the theme: Dark, kept after a reload, then System again", async () => {
+    const page = await open(browser, local.url);
+    await settled(page);
+    const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const light = await bg();
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "Dark", exact: true }).click();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark");
+    assert.notEqual(await bg(), light);
+    await page.reload();
+    await settled(page);
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark");
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "System", exact: true }).click();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), undefined);
+    assert.equal(await bg(), light);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
 });

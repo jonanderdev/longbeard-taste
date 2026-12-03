@@ -122,7 +122,7 @@ describe("saving, the ··· menu, Export and Add websites", { skip, timeout: 30
     const items = await page.$$eval(".menu-card [role=menuitem]", (els) => els.map((el) => el.querySelector(".w").textContent));
     assert.deepEqual(items, ["Switch library", "Open a file"], "no Export edits with nothing kept");
     const box = await page.$eval(".menu-card", (el) => { const b = el.getBoundingClientRect(); return { w: b.width, right: innerWidth - b.right }; });
-    assert.equal(box.w, 240);
+    assert.equal(box.w, 272);
     assert.equal(box.right, 20);
     await page.waitForTimeout(250);
     // While open, the ··· button is pressed: ink, as its frame draws it.

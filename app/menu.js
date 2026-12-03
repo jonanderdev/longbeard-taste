@@ -23,6 +23,27 @@ function doExportEdits() {
   changed();
 }
 
+// Theme: System (follows the device, the default), Light or Dark; kept in this browser.
+const THEMES = [["system", "System"], ["light", "Light"], ["dark", "Dark"]];
+const THEME_BG = { light: "#ffffff", dark: "#111112" };
+function applyTheme() {
+  const t = S.theme, root = document.documentElement;
+  if (t === "light" || t === "dark") root.dataset.theme = t; else delete root.dataset.theme;
+  // The browser's own top area takes the page's ground.
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
+    m.dataset.own ??= m.content;
+    m.content = THEME_BG[t] || m.dataset.own;
+  });
+}
+S.theme = ls.get("taste.theme", "system");
+applyTheme();
+function setTheme(t) { S.theme = t; ls.set("taste.theme", t); applyTheme(); changed(); }
+function ThemeRow() {
+  return html`<div class="item theme" role="group" aria-label="Theme"><span class="w">Theme</span>
+    <span class="themes">${THEMES.map(([k, label]) => html`<button role="menuitemradio" key=${k} aria-checked=${S.theme === k} onClick=${() => setTheme(k)}>${label}</button>`)}</span>
+  </div>`;
+}
+
 function MenuItem({ label, onClick, after, expanded }) {
   return html`<button role="menuitem" class="item" aria-expanded=${expanded} onClick=${onClick}><span class="w">${label}</span>${after}</button>`;
 }
@@ -63,6 +84,7 @@ function MenuCard({ button }) {
     ${libs && html`<${Libraries} close=${() => close()} />`}
     <${MenuItem} label="Open a file" onClick=${() => { close(false); pickFile(); }} />
     ${showExportEdits() && html`<${MenuItem} label="Export edits" onClick=${doExportEdits} after=${html`<span class="n">${fmt(n)}</span>`} />`}
+    <${ThemeRow} />
   </div>`;
 }
 
@@ -85,6 +107,7 @@ function MenuSheet({ list }) {
       ${libs && html`<${Libraries} close=${closePanel} />`}
       <${MenuItem} label="Open a file" onClick=${go(pickFile)} />
       ${showExportEdits() && html`<${MenuItem} label="Export edits" onClick=${doExportEdits} after=${html`<span class="n">${fmt(waitingEdits())}</span>`} />`}
+      <${ThemeRow} />
     </div>
   <//>`;
 }

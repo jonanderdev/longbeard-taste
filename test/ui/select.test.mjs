@@ -130,7 +130,9 @@ describe("selecting cards and Edit several", { skip, timeout: 240000 }, () => {
     await page.waitForTimeout(150);
     assert.deepEqual(await pressed(page), ["0003", "0004"], "a tap selects while selecting");
     assert.equal(await hash(page), "");
-    assert.equal(await count(page), "2 selected");
+    assert.equal(await count(page), "2", "a phone shows the number alone");
+    assert.equal(await page.getAttribute(".selbar .count", "aria-label"), "2 selected");
+    assert.ok((await page.$$eval(".selbar button", (els) => els.map((el) => el.getBoundingClientRect().height))).every((h) => h >= 38), "buttons a thumb can press");
     const b = await page.locator(".selbar").boundingBox();
     assert.deepEqual([b.x, Math.round(b.x + b.width), Math.round(b.y + b.height)], [12, 378, 832], "full width, 12 from the edges");
     assert.deepEqual(await page.$$eval(".selbar button", (els) => els.map((el) => el.textContent.trim() || el.getAttribute("aria-label"))), ["Select all", "Edit", "Copy for Claude", "Clear the selection"]);
