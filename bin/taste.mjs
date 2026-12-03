@@ -11,7 +11,8 @@
 //   find --ask "playful services section" [--context "a bakery"]   plain words, ranked by how much fits
 //   get <id>
 //   similar <id> [filters as for find] [--limit 12]   more like this one
-//   to-tag [--what tags|parts] [--limit 12] [--again]   ids to look at, and the owner's own cards as examples
+//   to-tag [--what tags|parts] [--limit 12] [--again] [--redo]   ids to look at, and the owner's own cards as examples
+//        (--redo: pages and screens whose parts were tagged under older rules)
 //   look <id>                              one card's picture at full size, a long page in slices (paths to read)
 //   propose --what parts --json '{"rows":[{"id":"0421","parts":"hero nav"}]}'   (or --rows rows.json)
 //   add <url> [<url> …] [--why "…"]
@@ -19,7 +20,8 @@
 //        (Long Beard's candidates.tsv: title, thumbnail, link, source, meta, and optionally a live site to capture)
 //   pick <picks.json> [--run daily-<date>]   Agent picked: live sites straight in, marked, with
 //        the states worth keeping ([{ site, link?, from, signal?, why?, title?, menu?, states?: [phone|menu|entry|scroll] }])
-//   crops <file>      [{ id, part, top, bottom }]: cut the parts a picked page is good at (percent of its height)
+//   crops <file>      [{ id, part, top, bottom }]: cut the parts a page is good at (percent of its height);
+//        [{ id, part, at }]: a part from one moment of a GIF or clip (seconds, as look's frames give it)
 //   report --run daily-<date> --dir <crops dir> [--html report.html] [--md pr.md --base <url prefix of dir>]
 //        the run's picks as pictures: a page, and Markdown for the pull request
 //   screened <links.json>                  remember links a run looked at, so later runs skip them
@@ -63,7 +65,7 @@ try {
   else if (cmd === "find") out(taste.find(filterOf()));
   else if (cmd === "get") out(taste.get(rest[0] || extra.id));
   else if (cmd === "similar") { const { q, ask, context, offset, sort, ...f } = filterOf(); out(taste.similar(rest[0] || extra.id, f)); }
-  else if (cmd === "to-tag") out(taste.toTag({ what: opts.what || extra.what || "tags", limit: Number(opts.limit || extra.limit || 12), again: !!(opts.again || extra.again) }));
+  else if (cmd === "to-tag") out(taste.toTag({ what: opts.what || extra.what || "tags", limit: Number(opts.limit || extra.limit || 12), again: !!(opts.again || extra.again), redo: !!(opts.redo || extra.redo) }));
   else if (cmd === "look") out(await taste.look(rest[0] || extra.id));
   else if (cmd === "propose") {
     const r = taste.propose({ what: opts.what || extra.what || "tags", rows: fileOf("rows") || extra.rows || [] });

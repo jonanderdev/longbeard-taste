@@ -167,3 +167,21 @@ test("a pick keeps the parts it is good at as crops on its one card, in page ord
   assert.equal(lib.cards.size, 1);
   assert.deepEqual(rowOf(c, {}).states.map((s) => s.k), ["hero", "gallery", "footer", "phone"]);
 });
+
+test("a part from one moment of a clip: a GIF's menu, open halfway, becomes the card's menu picture", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "taste-lib-"));
+  const lib = { dir, cards: new Map([["0007", { id: "0007", status: "active", mine: { why: "w", tags: ["web-hero"], categories: [], star: false, meta: "" }, source: { pins: [] }, dates: {} }]]), state: { schema: 1, next: null } };
+  const seen = [];
+  const cut = (src, dest, top, bottom, at) => { seen.push({ src, top, bottom, at }); writeFileSync(dest, "frame"); return null; };
+  const parts = { hero: "", menu: "" };
+  let r = cropParts(lib, "0007", [{ part: "menu", at: 3.2 }], { parts, cut });
+  assert.match(r.problems[0], /no clip/, "a moment needs the clip look left");
+  r = cropParts(lib, "0007", [{ part: "menu", at: 3.2 }, { part: "menu", at: -1 }], { parts, cut, clip: "/clips/0007-clip.gif" });
+  assert.deepEqual(r.cropped, ["menu"]);
+  assert.equal(r.problems.length, 1);
+  assert.deepEqual(seen, [{ src: "/clips/0007-clip.gif", top: 0, bottom: 100, at: 3.2 }], "the whole frame at that second");
+  const c = lib.cards.get("0007");
+  assert.deepEqual(c.source.states, { menu: "0007-menu.jpg" });
+  assert.deepEqual(Object.keys(c.source.crop_tops), ["menu"]);
+  assert.equal(c.mine.parts, undefined, "the owner's parts are never written");
+});

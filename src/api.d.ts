@@ -2,7 +2,7 @@
 // disk are described in schema/.
 
 export type Kind = "site" | "app" | "poster" | "print" | "packaging" | "object" | "type" | "illustration" | "brand";
-export type Part = "hero" | "nav" | "footer" | "index" | "article" | "product" | "pricing" | "about" | "contact" | "gallery" | "form" | "cta" | "features" | "testimonial" | "onboarding" | "settings" | "dashboard" | "mobile";
+export type Part = "hero" | "nav" | "menu" | "footer" | "index" | "article" | "product" | "pricing" | "about" | "contact" | "gallery" | "form" | "cta" | "features" | "testimonial" | "onboarding" | "settings" | "dashboard" | "mobile";
 type OneOrMany<T extends string> = T | T[] | string;
 
 /** Filters: a list (or "a,b") inside one filter is OR; filters together are AND. */
@@ -60,6 +60,8 @@ export interface Ref {
   kind: Kind | null;
   format: string[];
   parts: Part[];
+  /** In a search for a part: the card's picture of that part (a crop, a menu shown open), to show first. */
+  part_picture?: { part: Part; picture: string };
   tags: string[];
   why: string;
   categories: string[];
@@ -105,13 +107,13 @@ export interface Taste {
   /** The picture to look at, base64. */
   picture(id: string): Promise<{ mime: string; data: string; from: string } | { error: string }>;
   /** One card to look at closely: whole, at full size; a long page in slices, top to bottom. */
-  look(id: string, opts?: { data?: boolean }): Promise<Ref & { hint: string; proposed: object | null; slices: { path: string; part: string; mime?: string; data?: string }[] }>;
+  look(id: string, opts?: { data?: boolean }): Promise<Ref & { hint: string; proposed: object | null; slices: { path: string; part: string; mime?: string; data?: string }[]; frames?: { path: string; at: number; mime?: string; data?: string }[] }>;
   /** Cards to look at, one at a time. look: parts and the fixed fields. again: those tagged from contact sheets too. */
-  toTag(opts?: { what?: "tags" | "parts" | "look"; limit?: number; again?: boolean }): { total: number; examples: object[]; cards: (Ref & { hint: string })[] };
+  toTag(opts?: { what?: "tags" | "parts" | "look"; limit?: number; again?: boolean; redo?: boolean }): { total: number; examples: object[]; cards: (Ref & { hint: string })[] };
   /** What was seen, as a proposal. All rows checked first; any problem and nothing is written. sure: "low" lists it for the owner first. */
   propose(opts:
     | { what: "tags"; rows: { id: string; why: string; tags: string | string[]; categories: string | string[]; layout?: Layout; type?: TypeStyle; move?: string; sure?: "low" }[] }
-    | { what: "parts"; rows: { id: string; parts: string | Part[]; sure?: "low" }[] }
+    | { what: "parts"; rows: { id: string; parts: string | Part[]; format?: string; sure?: "low" }[] }
     | { what: "look"; rows: { id: string; parts?: string | Part[]; layout: Layout; type: TypeStyle; move: string; sure?: "low" }[] }): { merged: number; problems: string[]; left?: number };
   /** Candidates found elsewhere, into the dashboard's To review. Known links, and noes, are skipped. */
   inbox(rows: Candidate[], opts?: { project?: string }): { added: string[]; known: string[]; failed: string[]; waiting: number };
@@ -125,7 +127,7 @@ export interface Taste {
   pick(rows: { site: string; link?: string; from?: string; signal?: Signal; why?: string; title?: string; menu?: string; states?: ("phone" | "menu" | "entry" | "scroll")[] | false }[], opts?: { run?: string }): Promise<{ picked: string[]; known: string[]; failed: string[]; states: Record<string, string[]>; cards: Ref[] }>;
   /** A run's picks and To review finds as pictures: an HTML page (pictures inside) and Markdown for the PR. */
   /** Cut the parts a picked page is good at from its full page (top and bottom in percent); one card, several parts. */
-  crops(rows: { id: string; part: string; top: number; bottom: number }[]): { cropped: Record<string, string[]>; problems: string[]; cards: Ref[] };
+  crops(rows: ({ id: string; part: string; top: number; bottom: number } | { id: string; part: string; at: number; top?: number; bottom?: number })[]): { cropped: Record<string, string[]>; problems: string[]; cards: Ref[] };
   report(opts: { run: string; dir: string; url?: (file: string) => string }): Promise<{ html: string; markdown: string | null; picks: number }>;
   /** The owner's edits, as the dashboard makes them (schema/taste-edits.schema.json). Only on their word. */
   edit(edits: object[]): Promise<{ edited: string[]; skipped: string[]; warnings: string[]; added?: string[]; failed?: string[]; brought_in?: string[]; not_brought_in?: string[] }>;

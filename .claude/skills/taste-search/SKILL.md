@@ -67,7 +67,8 @@ run asks them nothing and reports with pictures, never a list of links.
    the move in their words, not praise; `menu` is the menu button's CSS when you saw it) and run
    `npm run -s taste -- pick picks.json --run daily-<date>`. Each pick is captured full page and
    measured. Capture only what is interesting about it, never everything: `states` lists what you
-   saw worth keeping, from `menu` (a menu that is itself a design), `entry` (the page may animate
+   saw worth keeping, from `menu` (always ask for it: the menu hides behind its button, so it is
+   seen only once captured; keep it, with the part `menu`, when it is itself a design), `entry` (the page may animate
    as it arrives: it is recorded 10 frames a second and kept only when it really moves, cut where
    it stops), `scroll` (motion on scroll) and `phone` (when the page changes on a phone); most
    picks need one or none, since the part crops carry the rest. Look at each state you kept: a
