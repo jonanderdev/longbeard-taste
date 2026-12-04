@@ -5,6 +5,10 @@ of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the chan
 
 ## 0.7.2 — 2026-12-04
 
+- The wall never shows a website's whole scroll. A card leads with its own main part (the first
+  of its parts that has a picture, in your order), or the part you filter or search for
+  ("menu", "footer"); a site with no part pictures yet shows its first screen. The whole page
+  stays on the card's page.
 - A site that builds itself as you scroll (pinned, revealed or scrubbed sections) is captured as
   you would see it scrolling. The full-page shot left those sections blank; now, when it does,
   the screens seen on the way down are stacked into the picture instead.
