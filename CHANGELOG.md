@@ -3,6 +3,19 @@
 What a person running Taste can do in each version. A site built from a library repo fetches one
 of these versions by its tag (`vX.Y.Z`); move it to a newer tag to take the changes.
 
+## 0.7.2 — 2026-12-04
+
+- The wall never shows a website's whole scroll. A card leads with its own main part (the first
+  of its parts that has a picture, in your order), or the part you filter or search for
+  ("menu", "footer"); a site with no part pictures yet shows its first screen. The whole page
+  stays on the card's page.
+- A site that builds itself as you scroll (pinned, revealed or scrubbed sections) is captured as
+  you would see it scrolling. The full-page shot left those sections blank; now, when it does,
+  the screens seen on the way down are stacked into the picture instead.
+- `npm run -s taste -- recapture <id>…` captures a website card again from its address and
+  measures it again (a capture that came out wrong). Your why, tags and parts stay; cards with
+  part crops or states are skipped.
+
 ## 0.7.1 — 2026-12-03
 
 - A find whose thumbnail is hosted elsewhere holds its place before it loads, like every other

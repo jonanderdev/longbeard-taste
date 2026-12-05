@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { addPins, derive, needsParts, partsOf } from "../src/cards.mjs";
@@ -302,6 +302,30 @@ test("the To review inbox: candidates wait apart from the library; a like brings
   assert.equal(open(dir).find({ project: "bakery" }).total, 1);
   assert.equal((await open(dir).inbox(rows)).added.length, 0, "a no, a like and a known link are never offered again");
   assert.match((await open(dir).inbox(rows)).known.join(), /you said no/);
+});
+
+test("recapture: a website's picture is captured again and its measures dropped; the owner's words stay; crops and non-sites are skipped", async () => {
+  const { open } = await import("../src/api.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "taste-recapture-"));
+  mkdirSync(join(dir, "pictures"), { recursive: true });
+  writeFileSync(join(dir, "pictures", "0001.jpg"), "old");
+  saveLibrary({ ...libOf([
+    derive(card("0001", { source: { pins: [], link: "", site: "https://site.example/", captured: "2026-11-01" }, measured_from: { from: "site", ref: "2026-11-01", page: true } })),
+    derive(card("0002", { source: { pins: [], link: "", site: "https://crops.example/", states: { hero: "0002-hero.jpg" } } })),
+    derive(card("0003")),
+  ]), dir });
+  const asked = [];
+  const capture = async (url, file) => (asked.push(url), writeFileSync(file, "new"), null);
+  const r = await open(dir).recapture(["0001", "0002", "0003", "0404"], { capture });
+  assert.deepEqual(r.recaptured, ["0001"]);
+  assert.equal(r.skipped.length, 3);
+  assert.deepEqual(asked, ["https://site.example/"]);
+  assert.equal(readFileSync(join(dir, "pictures", "0001.jpg"), "utf8"), "new");
+  assert.deepEqual(readdirSync(join(dir, "pictures")), ["0001.jpg"], "no leftover file");
+  const c = open(dir).library.cards.get("0001");
+  assert.notEqual(c.source.captured, "2026-11-01");
+  assert.equal(c.measured_from, undefined, "measured again");
+  assert.equal(c.mine.why, "a why");
 });
 
 test("shapes: older finds in To review get their thumbnail's shape once; measured ones are skipped", async () => {

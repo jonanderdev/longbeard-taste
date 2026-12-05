@@ -19,7 +19,7 @@
 //   taste.export({ kind: "site", part: "hero" })            // → { refs, board } for Long Beard
 //
 // Types are in src/api.d.ts; the files on disk are described in schema/.
-import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { extname, isAbsolute, join } from "node:path";
 import { at, cacheAt, loadConfig, today } from "./util.mjs";
@@ -439,6 +439,36 @@ export function open(dir) {
       if (lb?.dir) measureCards(r.added.map((id) => lib.cards.get(id)), lb, { log });
       saveLibrary(lib);
       return { ...r, cards: r.added.map((id) => refOf(lib.cards.get(id))) };
+    },
+
+    // Websites captured again from their live address (a capture that came out wrong), then measured
+    // again. The owner's why, tags and parts stay. A card with part crops or states is skipped: they
+    // were cut from the old picture.
+    async recapture(ids, { capture, log = () => {} } = {}) {
+      const out = { recaptured: [], skipped: [], failed: [] };
+      const shoot = capture || captureWithLongBeard();
+      const dir = join(lib.dir, "pictures");
+      for (const id of (Array.isArray(ids) ? ids : [ids]).map(String)) {
+        const c = lib.cards.get(id);
+        if (!c || c.status === "removed") { out.skipped.push(`${id}: no such card`); continue; }
+        if (!c.source?.site) { out.skipped.push(`${id}: not a live website`); continue; }
+        if (c.source.states && Object.keys(c.source.states).length) { out.skipped.push(`${id}: has part crops or states cut from its picture`); continue; }
+        const was = existsSync(dir) ? readdirSync(dir).find((f) => f.replace(/\.\w+$/, "") === id) : null;
+        const file = join(dir, was || `${id}.jpg`);
+        const fresh = file.replace(/(\.\w+)$/, ".new$1");
+        mkdirSync(dir, { recursive: true });
+        log(`capturing ${c.source.site} again as ${id}`);
+        const err = await shoot(c.source.site, fresh);
+        if (err || !existsSync(fresh) || !statSync(fresh).size) { out.failed.push(`${id} ${c.source.site}: ${err || "no picture"}`); continue; }
+        renameSync(fresh, file);
+        c.source.captured = today();
+        delete c.measured_from;
+        out.recaptured.push(id);
+      }
+      const lb = out.recaptured.length && !capture ? locate() : null;
+      if (lb?.dir) measureCards(out.recaptured.map((id) => lib.cards.get(id)), lb, { log });
+      saveLibrary(lib);
+      return out;
     },
 
     // Edits as the dashboard makes them (why, tags, parts, categories, star, status, projects, { add }).

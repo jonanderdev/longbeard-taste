@@ -37,20 +37,24 @@ describe("the wall", { skip, timeout: 120000 }, () => {
     assert.deepEqual(page.errors, []);
   });
 
-  test("bricks keep their picture's shape; a picture taller than 2:1 shows its top at 1:2; a part crop leads at its own shape; the picture overscans 2px", async () => {
+  test("bricks keep their picture's shape; a website's page taller than 2:1 shows its first screen (1440 by 900), any other its top at 1:2; a part crop leads at its own shape; the picture overscans 2px", async () => {
     const page = await open(browser, local.url, { height: 3000 });
     await settled(page);
     await page.waitForFunction(() => [...document.querySelectorAll(".brick img.pic")].every((i) => i.complete && i.naturalWidth));
     await page.waitForTimeout(100);
     const all = await bricks(page);
+    const kinds = Object.fromEntries(await page.$$eval(".wall .brick[data-id]", (els) => els.map((el) => [el.dataset.id, el.dataset.kind])));
+    let firstScreens = 0;
     for (const b of all) {
       const own = b.nh / b.nw;
-      if (own > 2) assert.ok(Math.abs(b.h / b.w - 2) < 0.01, `${b.id} shows its top at 1:2`);
+      if (own > 2 && kinds[b.id] === "site") { firstScreens++; assert.ok(Math.abs(b.h / b.w - 0.625) < 0.01, `${b.id}, a website, shows its first screen: ${(b.h / b.w).toFixed(3)}`); }
+      else if (own > 2) assert.ok(Math.abs(b.h / b.w - 2) < 0.01, `${b.id} shows its top at 1:2`);
       else assert.ok(Math.abs(b.h / b.w - own) < 0.02, `${b.id} keeps its shape: ${(b.h / b.w).toFixed(3)} vs ${own.toFixed(3)}`);
       assert.ok(!b.badges.some((x) => /full/i.test(x)), "no Full page badge");
     }
     const by = Object.fromEntries(all.map((b) => [b.id, b]));
     assert.ok(by["0004"].nh / by["0004"].nw > 2, "the fixture's tall page is taller than 2:1");
+    assert.ok(firstScreens > 0, "the fixture has a long website");
     assert.equal(by["0007"].nh / by["0007"].nw, 2, "exactly 2:1 keeps its shape");
     const fit = await page.$eval(".brick[data-id='0004'] img.pic", (el) => [getComputedStyle(el).objectFit, getComputedStyle(el).objectPosition]);
     assert.deepEqual(fit, ["cover", "50% 0%"]);

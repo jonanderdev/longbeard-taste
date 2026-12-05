@@ -415,10 +415,10 @@ function flatShare(png) {
 // How flat the screen is: a small PNG of what a person sees right now, or of
 // the top of the full page once it has been laid out for the full shot.
 const FLAT = 0.985;
-const screenFlat = async (beyond = false) => {
+const screenFlat = async (beyond = false, y = 0) => {
   const { data } = await page(
     "Page.captureScreenshot",
-    { format: "png", clip: { x: 0, y: 0, width, height, scale: 0.25 }, captureBeyondViewport: beyond },
+    { format: "png", clip: { x: 0, y, width, height, scale: 0.25 }, captureBeyondViewport: beyond },
     20000,
   );
   return flatShare(Buffer.from(data, "base64"));
@@ -667,6 +667,37 @@ const firstScreen = (
 ).data;
 const firstFlat = await screenFlat().catch(() => 1);
 
+// Scrolls down as a person would, a screen at a time by the wheel, so lazy pictures load and
+// scroll-driven sections play. Each screen is kept, with where it was and how flat it looked: a
+// page that builds itself as it scrolls (pinned, revealed or scrubbed sections) can come back
+// blank in the full-page shot, and then these screens, stacked, are the honest shot.
+const screens = [];
+if (/^https?:/.test(url) && !clip && !clipSelector) {
+  await evalValue(`(() => { for (const img of document.images) if (img.loading === "lazy") img.loading = "eager"; })()`);
+  const limit = Math.min((await evalValue("Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight || 0)")) || height, tallest);
+  let last = -1;
+  for (let i = 0; i < 60; i++) {
+    let at = await evalValue("Math.round(scrollY)");
+    if (at === last) {
+      // The wheel moved nothing (a page that scrolls an inner box, or ignores the wheel): try once more directly.
+      await evalValue(`window.scrollTo(0, ${last + height})`);
+      await sleep(700);
+      at = await evalValue("Math.round(scrollY)");
+      if (at === last) break;
+    }
+    last = at;
+    const data = await page("Page.captureScreenshot", { format: "jpeg", quality: 70 }, 20000).then((r) => r.data, () => "");
+    const flat = await screenFlat(false, at).catch(() => 0);
+    if (data) screens.push({ y: at, data, flat });
+    if (at + height >= limit) break;
+    // A bar fixed to the top or bottom edge, or a small fixed box (a cookie notice, a chat button),
+    // shows once, in the first screen, not on every one.
+    if (i === 0) await evalValue(`(() => { for (const el of document.querySelectorAll("*")) { const s = getComputedStyle(el); if (s.position !== "fixed" && s.position !== "sticky") continue; const r = el.getBoundingClientRect(); if ((r.height < innerHeight * 0.25 && (r.top <= 2 || r.bottom >= innerHeight - 2)) || r.width * r.height < innerWidth * innerHeight * 0.15) { el.dataset.lbBar = "1"; el.style.setProperty("visibility", "hidden", "important"); } } })()`);
+    await page("Input.dispatchMouseEvent", { type: "mouseWheel", x: Math.round(width / 2), y: Math.round(height / 2), deltaX: 0, deltaY: height });
+    await sleep(700);
+  }
+  await evalValue(`(() => { for (const el of document.querySelectorAll("[data-lb-bar]")) { el.style.removeProperty("visibility"); delete el.dataset.lbBar; } })()`);
+}
 await page(
   "Runtime.evaluate",
   {
@@ -681,7 +712,7 @@ await page(
         Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight || 0),
         ${tallest}
       );
-      let y = 0;
+      let y = ${screens.length ? 1e9 : 0};
       while (y < limit) {
         y = Math.min(limit, y + step);
         window.scrollTo(0, y);
@@ -814,6 +845,33 @@ if (!clipBox && firstFlat < FLAT && (await screenFlat(true).catch(() => 0)) >= F
   console.error(
     `the full page came back blank at the top (a canvas that draws only what is on screen): kept the first screen${fullOut ? `, and the full page as ${fullOut}` : ""}`,
   );
+}
+
+// A page that builds itself as it scrolls (pinned, revealed or scrubbed sections) can come back
+// blank in the full-page shot where a person scrolling saw something. Then the screens kept on
+// the way down, stacked where each was, are the shot: the page as it was scrolled.
+if (!clipBox && !fullOut && screens.length > 1) {
+  let lost = 0;
+  for (const sc of screens) {
+    if (sc.y + height > fullHeight) continue;
+    // Blank in the full page (or nearly), where the screen scrolled to showed clearly more.
+    const band = await screenFlat(true, sc.y).catch(() => 0);
+    if (band >= 0.95 && sc.flat < band - 0.15) lost++;
+  }
+  if (lost) {
+    const tall = Math.min(screens.at(-1).y + height, tallest);
+    screens.forEach((sc, i) => writeFileSync(join(dir, `${i}.jpg`), Buffer.from(sc.data, "base64")));
+    const stack = join(dir, "stack.html");
+    writeFileSync(stack, `<!doctype html><body style="margin:0;background:#fff"><div style="position:relative;width:${width}px;height:${tall}px">${screens.map((sc, i) => `<img src="${i}.jpg" style="position:absolute;left:0;top:${sc.y}px;width:${width}px;height:${height}px">`).join("")}</div>`);
+    await page("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+    await page("Page.navigate", { url: `file://${stack}` }, 20000);
+    for (let i = 0; i < 50; i++) {
+      if (await evalValue("[...document.images].every((i) => i.complete)")) break;
+      await sleep(100);
+    }
+    ({ data } = await page("Page.captureScreenshot", { format, ...(format === "png" ? {} : { quality: 70 }), captureBeyondViewport: true, clip: { x: 0, y: 0, width, height: tall, scale: 1 } }, 60000));
+    console.error(`the full page came back blank on ${lost} screen${lost > 1 ? "s" : ""} that scrolling shows (a page that builds itself as it scrolls): kept the page as scrolled, a screen at a time`);
+  }
 }
 
 mkdirSync(dirname(out), { recursive: true });

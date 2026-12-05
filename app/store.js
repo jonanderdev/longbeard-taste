@@ -71,13 +71,17 @@ const isChanged = (id) => S.pending.has(id) || S.stored.has(String(id));
 // once it is read only), its pin, or served.
 const picOf = (r, big) => (r.pic ? r.pic : S.thumbs[r.id] ? S.thumbs[r.id] : S.lib?.thumbs ? "" : r.thumb ? (big && r.big) || r.thumb : S.mode === "static" || S.mode === "file" ? "" : `pictures/${encodeURIComponent(r.id)}`);
 // A card's lead picture, on the wall and its page: a crop of one of its parts when it has one
-// (the part being filtered by, else the hero, else the first part), shown at its own shape; else its picture.
+// (the part filtered or searched for, else its own main part), shown at its own shape; else its picture.
 const leadPicture = (r) => {
   const parts = S.lib?.parts || {};
   const crops = statesOf(r).filter((s) => parts[s.k] && !/\.mp4$/i.test(s.file));
-  // With a part filter on (a row pill or the Parts list), its picture of that part leads.
+  // With a part filter on (a row pill or the Parts list), its picture of that part leads; else a
+  // part named in the search ("menu", "footers").
   const want = S.F?.row?.key === "part" ? S.F.row.value : S.F?.part;
-  const crop = (want && crops.find((s) => s.k === want)) || crops.find((s) => s.k === "hero") || crops[0];
+  const typed = String(S.F?.q || "").toLowerCase().split(/\s+/).map((w) => w.replace(/s$/, "")).filter(Boolean);
+  // Else the card's own main part: the first of its parts, in its order, that has a picture.
+  const own = (r.parts || []).map((k) => crops.find((s) => s.k === k)).find(Boolean);
+  const crop = (want && crops.find((s) => s.k === want)) || crops.find((s) => typed.includes(s.k)) || own || crops[0];
   // q: the picture's shape (height over width) when the library knows it, so its place holds.
   return crop ? { src: stateSrc(crop.file), part: crop.k, q: crop.q || null } : { src: picOf(r), part: null, q: r.w && r.h ? r.h / r.w : r.q || null };
 };

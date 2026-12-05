@@ -2,7 +2,8 @@
 // The picture overscans its brick by 2px and an inset hairline draws the edge, so a picture's own
 // border never meets the rounded corner. A picture still loading shows the bare mat.
 const PAGE = 60;            // bricks added at a time as you scroll
-const TALLEST = 2;          // a picture taller than 2:1 (a full page) shows its top at exactly 1:2
+const TALLEST = 2;          // a picture taller than 2:1 (a full page) shows its top at exactly 1:2;
+                            // a website's full page shows its first screen (the hero) instead
 const UNKNOWN = 1.25;       // the shape guessed for a picture not measured yet (4:5)
 const measured = new Map(); // picture address → height / width, once it loads
 
@@ -11,7 +12,8 @@ const shapeOf = (r, lead = leadPicture(r)) => lead.q || measured.get(lead.src) |
 // A picture fades in once it has loaded (its place is already held), and at once when it already was.
 const shown = (el) => { if (el && el.complete && el.naturalWidth) el.classList.add("in"); };
 const fadeIn = (e) => e.currentTarget.classList.add("in");
-const shownShape = (q, crop) => (crop ? q || UNKNOWN : Math.min(q || UNKNOWN, TALLEST));
+const FIRST = 900 / 1440;    // a website's first screen, as captured: its full page shows only this
+const shownShape = (q, crop, site) => (crop ? q || UNKNOWN : site && q > TALLEST ? FIRST : Math.min(q || UNKNOWN, TALLEST));
 const isClip = (r) => !!r.anim;
 const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -37,7 +39,7 @@ function distribute(list, n) {
     const i = heights.indexOf(Math.min(...heights));
     cols[i].push(r);
     const lead = leadPicture(r);
-    heights[i] += shownShape(shapeOf(r, lead), lead.part) + 0.04;
+    heights[i] += shownShape(shapeOf(r, lead), lead.part, r.kind === "site") + 0.04;
   }
   return cols;
 }
@@ -119,7 +121,7 @@ function Brick({ r, list }) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (selecting() || e.shiftKey) select(e);
   };
-  return html`<div class=${cx("brick", long && "long", r.star && "starred", on && "selected")} data-part=${lead.part} data-changed=${isChanged(r.id) || null} ref=${ref} data-id=${r.id} style=${`aspect-ratio: 1 / ${shownShape(shape, lead.part)}`} ...${touch}>
+  return html`<div class=${cx("brick", long && "long", r.star && "starred", on && "selected")} data-part=${lead.part} data-kind=${r.kind || null} data-changed=${isChanged(r.id) || null} ref=${ref} data-id=${r.id} style=${`aspect-ratio: 1 / ${shownShape(shape, lead.part, r.kind === "site")}`} ...${touch}>
     ${src && html`<img class="pic" key=${src} ref=${shown} src=${src} alt="" loading="lazy" decoding="async" onLoad=${onLoad} />`}
     ${clip && playing && (/\.mp4($|\?)/i.test(r.anim) ? html`<video class="pic clip" src=${r.anim} autoplay loop muted playsinline aria-hidden="true" onLoadedData=${fadeIn}></video>` : html`<img class="pic clip" ref=${shown} src=${r.anim} alt="" onLoad=${fadeIn} />`)}
     <span class="edge"></span>
